@@ -16,13 +16,15 @@ Supabase only sends people back to addresses on its allow list after they tap an
 In **Authentication > URL Configuration**:
 
 - **Site URL:** the production address, for example `https://pantry.vercel.app`.
-- **Redirect URLs:** add `http://localhost:5173` for local development, plus any Vercel preview address pattern you use (for example `https://*-your-team.vercel.app`).
+- **Redirect URLs:** add `http://localhost:5173/**` for local development, plus any Vercel preview address pattern you use (for example `https://*-your-team.vercel.app`).
 
 ## 3. Email link with a code
 
 The sign-in email carries both a link and a one-time code. The code is there because a link tapped in the phone's mail app opens the regular browser, not the app installed on the home screen, so the installed app can't receive the sign-in. Typing the code into the app works everywhere.
 
-In **Authentication > Emails > Templates**, edit both **Magic link** and **Confirm signup** so they include the code as well as the link, for example:
+Supabase only lets you edit email templates once a custom SMTP sender is set up (**Authentication > Emails > SMTP Settings**), so set that up first, for example with Resend, which the spec already plans for alert emails. Until then, emails use Supabase's default template, which has the link but no code.
+
+Then, in **Authentication > Emails > Templates**, edit both **Magic link** and **Confirm signup** so they include the code as well as the link, for example:
 
 ```html
 <h2>Sign in to Pantry</h2>
@@ -32,7 +34,7 @@ In **Authentication > Emails > Templates**, edit both **Magic link** and **Confi
 
 The code's length is a project setting (**Authentication > Sign In / Providers > Email**); the app accepts 6 to 10 digits. Codes and links expire after an hour by default.
 
-Supabase's built-in email sender is rate-limited and meant for testing. Before inviting the household, set up custom SMTP (**Authentication > Emails > SMTP Settings**), for example with Resend, which the spec already plans for alert emails.
+Supabase's built-in email sender is rate-limited to a few emails an hour and meant for testing, which is another reason to set up custom SMTP before inviting the household.
 
 ## 4. Google sign-in
 
