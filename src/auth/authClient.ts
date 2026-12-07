@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { toError } from '../lib/supabaseError'
 
 /**
  * The sign-in actions the screens need. Wrapping Supabase Auth behind this
@@ -18,7 +19,7 @@ export interface AuthClient {
 const returnUrl = () => window.location.origin + window.location.pathname
 
 function check({ error }: { error: unknown }) {
-  if (error) throw error
+  if (error) throw toError(error)
 }
 
 export function supabaseAuthClient(client: SupabaseClient): AuthClient {

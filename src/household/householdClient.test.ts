@@ -42,11 +42,19 @@ describe('supabaseHouseholdClient', () => {
     expect(rpc).toHaveBeenCalledWith('create_household', { household_name: 'The Smiths' })
   })
 
-  it('throws the database error, such as already belonging to a household', async () => {
-    const error = new Error('You already belong to a household')
+  it('throws the database error as an Error, such as already belonging to a household', async () => {
+    // Supabase returns query errors as plain objects, not Error instances.
+    const error = {
+      message: 'You already belong to a household',
+      code: 'P0001',
+      details: null,
+      hint: null,
+    }
     const client = { rpc: vi.fn(() => query({ data: null, error })) } as unknown as SupabaseClient
-    await expect(supabaseHouseholdClient(client).create('Again')).rejects.toThrow(
-      'You already belong to a household',
-    )
+    const thrown = await supabaseHouseholdClient(client)
+      .create('Again')
+      .catch((err: unknown) => err)
+    expect(thrown).toBeInstanceOf(Error)
+    expect((thrown as Error).message).toBe('You already belong to a household')
   })
 })

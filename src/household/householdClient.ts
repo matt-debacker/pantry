@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { unwrap } from '../lib/supabaseError'
 
 export interface Household {
   id: string
@@ -12,22 +13,17 @@ export interface HouseholdClient {
   create(name: string): Promise<Household>
 }
 
-function check<T>({ data, error }: { data: T | null; error: unknown }): T {
-  if (error) throw error
-  return data as T
-}
-
 export function supabaseHouseholdClient(client: SupabaseClient): HouseholdClient {
   return {
     async current() {
       // Row-level security returns only households this person is a member of.
-      const rows = check<Household[]>(
+      const rows = unwrap<Household[]>(
         await client.from('households').select('id, name').order('created_at').limit(1),
       )
       return rows[0] ?? null
     },
     async create(name) {
-      const row = check<Household>(
+      const row = unwrap<Household>(
         await client.rpc('create_household', { household_name: name }).single(),
       )
       return { id: row.id, name: row.name }
