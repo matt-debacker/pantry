@@ -60,14 +60,16 @@ describe('HouseholdGate', () => {
     expect(await screen.findByRole('button', { name: 'Create household' })).toBeDisabled()
   })
 
-  it('shows an error when the household cannot be loaded', async () => {
-    renderGate(
-      fakeHouseholds({
-        current: vi.fn(async () => {
-          throw new Error('Network down')
-        }),
-      }),
-    )
+  it('shows an error when the household cannot be loaded, and can try again', async () => {
+    const current = vi
+      .fn<HouseholdClient['current']>()
+      .mockRejectedValueOnce(new Error('Network down'))
+      .mockResolvedValueOnce(smiths)
+    const user = userEvent.setup()
+    renderGate(fakeHouseholds({ current }))
+
     expect(await screen.findByRole('alert')).toHaveTextContent('Network down')
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Inventory for The Smiths')).toBeInTheDocument()
   })
 })

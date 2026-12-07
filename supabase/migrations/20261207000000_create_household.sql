@@ -17,6 +17,9 @@ begin
   if auth.uid() is null then
     raise exception 'Sign in to create a household';
   end if;
+  if coalesce(trim(household_name), '') = '' then
+    raise exception 'Enter a name for your household';
+  end if;
   -- v1 keeps each person in one household. The lock serialises concurrent calls
   -- for the same person (a double tap, two tabs) so both can't pass the check.
   perform pg_advisory_xact_lock(hashtext('create_household:' || auth.uid()::text));

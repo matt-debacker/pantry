@@ -53,6 +53,8 @@ do $$ begin assert (select households from pg_temp.counts()) = 0, 'A starts with
 select pg_temp.expect_error(
   $q$insert into households (name) values ('Direct')$q$, 'row-level security');
 
+select pg_temp.expect_error($q$select create_household('   ')$q$, 'Enter a name');
+
 select name from create_household('  The Smiths ');
 do $$ begin
   assert (select name from households) = 'The Smiths', 'name is trimmed';

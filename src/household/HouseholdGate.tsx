@@ -16,6 +16,7 @@ export function HouseholdGate({
   children: (household: Household) => ReactNode
 }) {
   const [state, setState] = useState<State>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -31,16 +32,27 @@ export function HouseholdGate({
     return () => {
       active = false
     }
-  }, [households])
+  }, [households, attempt])
 
   if (state.status === 'loading') {
     return <p className="meta">Loading your household…</p>
   }
   if (state.status === 'error') {
     return (
-      <p role="alert" className="error">
-        {state.message}
-      </p>
+      <div className="auth">
+        <p role="alert" className="error">
+          {state.message}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setState({ status: 'loading' })
+            setAttempt((n) => n + 1)
+          }}
+        >
+          Try again
+        </button>
+      </div>
     )
   }
   if (!state.household) {
