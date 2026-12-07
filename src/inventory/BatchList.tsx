@@ -1,9 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { compareByExpiry, describeExpiry, expiryStatus } from './dates'
-import { CATEGORIES, LOCATION_LABELS, LOCATIONS, type Item, type Location } from './types'
+import { LOCATION_LABELS, LOCATIONS, type Location, type StockedBatch } from './types'
+
+type Item = StockedBatch
 
 interface Props {
   items: Item[]
+  categoryLabels: Record<string, string>
   onAdd: () => void
   onEdit: (item: Item) => void
   onUseSome: (item: Item, amount: number) => void
@@ -17,12 +20,12 @@ interface Group {
   batches: Item[]
 }
 
-/** Batches of the same product (same name) are shown together, soonest expiry first. */
+/** Batches of the same product are shown together, soonest expiry first. */
 function groupItems(items: Item[]): Group[] {
   const groups = new Map<string, Group>()
   for (const item of [...items].sort(compareByExpiry)) {
-    const key = item.name.trim().toLowerCase()
-    const group = groups.get(key) ?? { key, name: item.name, batches: [] }
+    const key = item.productId
+    const group = groups.get(key) ?? { key, name: item.product.name, batches: [] }
     group.batches.push(item)
     groups.set(key, group)
   }
@@ -39,7 +42,15 @@ function groupTotal(batches: Item[]) {
   return formatQuantity({ unit, quantity: batches.reduce((sum, b) => sum + b.quantity, 0) })
 }
 
-export function ItemList({ items, onAdd, onEdit, onUseSome, onUseUp, onDelete }: Props) {
+export function BatchList({
+  items,
+  categoryLabels,
+  onAdd,
+  onEdit,
+  onUseSome,
+  onUseUp,
+  onDelete,
+}: Props) {
   const [query, setQuery] = useState('')
   const [location, setLocation] = useState<Location | 'all'>('all')
 
@@ -49,7 +60,7 @@ export function ItemList({ items, onAdd, onEdit, onUseSome, onUseUp, onDelete }:
       items.filter(
         (item) =>
           (location === 'all' || item.location === location) &&
-          (!q || item.name.toLowerCase().includes(q)),
+          (!q || item.product.name.toLowerCase().includes(q)),
       ),
     )
   }, [items, query, location])
@@ -106,6 +117,7 @@ export function ItemList({ items, onAdd, onEdit, onUseSome, onUseUp, onDelete }:
                     <BatchRow
                       key={item.id}
                       item={item}
+                      categoryLabel={categoryLabels[item.product.category] ?? item.product.category}
                       onEdit={onEdit}
                       onUseSome={onUseSome}
                       onUseUp={onUseUp}
@@ -122,9 +134,12 @@ export function ItemList({ items, onAdd, onEdit, onUseSome, onUseUp, onDelete }:
   )
 }
 
-type BatchProps = Pick<Props, 'onEdit' | 'onUseSome' | 'onUseUp' | 'onDelete'> & { item: Item }
+type BatchProps = Pick<Props, 'onEdit' | 'onUseSome' | 'onUseUp' | 'onDelete'> & {
+  item: Item
+  categoryLabel: string
+}
 
-function BatchRow({ item, onEdit, onUseSome, onUseUp, onDelete }: BatchProps) {
+function BatchRow({ item, categoryLabel, onEdit, onUseSome, onUseUp, onDelete }: BatchProps) {
   const [mode, setMode] = useState<'idle' | 'using' | 'confirmDelete'>('idle')
   const [amount, setAmount] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -141,11 +156,11 @@ function BatchRow({ item, onEdit, onUseSome, onUseUp, onDelete }: BatchProps) {
   }
 
   return (
-    <li className="batch" aria-label={`${item.name}, ${formatQuantity(item)}`}>
+    <li className="batch" aria-label={`${item.product.name}, ${formatQuantity(item)}`}>
       <div className="batch-info">
         <span className="qty">{formatQuantity(item)}</span>
         <span className="meta">
-          {LOCATION_LABELS[item.location]} · {CATEGORIES[item.category].label}
+          {LOCATION_LABELS[item.location]} · {categoryLabel}
         </span>
         <span className={`expiry expiry-${status}`}>{describeExpiry(item.expiryDate)}</span>
       </div>

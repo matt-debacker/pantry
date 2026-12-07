@@ -1,4 +1,4 @@
-import { CATEGORIES, type Category, type Item } from './types'
+import type { StockedBatch } from './types'
 
 /** Formats a Date as a local YYYY-MM-DD string. */
 export function toISODate(date: Date): string {
@@ -13,10 +13,10 @@ function parseISODate(value: string): Date {
   return new Date(y, m - 1, d)
 }
 
-/** The expiry date to pre-fill for a new item of this category. */
-export function defaultExpiryDate(category: Category, today: Date = new Date()): string {
+/** The expiry date to pre-fill for a new batch, from its category's shelf life. */
+export function defaultExpiryDate(shelfLifeDays: number, today: Date = new Date()): string {
   const date = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-  date.setDate(date.getDate() + CATEGORIES[category].shelfLifeDays)
+  date.setDate(date.getDate() + shelfLifeDays)
   return toISODate(date)
 }
 
@@ -48,8 +48,8 @@ export function describeExpiry(expiryDate: string | null, today: Date = new Date
 }
 
 /** Soonest-expiring first; items without a date go last. */
-export function compareByExpiry(a: Item, b: Item): number {
-  if (a.expiryDate === b.expiryDate) return a.name.localeCompare(b.name)
+export function compareByExpiry(a: StockedBatch, b: StockedBatch): number {
+  if (a.expiryDate === b.expiryDate) return a.product.name.localeCompare(b.product.name)
   if (!a.expiryDate) return 1
   if (!b.expiryDate) return -1
   return a.expiryDate < b.expiryDate ? -1 : 1

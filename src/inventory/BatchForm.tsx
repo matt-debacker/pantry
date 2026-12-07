@@ -1,0 +1,175 @@
+import { useState, type FormEvent } from 'react'
+import { defaultExpiryDate } from './dates'
+import { LOCATION_LABELS, LOCATIONS, type Location, type Product, type Reference } from './types'
+import { findProduct, type StockForm } from './useInventory'
+
+interface Props {
+  reference: Reference
+  products: Product[]
+  /** The batch being edited; leave out to add a new one. */
+  initial?: StockForm
+  onSubmit: (form: StockForm) => void | Promise<void>
+  onCancel: () => void
+}
+
+export function BatchForm({ reference, products, initial, onSubmit, onCancel }: Props) {
+  const fallbackCategory =
+    reference.categories.find((c) => c.code === 'other')?.code ?? reference.categories[0].code
+  const shelfLife = (code: string) =>
+    reference.categories.find((c) => c.code === code)?.shelfLifeDays ?? 30
+  const inventoryUnits = reference.units.filter((u) => u.forInventory)
+
+  const [name, setName] = useState(initial?.name ?? '')
+  const [quantity, setQuantity] = useState(initial ? String(initial.quantity) : '1')
+  const [unit, setUnit] = useState(initial?.unit ?? 'count')
+  const [location, setLocation] = useState<Location>(initial?.location ?? 'pantry')
+  const [category, setCategory] = useState(initial?.category ?? fallbackCategory)
+  const [expiryDate, setExpiryDate] = useState(
+    initial ? (initial.expiryDate ?? '') : defaultExpiryDate(shelfLife(fallbackCategory)),
+  )
+  // New batches follow the category's shelf life until the user picks a date themselves.
+  const [dateTouched, setDateTouched] = useState(Boolean(initial))
+  const [error, setError] = useState<string | null>(null)
+
+  const known = findProduct(products, name)
+  const shared = known !== undefined && known.householdId === null
+
+  function applyCategory(next: string) {
+    setCategory(next)
+    if (!dateTouched) setExpiryDate(defaultExpiryDate(shelfLife(next)))
+  }
+
+  function changeName(next: string) {
+    setName(next)
+    const match = findProduct(products, next)
+    if (match) applyCategory(match.category)
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    const amount = Number(quantity)
+    if (!name.trim()) return setError('Enter a name.')
+    if (!Number.isFinite(amount) || amount <= 0) return setError('Enter a quantity above 0.')
+    setError(null)
+    await onSubmit({
+      name: name.trim(),
+      category,
+      quantity: amount,
+      unit,
+      location,
+      expiryDate: expiryDate || null,
+    })
+  }
+
+  const heading = initial ? `Edit ${initial.name}` : 'Add item'
+  const categoryLabel = reference.categories.find((c) => c.code === category)?.label ?? category
+
+  return (
+    <form className="item-form" onSubmit={submit} aria-label={heading} noValidate>
+      <h2>{heading}</h2>
+
+      <label>
+        Name
+        <input
+          value={name}
+          onChange={(e) => changeName(e.target.value)}
+          list="known-products"
+          autoFocus
+          required
+        />
+      </label>
+      <datalist id="known-products">
+        {products.map((p) => (
+          <option key={p.id} value={p.name} />
+        ))}
+      </datalist>
+      {known && (
+        <p className="hint">{shared ? 'Shared product' : 'Adds a batch to an existing product'}</p>
+      )}
+
+      <div className="row">
+        <label>
+          Quantity
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="any"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+            required
+          />
+        </label>
+        <label>
+          Unit
+          <select value={unit} onChange={(e) => setUnit(e.target.value)}>
+            {inventoryUnits.map((u) => (
+              <option key={u.code} value={u.code}>
+                {u.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="row">
+        <label>
+          Location
+          <select value={location} onChange={(e) => setLocation(e.target.value as Location)}>
+            {LOCATIONS.map((l) => (
+              <option key={l} value={l}>
+                {LOCATION_LABELS[l]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Category
+          <select
+            value={category}
+            onChange={(e) => applyCategory(e.target.value)}
+            disabled={shared}
+          >
+            {reference.categories.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <label>
+        Expiry date
+        <input
+          type="date"
+          value={expiryDate}
+          onChange={(e) => {
+            setDateTouched(true)
+            setExpiryDate(e.target.value)
+          }}
+        />
+      </label>
+      {!initial && !dateTouched && (
+        <p className="hint">
+          Suggested from the usual shelf life for {categoryLabel.toLowerCase()}.
+        </p>
+      )}
+
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+
+      <div className="actions">
+        <button type="submit" className="primary">
+          {initial ? 'Save changes' : 'Add item'}
+        </button>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}

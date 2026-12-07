@@ -6,15 +6,15 @@ import {
   expiryStatus,
   subtractQuantity,
 } from './dates'
-import type { Item } from './types'
+import type { StockedBatch } from './types'
 
 const today = new Date(2026, 11, 6) // Dec 6, 2026
 
 describe('defaultExpiryDate', () => {
   it('adds the category shelf life to today', () => {
-    expect(defaultExpiryDate('dairy', today)).toBe('2026-12-13')
-    expect(defaultExpiryDate('meat_fish', today)).toBe('2026-12-09')
-    expect(defaultExpiryDate('dry_goods', today)).toBe('2027-12-06')
+    expect(defaultExpiryDate(7, today)).toBe('2026-12-13')
+    expect(defaultExpiryDate(3, today)).toBe('2026-12-09')
+    expect(defaultExpiryDate(365, today)).toBe('2027-12-06')
   })
 })
 
@@ -36,11 +36,12 @@ describe('expiry helpers', () => {
   })
 
   it('sorts soonest first with undated items last', () => {
-    const make = (name: string, expiryDate: string | null) => ({ name, expiryDate }) as Item
+    const make = (name: string, expiryDate: string | null) =>
+      ({ product: { name }, expiryDate }) as StockedBatch
     const sorted = [make('c', null), make('b', '2026-12-20'), make('a', '2026-12-08')].sort(
       compareByExpiry,
     )
-    expect(sorted.map((i) => i.name)).toEqual(['a', 'b', 'c'])
+    expect(sorted.map((i) => i.product.name)).toEqual(['a', 'b', 'c'])
   })
 
   it('subtracts quantities without float noise and never below zero', () => {

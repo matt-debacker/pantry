@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { InventoryScreen } from './items/InventoryScreen'
-import { LocalItemStore, type ItemStore } from './items/store'
-import { SupabaseItemStore } from './items/supabaseStore'
+import { InventoryScreen } from './inventory/InventoryScreen'
+import { LocalInventoryStore, type InventoryStore } from './inventory/store'
+import { SupabaseInventoryStore } from './inventory/supabaseStore'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
-export default function App({ store }: { store?: ItemStore }) {
+export default function App({ store }: { store?: InventoryStore }) {
   const [session, setSession] = useState<Session | null>(null)
 
   useEffect(() => {
@@ -15,10 +15,10 @@ export default function App({ store }: { store?: ItemStore }) {
     return () => data.subscription.unsubscribe()
   }, [store])
 
-  const activeStore = useMemo<ItemStore | null>(() => {
+  const activeStore = useMemo<InventoryStore | null>(() => {
     if (store) return store
-    if (!supabase) return new LocalItemStore()
-    return session ? new SupabaseItemStore(supabase) : null
+    if (!supabase) return new LocalInventoryStore()
+    return session ? new SupabaseInventoryStore(supabase) : null
   }, [store, session])
 
   return (

@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { subtractQuantity } from './dates'
+import type { InventoryStore } from './store'
+import type { Batch, Location, Product, Reference, StockedBatch } from './types'
+
+/** What the batch form collects. The product is picked or created by name. */
+export interface StockForm {
+  name: string
+  category: string
+  quantity: number
+  unit: string
+  location: Location
+  expiryDate: string | null
+}
+
+const key = (name: string) => name.trim().toLowerCase()
+
+/** Finds a product by name, preferring the household's own over shared ones. */
+export function findProduct(products: Product[], name: string): Product | undefined {
+  const matches = products.filter((p) => key(p.name) === key(name))
+  return matches.find((p) => p.householdId !== null) ?? matches[0]
+}
+
+interface State {
+  reference: Reference | null
+  products: Product[]
+  batches: Batch[]
+}
+
+export function useInventory(store: InventoryStore) {
+  const [state, setState] = useState<State>({ reference: null, products: [], batches: [] })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const reload = useCallback(
+    () =>
+      Promise.all([store.loadReference(), store.listProducts(), store.listBatches()]).then(
+        ([reference, products, batches]) => {
+          setState({ reference, products, batches })
+          setError(null)
+          setLoading(false)
+        },
+        (err: unknown) => {
+          setError(err instanceof Error ? err.message : 'Could not load the inventory')
+          setLoading(false)
+        },
+      ),
+    [store],
+  )
+
+  useEffect(() => {
+    void reload()
+    return store.subscribe?.(() => void reload())
+  }, [store, reload])
+
+  const stocked = useMemo<StockedBatch[]>(() => {
+    const byId = new Map(state.products.map((p) => [p.id, p]))
+    return state.batches.flatMap((b) => {
+      const product = byId.get(b.productId)
+      return product ? [{ ...b, product }] : []
+    })
+  }, [state])
+
+  const run = useCallback(
+    async (action: () => Promise<unknown>) => {
+      try {
+        await action()
+        await reload()
+        return true
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Something went wrong')
+        return false
+      }
+    },
+    [reload],
+  )
+
+  /** Returns the product for the form's name, creating or recategorising a household one. */
+  async function resolveProduct(form: StockForm): Promise<string> {
+    const existing = findProduct(state.products, form.name)
+    if (!existing) {
+      const created = await store.addProduct({
+        name: form.name.trim(),
+        brand: null,
+        category: form.category,
+      })
+      return created.id
+    }
+    if (existing.householdId !== null && existing.category !== form.category) {
+      await store.updateProduct(existing.id, { category: form.category })
+    }
+    return existing.id
+  }
+
+  return {
+    reference: state.reference,
+    products: state.products,
+    batches: stocked,
+    loading,
+    error,
+    addStock: (form: StockForm) =>
+      run(async () => {
+        const productId = await resolveProduct(form)
+        await store.addBatch({
+          productId,
+          quantity: form.quantity,
+          unit: form.unit,
+          location: form.location,
+          expiryDate: form.expiryDate,
+        })
+      }),
+    editStock: (batch: StockedBatch, form: StockForm) =>
+      run(async () => {
+        const productId = await resolveProduct(form)
+        await store.updateBatch(batch.id, {
+          productId,
+          quantity: form.quantity,
+          unit: form.unit,
+          location: form.location,
+          expiryDate: form.expiryDate,
+        })
+      }),
+    consume: (batch: StockedBatch, amount: number) => {
+      const left = subtractQuantity(batch.quantity, amount)
+      return run(() =>
+        left === 0 ? store.removeBatch(batch.id) : store.updateBatch(batch.id, { quantity: left }),
+      )
+    },
+    removeBatch: (batch: StockedBatch) => run(() => store.removeBatch(batch.id)),
+  }
+}
