@@ -15,10 +15,12 @@ export default function App({ store }: { store?: InventoryStore }) {
 
   useEffect(() => {
     if (!supabase || store) return
-    void supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      setCheckedSession(true)
-    })
+    // Show the sign-in screen even if the stored session can't be read.
+    supabase.auth
+      .getSession()
+      .then(({ data }) => setSession(data.session))
+      .catch(() => setSession(null))
+      .finally(() => setCheckedSession(true))
     const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
     return () => data.subscription.unsubscribe()
   }, [store])
