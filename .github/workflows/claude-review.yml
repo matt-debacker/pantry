@@ -1,0 +1,61 @@
+name: Claude PR review
+
+# An independent Claude reviews every pull request from scratch. It never sees
+# the conversation of whoever wrote the code, so it gives a genuine second look.
+# Needs the ANTHROPIC_API_KEY repository secret.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# A new push to the same PR cancels a review that is still running.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            You are reviewing this pull request as an independent reviewer. You did
+            not write this code. Read the diff with `gh pr diff` and the description
+            with `gh pr view`, and read surrounding files in the checkout where you
+            need context. The PR branch is already checked out in the working directory.
+
+            This repo is a React 19 + TypeScript + Vite PWA backed by Supabase
+            (Postgres with row-level security, Edge Functions in supabase/functions/).
+            See README.md and docs/spec.md for the product.
+
+            Focus on, in this order:
+            - Correctness bugs and edge cases
+            - Security, especially Supabase row-level security, household data
+              scoping, and secrets or keys in client code
+            - Missing or weak tests for the behaviour that changed
+            - Clear maintainability problems (not style nits; Prettier and oxlint
+              already run in CI)
+
+            Use `mcp__github_inline_comment__create_inline_comment` (with
+            `confirmed: true`) for issues tied to specific lines. Then post one
+            top-level summary with `gh pr comment`: a short verdict, the most
+            important findings, and anything you could not verify. If the PR looks
+            good, say so briefly. Only post GitHub comments; don't return the review
+            as a message.
+
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Read,Glob,Grep"

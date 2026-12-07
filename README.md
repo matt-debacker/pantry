@@ -49,3 +49,13 @@ supabase/
   functions/         Edge Functions
 docs/spec.md         approved product spec
 ```
+
+## Automatic PR review
+
+Every pull request is reviewed by an independent Claude through
+`.github/workflows/claude-review.yml` ([Claude Code Action](https://github.com/anthropics/claude-code-action)).
+It runs when a PR is opened, reopened, marked ready for review, or gets new
+commits, and posts inline comments plus a summary comment. It needs an
+`ANTHROPIC_API_KEY` repository secret (Settings → Secrets and variables →
+Actions) and the [Claude GitHub App](https://github.com/apps/claude) installed
+on the repo.
