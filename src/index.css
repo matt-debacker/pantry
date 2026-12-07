@@ -230,3 +230,8 @@ select {
   text-align: center;
   color: #5b6b5e;
 }
+
+.household-name {
+  margin: 0 0 1rem;
+  font-weight: 600;
+}

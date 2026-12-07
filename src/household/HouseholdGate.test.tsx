@@ -1,0 +1,73 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import { HouseholdGate } from './HouseholdGate'
+import type { HouseholdClient } from './householdClient'
+
+const smiths = { id: 'h1', name: 'The Smiths' }
+
+function fakeHouseholds(overrides: Partial<HouseholdClient> = {}): HouseholdClient {
+  return {
+    current: vi.fn(async () => null),
+    create: vi.fn(async (name: string) => ({ id: 'h1', name })),
+    ...overrides,
+  }
+}
+
+const renderGate = (households: HouseholdClient) =>
+  render(
+    <HouseholdGate households={households}>
+      {(household) => <p>Inventory for {household.name}</p>}
+    </HouseholdGate>,
+  )
+
+describe('HouseholdGate', () => {
+  it('goes straight to the app when the person already has a household', async () => {
+    renderGate(fakeHouseholds({ current: vi.fn(async () => smiths) }))
+    expect(await screen.findByText('Inventory for The Smiths')).toBeInTheDocument()
+  })
+
+  it('asks for a name on first sign-in, then opens the new household', async () => {
+    const households = fakeHouseholds()
+    const user = userEvent.setup()
+    renderGate(households)
+
+    await user.type(await screen.findByLabelText('Household name'), '  The Smiths ')
+    await user.click(screen.getByRole('button', { name: 'Create household' }))
+
+    expect(households.create).toHaveBeenCalledWith('The Smiths')
+    expect(await screen.findByText('Inventory for The Smiths')).toBeInTheDocument()
+  })
+
+  it('keeps the form open and shows the error when creating fails', async () => {
+    const households = fakeHouseholds({
+      create: vi.fn(async () => {
+        throw new Error('You already belong to a household')
+      }),
+    })
+    const user = userEvent.setup()
+    renderGate(households)
+
+    await user.type(await screen.findByLabelText('Household name'), 'Home')
+    await user.click(screen.getByRole('button', { name: 'Create household' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('You already belong to a household')
+    expect(screen.getByRole('button', { name: 'Create household' })).toBeEnabled()
+  })
+
+  it('does not allow a blank name', async () => {
+    renderGate(fakeHouseholds())
+    expect(await screen.findByRole('button', { name: 'Create household' })).toBeDisabled()
+  })
+
+  it('shows an error when the household cannot be loaded', async () => {
+    renderGate(
+      fakeHouseholds({
+        current: vi.fn(async () => {
+          throw new Error('Network down')
+        }),
+      }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network down')
+  })
+})

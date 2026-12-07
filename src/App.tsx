@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabaseAuthClient, type AuthClient } from './auth/authClient'
 import { SignInScreen } from './auth/SignInScreen'
+import { HouseholdGate } from './household/HouseholdGate'
+import { supabaseHouseholdClient, type HouseholdClient } from './household/householdClient'
 import { InventoryScreen } from './inventory/InventoryScreen'
 import { LocalInventoryStore, type InventoryStore } from './inventory/store'
 import { SupabaseInventoryStore } from './inventory/supabaseStore'
@@ -26,11 +28,19 @@ export default function App({ store }: { store?: InventoryStore }) {
     [],
   )
 
+  const userId = session?.user.id ?? null
+
+  // Rebuilt per signed-in user so signing out and back in as someone else starts clean.
+  const households = useMemo<HouseholdClient | null>(
+    () => (supabase && userId ? supabaseHouseholdClient(supabase) : null),
+    [userId],
+  )
+
   const activeStore = useMemo<InventoryStore | null>(() => {
     if (store) return store
     if (!supabase) return new LocalInventoryStore()
-    return session ? new SupabaseInventoryStore(supabase) : null
-  }, [store, session])
+    return userId ? new SupabaseInventoryStore(supabase) : null
+  }, [store, userId])
 
   return (
     <main className="app">
@@ -52,7 +62,16 @@ export default function App({ store }: { store?: InventoryStore }) {
           key to share them with your household.
         </p>
       )}
-      {activeStore ? (
+      {activeStore && households ? (
+        <HouseholdGate households={households}>
+          {(household) => (
+            <>
+              <p className="household-name">{household.name}</p>
+              <InventoryScreen store={activeStore} />
+            </>
+          )}
+        </HouseholdGate>
+      ) : activeStore ? (
         <InventoryScreen store={activeStore} />
       ) : auth && checkedSession ? (
         <>
