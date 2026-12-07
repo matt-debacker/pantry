@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * keeps the screens testable without a real project.
  */
 export interface AuthClient {
-  /** Emails a sign-in link that also carries a 6-digit code. */
+  /** Emails a sign-in link that also carries a one-time code. */
   sendEmailLink(email: string): Promise<void>
   /** Signs in with the code from the email, for when the link opens another browser. */
   verifyEmailCode(email: string, code: string): Promise<void>

@@ -4,7 +4,7 @@ import type { AuthClient } from './authClient'
 const message = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback
 
-/** Email link (with a typed-in code as backup) or Google. */
+/** Email link (with a typed-in code as backup) or Google. The code's length is a project setting, so 6 to 10 digits are accepted. */
 export function SignInScreen({ auth }: { auth: AuthClient }) {
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
@@ -49,7 +49,7 @@ export function SignInScreen({ auth }: { auth: AuthClient }) {
         <h2>Check your email</h2>
         <p>
           We sent a sign-in link to <strong>{sentTo}</strong>. Tap it on this device, or type the
-          6-digit code from the email here.
+          code from the email here.
         </p>
         <form className="item-form" onSubmit={verify}>
           <label>
@@ -57,8 +57,8 @@ export function SignInScreen({ auth }: { auth: AuthClient }) {
             <input
               inputMode="numeric"
               autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
+              pattern="[0-9]{6,10}"
+              maxLength={10}
               required
               value={code}
               onChange={(e) => setCode(e.target.value)}

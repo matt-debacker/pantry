@@ -18,7 +18,7 @@ Requires Node 22 (see `.nvmrc`).
 
 ```sh
 npm install
-cp .env.example .env.local   # then fill in your Supabase URL and anon key
+cp .env.example .env.local   # then fill in your Supabase URL and anon key (see docs/supabase-setup.md)
 npm run dev
 ```
 
