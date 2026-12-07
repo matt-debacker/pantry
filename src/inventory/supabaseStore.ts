@@ -1,0 +1,177 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { InventoryStore } from './store'
+import type { Batch, BatchInput, Location, Product, ProductInput, Unit } from './types'
+
+interface UnitRow {
+  code: string
+  label: string
+  dimension: Unit['dimension']
+  to_base: number | string | null
+  for_inventory: boolean
+}
+
+interface CategoryRow {
+  code: string
+  label: string
+  shelf_life_days: number
+}
+
+interface ProductRow {
+  id: string
+  household_id: string | null
+  name: string
+  brand: string | null
+  category: string
+  barcode: string | null
+}
+
+interface BatchRow {
+  id: string
+  product_id: string
+  quantity: number | string
+  unit: string
+  location: Location
+  expiry_date: string | null
+  created_at: string
+}
+
+const PRODUCT_COLUMNS = 'id, household_id, name, brand, category, barcode'
+const BATCH_COLUMNS = 'id, product_id, quantity, unit, location, expiry_date, created_at'
+
+const toProduct = (row: ProductRow): Product => ({
+  id: row.id,
+  householdId: row.household_id,
+  name: row.name,
+  brand: row.brand,
+  category: row.category,
+  barcode: row.barcode,
+})
+
+const toBatch = (row: BatchRow): Batch => ({
+  id: row.id,
+  productId: row.product_id,
+  quantity: Number(row.quantity),
+  unit: row.unit,
+  location: row.location,
+  expiryDate: row.expiry_date,
+  createdAt: row.created_at,
+})
+
+function productRow(input: Partial<ProductInput>) {
+  const row: Record<string, unknown> = {}
+  if (input.name !== undefined) row.name = input.name
+  if (input.brand !== undefined) row.brand = input.brand
+  if (input.category !== undefined) row.category = input.category
+  return row
+}
+
+function batchRow(input: Partial<BatchInput>) {
+  const row: Record<string, unknown> = {}
+  if (input.productId !== undefined) row.product_id = input.productId
+  if (input.quantity !== undefined) row.quantity = input.quantity
+  if (input.unit !== undefined) row.unit = input.unit
+  if (input.location !== undefined) row.location = input.location
+  if (input.expiryDate !== undefined) row.expiry_date = input.expiryDate
+  return row
+}
+
+function check<T>({ data, error }: { data: T | null; error: unknown }): T {
+  if (error) throw error
+  return data as T
+}
+
+/**
+ * Reads and writes the Supabase tables. Row-level security limits rows to the
+ * signed-in user's household, and household_id defaults to it on insert.
+ */
+export class SupabaseInventoryStore implements InventoryStore {
+  private readonly client: SupabaseClient
+
+  constructor(client: SupabaseClient) {
+    this.client = client
+  }
+
+  async loadReference() {
+    const [units, categories] = await Promise.all([
+      this.client.from('units').select('*').order('sort_order'),
+      this.client.from('categories').select('*').order('sort_order'),
+    ])
+    return {
+      units: check<UnitRow[]>(units).map((u) => ({
+        code: u.code,
+        label: u.label,
+        dimension: u.dimension,
+        toBase: u.to_base === null ? null : Number(u.to_base),
+        forInventory: u.for_inventory,
+      })),
+      categories: check<CategoryRow[]>(categories).map((c) => ({
+        code: c.code,
+        label: c.label,
+        shelfLifeDays: c.shelf_life_days,
+      })),
+    }
+  }
+
+  async listProducts() {
+    return check<ProductRow[]>(await this.client.from('products').select(PRODUCT_COLUMNS)).map(
+      toProduct,
+    )
+  }
+
+  async addProduct(input: ProductInput) {
+    const result = await this.client
+      .from('products')
+      .insert(productRow(input))
+      .select(PRODUCT_COLUMNS)
+      .single()
+    return toProduct(check<ProductRow>(result))
+  }
+
+  async updateProduct(id: string, changes: Partial<ProductInput>) {
+    const result = await this.client
+      .from('products')
+      .update(productRow(changes))
+      .eq('id', id)
+      .select(PRODUCT_COLUMNS)
+      .single()
+    return toProduct(check<ProductRow>(result))
+  }
+
+  async listBatches() {
+    return check<BatchRow[]>(await this.client.from('batches').select(BATCH_COLUMNS)).map(toBatch)
+  }
+
+  async addBatch(input: BatchInput) {
+    const result = await this.client
+      .from('batches')
+      .insert(batchRow(input))
+      .select(BATCH_COLUMNS)
+      .single()
+    return toBatch(check<BatchRow>(result))
+  }
+
+  async updateBatch(id: string, changes: Partial<BatchInput>) {
+    const result = await this.client
+      .from('batches')
+      .update(batchRow(changes))
+      .eq('id', id)
+      .select(BATCH_COLUMNS)
+      .single()
+    return toBatch(check<BatchRow>(result))
+  }
+
+  async removeBatch(id: string) {
+    check(await this.client.from('batches').delete().eq('id', id))
+  }
+
+  subscribe(onChange: () => void) {
+    const channel = this.client
+      .channel('inventory-changes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'batches' }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, onChange)
+      .subscribe()
+    return () => {
+      void this.client.removeChannel(channel)
+    }
+  }
+}

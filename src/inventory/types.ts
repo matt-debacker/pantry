@@ -1,0 +1,72 @@
+/** A unit of measure (mirrors the units table). */
+export interface Unit {
+  code: string
+  label: string
+  /** Units convert only within the same dimension. */
+  dimension: 'weight' | 'volume' | 'each'
+  /** Factor to the dimension's base unit (g or ml); null when it doesn't convert. */
+  toBase: number | null
+  /** One of the spec's inventory units, as opposed to recipe-only units like tbsp. */
+  forInventory: boolean
+}
+
+/** A food category (mirrors the categories table). */
+export interface Category {
+  code: string
+  label: string
+  /** Pre-fills the expiry date when a batch is added. */
+  shelfLifeDays: number
+}
+
+/** Units and categories, loaded once from the database. */
+export interface Reference {
+  units: Unit[]
+  categories: Category[]
+}
+
+export const LOCATIONS = ['pantry', 'fridge', 'freezer'] as const
+export type Location = (typeof LOCATIONS)[number]
+
+export const LOCATION_LABELS: Record<Location, string> = {
+  pantry: 'Pantry',
+  fridge: 'Fridge',
+  freezer: 'Freezer',
+}
+
+/**
+ * What something is, defined once. A shared product (householdId null) comes
+ * from the barcode catalogue and is read-only; a household product is the
+ * household's own and can be renamed.
+ */
+export interface Product {
+  id: string
+  householdId: string | null
+  name: string
+  brand: string | null
+  category: string
+  barcode: string | null
+}
+
+export type ProductInput = Pick<Product, 'name' | 'brand' | 'category'>
+
+/**
+ * A household's stock of one product from one purchase, with its own
+ * quantity, unit, location and expiry date.
+ */
+export interface Batch {
+  id: string
+  productId: string
+  quantity: number
+  unit: string
+  location: Location
+  /** Local calendar date as YYYY-MM-DD, or null when it doesn't expire. */
+  expiryDate: string | null
+  createdAt: string
+}
+
+export type BatchInput = Omit<Batch, 'id' | 'createdAt'>
+
+/** A batch with its product attached, as the screens use it. */
+export interface StockedBatch extends Batch {
+  product: Product
+}
