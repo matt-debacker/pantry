@@ -14,7 +14,7 @@ See the [product spec](docs/spec.md).
 
 ## Getting started
 
-Requires Node 22 (see `.nvmrc`).
+Requires Node 22.12 or later (see `.nvmrc`). On older 22.x releases, `npm install` silently skips the build tool's native package and `npm run dev` fails.
 
 ```sh
 npm install
