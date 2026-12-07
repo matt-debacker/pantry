@@ -17,7 +17,9 @@ begin
   if auth.uid() is null then
     raise exception 'Sign in to create a household';
   end if;
-  -- v1 keeps each person in one household.
+  -- v1 keeps each person in one household. The lock serialises concurrent calls
+  -- for the same person (a double tap, two tabs) so both can't pass the check.
+  perform pg_advisory_xact_lock(hashtext('create_household:' || auth.uid()::text));
   if exists (select 1 from public.household_members where user_id = auth.uid()) then
     raise exception 'You already belong to a household';
   end if;
@@ -34,4 +36,4 @@ revoke all on function public.create_household(text) from public, anon;
 grant execute on function public.create_household(text) to authenticated;
 
 -- Households are made only through create_household, which enforces one per person.
-drop policy "signed-in users create households" on public.households;
+drop policy if exists "signed-in users create households" on public.households;
