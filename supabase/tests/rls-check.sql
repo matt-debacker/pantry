@@ -23,7 +23,7 @@ update households set name='Hacked';
 \echo == B tries to add a batch to A household (expect denied)
 insert into batches (household_id, product_id, quantity, unit, location) select (select household_id from household_members limit 1), gen_random_uuid(), 1, 'kg', 'pantry';
 \echo == B tries to join A household directly (expect denied)
-insert into household_members (household_id, user_id) values ((select id from (select 1) x, lateral (select null::uuid id) y), '22222222-2222-2222-2222-222222222222');
+insert into household_members (household_id, user_id) values (gen_random_uuid(), '22222222-2222-2222-2222-222222222222');
 select name from create_household('B home');
 insert into products (name, category) values ('Rice','dry_goods');
 select 'B sees after' who, (select string_agg(name, ',') from households) h, (select count(*) from products) p, (select count(*) from batches) b;
