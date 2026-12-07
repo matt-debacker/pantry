@@ -27,8 +27,21 @@ jobs:
         with:
           fetch-depth: 1
 
+      # Flags common copy-paste problems with the token without printing it.
+      - name: Check token format
+        env:
+          TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "::error::CLAUDE_CODE_OAUTH_TOKEN secret is empty or missing"; exit 1; fi
+          if [[ "$TOKEN" =~ [[:space:]] ]]; then echo "::warning::CLAUDE_CODE_OAUTH_TOKEN contains spaces or line breaks"; fi
+          if [[ "$TOKEN" != sk-ant-oat* ]]; then echo "::warning::CLAUDE_CODE_OAUTH_TOKEN does not start with sk-ant-oat, so it may not be a setup-token token"; fi
+          echo "Token length: ${#TOKEN}"
+
       - uses: anthropics/claude-code-action@v1
         with:
+          # Show Claude's output in the job log so failures can be diagnosed.
+          # Safe here because the repository is private.
+          show_full_output: true
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
             REPO: ${{ github.repository }}
