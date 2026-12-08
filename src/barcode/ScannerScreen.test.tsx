@@ -119,6 +119,36 @@ describe('ScannerScreen', () => {
     expect(track.stop).toHaveBeenCalled()
   })
 
+  it('stops and explains when the reader keeps failing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const { stream, track } = fakeStream()
+      const detect = vi.fn<Detector['detect']>().mockRejectedValue(new Error('wasm failed'))
+      render(
+        <ScannerScreen
+          onDetected={() => {}}
+          onCancel={() => {}}
+          openCamera={async () => stream}
+          loadDetector={async () => ({ detect })}
+        />,
+      )
+      await act(() => vi.advanceTimersByTimeAsync(2000))
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      await act(() => vi.advanceTimersByTimeAsync(4000))
+
+      expect(screen.getByRole('alert')).toHaveTextContent(/reader isn’t working/)
+      expect(track.stop).toHaveBeenCalled()
+      expect(warn).toHaveBeenCalledTimes(1)
+      const calls = detect.mock.calls.length
+      await act(() => vi.advanceTimersByTimeAsync(1000))
+      expect(detect).toHaveBeenCalledTimes(calls)
+    } finally {
+      warn.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
   it('turns the camera off when closed before the reader loads', async () => {
     const { stream, track } = fakeStream()
     let failLoad: (err: Error) => void = () => {}
