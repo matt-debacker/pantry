@@ -51,4 +51,16 @@ describe('lookupBarcode', () => {
       barcode: '3017624010701',
     })
   })
+
+  it('still tries Open Food Facts when the saved codes cannot be read', async () => {
+    const failing = { findByBarcode: vi.fn().mockRejectedValue(new Error('Failed to fetch')) }
+    expect(await lookupBarcode('3017624010701', failing, found)).toMatchObject({
+      kind: 'suggested',
+    })
+    const offline = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'))
+    expect(await lookupBarcode('3017624010701', failing, offline)).toEqual({
+      kind: 'unavailable',
+      barcode: '3017624010701',
+    })
+  })
 })

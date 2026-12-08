@@ -18,15 +18,17 @@ export type BarcodeResult =
   | { kind: 'unavailable'; barcode: string }
 
 /**
- * Finds what a barcode is: the household's saved codes first, which also work
- * offline, then Open Food Facts.
+ * Finds what a barcode is: the household's saved codes first, then Open Food
+ * Facts. If the saved codes can't be read (offline with Supabase), it still
+ * tries Open Food Facts, and reports "unavailable" when that fails too, so the
+ * scan can always fall back to manual entry.
  */
 export async function lookupBarcode(
   barcode: string,
   store: Pick<InventoryStore, 'findByBarcode'>,
   fetchFn: typeof fetch = fetch,
 ): Promise<BarcodeResult> {
-  const product = await store.findByBarcode(barcode)
+  const product = await store.findByBarcode(barcode).catch(() => undefined)
   if (product) return { kind: 'saved', barcode, product }
   try {
     const suggestion = await lookupOpenFoodFacts(barcode, fetchFn)
