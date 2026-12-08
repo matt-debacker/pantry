@@ -1,31 +1,45 @@
 import { useState, type FormEvent } from 'react'
 import { defaultExpiryDate } from './dates'
 import { LOCATION_LABELS, LOCATIONS, type Location, type Product, type Reference } from './types'
-import { findProduct, type StockForm } from './useInventory'
+import { findProduct, type ScanDetails, type StockForm } from './useInventory'
+
+/** What a scan filled in. Every field can still be changed before saving. */
+export interface ScanPrefill extends ScanDetails {
+  name: string
+  /** Null when the barcode wasn't found, so the form's default applies. */
+  category: string | null
+  /** Says where the details came from, or that the code wasn't found. */
+  note: string
+  /** The saved item's name, when the code was already saved. */
+  savedName?: string
+}
 
 interface Props {
   reference: Reference
   products: Product[]
   /** The batch being edited; leave out to add a new one. */
   initial?: StockForm
+  /** Details from a barcode scan, for a new batch. */
+  scan?: ScanPrefill
   onSubmit: (form: StockForm) => void | Promise<void>
   onCancel: () => void
 }
 
-export function BatchForm({ reference, products, initial, onSubmit, onCancel }: Props) {
+export function BatchForm({ reference, products, initial, scan, onSubmit, onCancel }: Props) {
   const fallbackCategory =
     reference.categories.find((c) => c.code === 'other')?.code ?? reference.categories[0].code
   const shelfLife = (code: string) =>
     reference.categories.find((c) => c.code === code)?.shelfLifeDays ?? 30
   const inventoryUnits = reference.units.filter((u) => u.forInventory)
 
-  const [name, setName] = useState(initial?.name ?? '')
+  const startCategory = initial?.category ?? scan?.category ?? fallbackCategory
+  const [name, setName] = useState(initial?.name ?? scan?.name ?? '')
   const [quantity, setQuantity] = useState(initial ? String(initial.quantity) : '1')
   const [unit, setUnit] = useState(initial?.unit ?? 'count')
   const [location, setLocation] = useState<Location>(initial?.location ?? 'pantry')
-  const [category, setCategory] = useState(initial?.category ?? fallbackCategory)
+  const [category, setCategory] = useState(startCategory)
   const [expiryDate, setExpiryDate] = useState(
-    initial ? (initial.expiryDate ?? '') : defaultExpiryDate(shelfLife(fallbackCategory)),
+    initial ? (initial.expiryDate ?? '') : defaultExpiryDate(shelfLife(startCategory)),
   )
   // New batches follow the category's shelf life until the user picks a date themselves.
   const [dateTouched, setDateTouched] = useState(Boolean(initial))
@@ -58,6 +72,14 @@ export function BatchForm({ reference, products, initial, onSubmit, onCancel }: 
       unit,
       location,
       expiryDate: expiryDate || null,
+      ...(scan && {
+        scan: {
+          barcode: scan.barcode,
+          brand: scan.brand,
+          packageSize: scan.packageSize,
+          packageUnit: scan.packageUnit,
+        },
+      }),
     })
   }
 
@@ -67,6 +89,7 @@ export function BatchForm({ reference, products, initial, onSubmit, onCancel }: 
   return (
     <form className="item-form" onSubmit={submit} aria-label={heading} noValidate>
       <h2>{heading}</h2>
+      {scan && <p className="hint">{scan.note}</p>}
 
       <label>
         Name
@@ -83,6 +106,21 @@ export function BatchForm({ reference, products, initial, onSubmit, onCancel }: 
           <option key={p.id} value={p.name} />
         ))}
       </datalist>
+      {scan?.savedName && name.trim() && !findProduct(products, name) && (
+        <p className="hint">
+          Saving renames “{scan.savedName}” to “{name.trim()}” everywhere.
+        </p>
+      )}
+      {scan && (scan.brand || scan.packageSize) && (
+        <p className="hint">
+          {[
+            scan.brand,
+            scan.packageSize && `each package is ${scan.packageSize} ${scan.packageUnit}`,
+          ]
+            .filter(Boolean)
+            .join(', ')}
+        </p>
+      )}
       {known && (
         <p className="hint">{shared ? 'Shared product' : 'Adds a batch to an existing product'}</p>
       )}

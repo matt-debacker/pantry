@@ -73,7 +73,16 @@ export class LocalInventoryStore implements InventoryStore {
     return this.read<Product>('products')
   }
 
+  /** Mirrors the database's one-barcode-per-household rule. */
+  private checkBarcode(barcode: string | null | undefined, exceptId?: string) {
+    if (!barcode) return
+    if (this.read<Product>('products').some((p) => p.barcode === barcode && p.id !== exceptId)) {
+      throw new Error('Another item already has this barcode')
+    }
+  }
+
   async addProduct(input: ProductInput) {
+    this.checkBarcode(input.barcode)
     const product: Product = {
       name: input.name,
       brand: input.brand,
@@ -93,6 +102,7 @@ export class LocalInventoryStore implements InventoryStore {
   }
 
   async updateProduct(id: string, changes: Partial<ProductInput>) {
+    this.checkBarcode(changes.barcode, id)
     return this.change<Product>('products', id, changes)
   }
 

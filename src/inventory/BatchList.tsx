@@ -8,6 +8,7 @@ interface Props {
   items: Item[]
   categoryLabels: Record<string, string>
   onAdd: () => void
+  onScan: () => void
   onEdit: (item: Item) => void
   onUseSome: (item: Item, amount: number) => void
   onUseUp: (item: Item) => void
@@ -46,6 +47,7 @@ export function BatchList({
   items,
   categoryLabels,
   onAdd,
+  onScan,
   onEdit,
   onUseSome,
   onUseUp,
@@ -75,6 +77,9 @@ export function BatchList({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        <button type="button" onClick={onScan}>
+          Scan
+        </button>
         <button type="button" className="primary" onClick={onAdd}>
           Add item
         </button>

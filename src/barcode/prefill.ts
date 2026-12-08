@@ -1,0 +1,41 @@
+import type { ScanPrefill } from '../inventory/BatchForm'
+import type { BarcodeResult } from './lookup'
+
+/** Turns a lookup into what the add form fills in. */
+export function toPrefill(result: BarcodeResult): ScanPrefill {
+  const blank = { barcode: result.barcode, name: '', brand: null, category: null }
+  const noPackage = { packageSize: null, packageUnit: null }
+  switch (result.kind) {
+    case 'saved': {
+      const { name, brand, category, packageSize, packageUnit } = result.product
+      return {
+        ...blank,
+        name,
+        brand,
+        category,
+        packageSize,
+        packageUnit,
+        note: 'Found in your saved items.',
+        savedName: name,
+      }
+    }
+    case 'suggested':
+      return {
+        ...blank,
+        ...result.suggestion,
+        note: 'Filled in from Open Food Facts. Check the details.',
+      }
+    case 'unknown':
+      return {
+        ...blank,
+        ...noPackage,
+        note: 'This barcode isn’t known yet. Enter it once and it’s saved for next time.',
+      }
+    case 'unavailable':
+      return {
+        ...blank,
+        ...noPackage,
+        note: 'Couldn’t look this barcode up right now. Enter it yourself and it’s saved for next time.',
+      }
+  }
+}

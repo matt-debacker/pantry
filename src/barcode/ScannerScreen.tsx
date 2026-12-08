@@ -54,10 +54,12 @@ export function ScannerScreen({
   const done = useRef(false)
   // Turns the camera off; set by the effect that opens it.
   const stopCamera = useRef<() => void>(() => {})
-  // Kept in a ref so a new callback from the parent doesn't restart the camera.
+  // Kept in refs so new functions from the parent don't restart the camera.
   const detected = useRef(onDetected)
+  const deps = useRef({ openCamera, loadDetector })
   useEffect(() => {
     detected.current = onDetected
+    deps.current = { openCamera, loadDetector }
   })
 
   /** Reports a code once, whether scanned or typed, and turns the camera off. */
@@ -82,10 +84,10 @@ export function ScannerScreen({
     async function start() {
       // Start both at once, but keep the stream as soon as it opens so stop()
       // can always turn the camera off, even if the reader fails to load.
-      const detectorLoad = loadDetector()
+      const detectorLoad = deps.current.loadDetector()
       detectorLoad.catch(() => undefined)
       try {
-        stream = await openCamera()
+        stream = await deps.current.openCamera()
       } catch (err) {
         if (!stopped) setProblem(cameraProblem(err))
         return
@@ -127,7 +129,7 @@ export function ScannerScreen({
 
     void start()
     return stop
-  }, [openCamera, loadDetector])
+  }, [])
 
   function submitTyped(event: FormEvent) {
     event.preventDefault()
@@ -156,7 +158,10 @@ export function ScannerScreen({
             inputMode="numeric"
             autoComplete="off"
             value={typed}
-            onChange={(e) => setTyped(e.target.value)}
+            onChange={(e) => {
+              setTyped(e.target.value)
+              setTypedError(null)
+            }}
           />
         </label>
         <button type="submit" className="primary">

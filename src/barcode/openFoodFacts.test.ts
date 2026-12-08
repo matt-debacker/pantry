@@ -85,6 +85,24 @@ describe('guessCategory', () => {
     expect(guessCategory(['en:frozen-foods', 'en:frozen-vegetables'])).toBe('frozen')
   })
 
+  it('puts anything frozen in frozen, including ice cream', () => {
+    expect(guessCategory(['en:dairies', 'en:frozen-desserts', 'en:ice-creams'])).toBe('frozen')
+    expect(guessCategory(['en:plant-based-foods', 'en:vegetables', 'en:frozen-peas'])).toBe(
+      'frozen',
+    )
+  })
+
+  it('ignores tags that say what something is not', () => {
+    expect(guessCategory(['en:non-frozen-desserts', 'en:yogurts'])).toBe('dairy')
+    expect(guessCategory(['en:beverages', 'en:non-alcoholic-beverages'])).toBe('beverages')
+  })
+
+  it('matches whole words only', () => {
+    expect(guessCategory(['en:soft-boiled-eggs'])).toBe('other')
+    expect(guessCategory(['en:champagnes'])).toBe('other')
+    expect(guessCategory(['en:olive-oils'])).toBe('condiments')
+  })
+
   it('falls back to other', () => {
     expect(guessCategory([])).toBe('other')
     expect(guessCategory(['en:something-new'])).toBe('other')
