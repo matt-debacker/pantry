@@ -84,6 +84,39 @@ describe('ScannerScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No camera was found')
   })
 
+  it('turns the camera off and explains when the reader fails to load', async () => {
+    const { stream, track } = fakeStream()
+    render(
+      <ScannerScreen
+        onDetected={() => {}}
+        onCancel={() => {}}
+        openCamera={async () => stream}
+        loadDetector={() =>
+          Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
+        }
+      />,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('barcode reader couldn’t load')
+    expect(track.stop).toHaveBeenCalled()
+  })
+
+  it('turns the camera off when closed before the reader loads', async () => {
+    const { stream, track } = fakeStream()
+    let failLoad: (err: Error) => void = () => {}
+    const { unmount } = render(
+      <ScannerScreen
+        onDetected={() => {}}
+        onCancel={() => {}}
+        openCamera={async () => stream}
+        loadDetector={() => new Promise((_resolve, reject) => (failLoad = reject))}
+      />,
+    )
+    await act(async () => {})
+    unmount()
+    await act(async () => failLoad(new Error('offline')))
+    expect(track.stop).toHaveBeenCalled()
+  })
+
   it('stops the camera when cancelled or closed', async () => {
     const { stream, track } = fakeStream()
     const onCancel = vi.fn()

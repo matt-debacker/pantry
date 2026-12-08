@@ -68,11 +68,25 @@ export function ScannerScreen({
     }
 
     async function start() {
-      let detector: Detector
+      // Start both at once, but keep the stream as soon as it opens so stop()
+      // can always turn the camera off, even if the reader fails to load.
+      const detectorLoad = loadDetector()
+      detectorLoad.catch(() => undefined)
       try {
-        ;[stream, detector] = await Promise.all([openCamera(), loadDetector()])
+        stream = await openCamera()
       } catch (err) {
         if (!stopped) setProblem(cameraProblem(err))
+        return
+      }
+      if (stopped) return stop()
+      let detector: Detector
+      try {
+        detector = await detectorLoad
+      } catch {
+        stop()
+        setProblem(
+          'The barcode reader couldn’t load. Check your connection, or type the barcode below.',
+        )
         return
       }
       if (stopped) return stop()
