@@ -13,6 +13,8 @@ vi.mock('./lib/supabase', () => ({
 }))
 
 describe('App with Supabase configured', () => {
+  afterEach(() => localStorage.clear())
+
   it('still shows the sign-in screen when the stored session cannot be read', async () => {
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
@@ -23,6 +25,5 @@ describe('App with Supabase configured', () => {
     render(<App />)
     expect(await screen.findByText('Sign in to accept your household invite.')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/')
-    localStorage.clear()
   })
 })

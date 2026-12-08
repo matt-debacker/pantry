@@ -66,7 +66,15 @@ export default function App({ store }: { store?: InventoryStore }) {
         {session && auth && (
           <div className="account">
             <span className="meta">{session.user.email}</span>
-            <button type="button" onClick={() => void auth.signOut()}>
+            <button
+              type="button"
+              onClick={() => {
+                // An unanswered invite belongs to this person, not whoever signs in next.
+                clearPendingInvite()
+                setPendingInvite(null)
+                void auth.signOut()
+              }}
+            >
               Sign out
             </button>
           </div>
