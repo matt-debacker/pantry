@@ -1,0 +1,197 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { Household } from './householdClient'
+import { onAppFocus } from './onAppFocus'
+import type { HouseholdSettingsClient, Invite, Member } from './householdSettingsClient'
+
+const message = (err: unknown, fallback: string) =>
+  err instanceof Error && err.message ? err.message : fallback
+
+const inviteLink = (code: string) => `${window.location.origin}/join/${code}`
+
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+
+/** Members, invite links, and leaving the household. */
+export function HouseholdScreen({
+  household,
+  userId,
+  client,
+  onLeft,
+}: {
+  household: Household
+  userId: string
+  client: HouseholdSettingsClient
+  onLeft: () => void
+}) {
+  const [members, setMembers] = useState<Member[]>([])
+  const [invites, setInvites] = useState<Invite[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [link, setLink] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  // Until members load, we can't tell whether leaving would delete the household.
+  const [loaded, setLoaded] = useState(false)
+
+  // Each load cancels the one before, so a late answer can't overwrite a newer one.
+  const [reload, setReload] = useState(0)
+  const load = useCallback(() => setReload((n) => n + 1), [])
+
+  useEffect(() => {
+    let active = true
+    Promise.all([client.members(household.id), client.invites(household.id)]).then(
+      ([m, i]) => {
+        if (!active) return
+        setMembers(m)
+        setInvites(i)
+        // Drop a shown link once its invite is cancelled, used or expired.
+        setLink((shown) =>
+          shown && i.some((invite) => inviteLink(invite.code) === shown) ? shown : null,
+        )
+        setLoaded(true)
+        setError(null)
+      },
+      (err: unknown) => active && setError(message(err, 'Could not load the household')),
+    )
+    return () => {
+      active = false
+    }
+  }, [client, household.id, reload])
+
+  useEffect(() => {
+    const stopLive = client.subscribe(household.id, load)
+    const stopFocus = onAppFocus(load)
+    return () => {
+      stopLive()
+      stopFocus()
+    }
+  }, [client, household.id, load])
+
+  async function run(action: () => Promise<unknown>, fallback: string) {
+    setBusy(true)
+    setError(null)
+    try {
+      await action()
+      return true
+    } catch (err) {
+      setError(message(err, fallback))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Called straight from a tap: some browsers (iOS Safari) refuse the share sheet
+  // after a network wait, so creating a link and sharing it are separate taps.
+  async function share(url: string) {
+    setLink(url)
+    setNotice(null)
+    if (navigator.share) {
+      try {
+        const text = `Join ${household.name} on Pantry to share our pantry, fridge and freezer.`
+        await navigator.share({ title: `Join ${household.name}`, text, url })
+        return
+      } catch (err) {
+        if ((err as { name?: string } | null)?.name === 'AbortError') return
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url)
+      setNotice('Link copied')
+    } catch {
+      setNotice('Copy the link below to share it')
+    }
+  }
+
+  async function createInvite() {
+    await run(async () => {
+      const invite = await client.createInvite(household.id)
+      setLink(inviteLink(invite.code))
+      setNotice(null)
+      load()
+    }, 'Could not create an invite')
+  }
+
+  async function cancelInvite(id: string) {
+    if (!window.confirm('Cancel this invite? Its link will stop working.')) return
+    if (await run(() => client.cancelInvite(id), 'Could not cancel the invite')) load()
+  }
+
+  async function leave() {
+    // Membership isn't live, so count again: a stale list could hide that leaving deletes everything.
+    // Busy while counting, so a double tap can't start two confirms.
+    let latest: Member[] = []
+    if (
+      !(await run(
+        async () => (latest = await client.members(household.id)),
+        'Could not check the members',
+      ))
+    )
+      return
+    const warning =
+      latest.length <= 1
+        ? 'You are the only member, so leaving deletes this household and all its items. Leave?'
+        : 'Leave this household? You will need a new invite to come back.'
+    if (!window.confirm(warning)) return
+    if (await run(() => client.leave(household.id), 'Could not leave the household')) onLeft()
+  }
+
+  const nameOf = (id: string | null) =>
+    members.find((m) => m.userId === id)?.displayName ?? 'a former member'
+
+  return (
+    <section className="auth">
+      <h2>{household.name}</h2>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+
+      <h3>Members</h3>
+      <ul className="batches">
+        {members.map((m) => (
+          <li key={m.userId}>
+            {m.displayName}
+            {m.userId === userId && ' (you)'}
+          </li>
+        ))}
+      </ul>
+
+      <h3>Invites</h3>
+      <p className="hint">Each link works once and expires after 7 days.</p>
+      <button type="button" className="primary" disabled={busy} onClick={() => void createInvite()}>
+        Create invite link
+      </button>
+      {link && (
+        <>
+          <p className="meta invite-link">{link}</p>
+          <button type="button" onClick={() => void share(link)}>
+            Share link
+          </button>
+        </>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      <ul className="batches">
+        {invites.map((invite) => (
+          <li key={invite.id} className="batch">
+            <span className="meta">
+              From {nameOf(invite.createdBy)}, expires {shortDate(invite.expiresAt)}
+            </span>
+            <div className="actions">
+              <button type="button" onClick={() => void share(inviteLink(invite.code))}>
+                Share again
+              </button>
+              <button type="button" disabled={busy} onClick={() => void cancelInvite(invite.id)}>
+                Cancel invite
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <button type="button" disabled={busy || !loaded} onClick={() => void leave()}>
+        Leave household
+      </button>
+    </section>
+  )
+}

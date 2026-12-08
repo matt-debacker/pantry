@@ -4,6 +4,8 @@ import { supabaseAuthClient, type AuthClient } from './auth/authClient'
 import { SignInScreen } from './auth/SignInScreen'
 import { HouseholdGate } from './household/HouseholdGate'
 import { supabaseHouseholdClient, type HouseholdClient } from './household/householdClient'
+import { HouseholdScreen } from './household/HouseholdScreen'
+import { supabaseHouseholdSettingsClient } from './household/householdSettingsClient'
 import { supabaseInviteClient } from './household/inviteClient'
 import { JoinInviteScreen } from './household/JoinInviteScreen'
 import { capturePendingInvite, clearPendingInvite } from './household/pendingInvite'
@@ -15,6 +17,8 @@ import { isSupabaseConfigured, supabase } from './lib/supabase'
 export default function App({ store }: { store?: InventoryStore }) {
   const [session, setSession] = useState<Session | null>(null)
   const [checkedSession, setCheckedSession] = useState(false)
+  // The household whose settings are open, so a different household starts on its items.
+  const [openHousehold, setOpenHousehold] = useState<string | null>(null)
   const [pendingInvite, setPendingInvite] = useState(capturePendingInvite)
   // Bumped after an invite is handled so HouseholdGate reloads the (possibly new) household.
   const [householdKey, setHouseholdKey] = useState(0)
@@ -48,6 +52,7 @@ export default function App({ store }: { store?: InventoryStore }) {
     () => (supabase && userId ? supabaseHouseholdClient(supabase) : null),
     [userId],
   )
+  const settings = useMemo(() => (supabase ? supabaseHouseholdSettingsClient(supabase) : null), [])
   const invites = useMemo(
     () => (supabase && userId ? supabaseInviteClient(supabase) : null),
     [userId],
@@ -91,10 +96,33 @@ export default function App({ store }: { store?: InventoryStore }) {
         <JoinInviteScreen invites={invites} code={pendingInvite} onDone={finishInvite} />
       ) : activeStore && households ? (
         <HouseholdGate key={householdKey} households={households}>
-          {(household) => (
+          {(household, refresh) => (
             <>
-              <p className="household-name">{household.name}</p>
-              <InventoryScreen store={activeStore} />
+              <div className="household-bar">
+                <p className="household-name">{household.name}</p>
+                <button
+                  type="button"
+                  aria-pressed={openHousehold === household.id}
+                  onClick={() =>
+                    setOpenHousehold((id) => (id === household.id ? null : household.id))
+                  }
+                >
+                  Household
+                </button>
+              </div>
+              {openHousehold === household.id && settings && userId ? (
+                <HouseholdScreen
+                  household={household}
+                  userId={userId}
+                  client={settings}
+                  onLeft={() => {
+                    setOpenHousehold(null)
+                    refresh()
+                  }}
+                />
+              ) : (
+                <InventoryScreen store={activeStore} />
+              )}
             </>
           )}
         </HouseholdGate>

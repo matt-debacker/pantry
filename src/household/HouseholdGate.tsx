@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { CreateHouseholdScreen } from './CreateHouseholdScreen'
+import { onAppFocus } from './onAppFocus'
 import type { Household, HouseholdClient } from './householdClient'
 
 type State =
@@ -13,7 +14,8 @@ export function HouseholdGate({
   children,
 }: {
   households: HouseholdClient
-  children: (household: Household) => ReactNode
+  /** `refresh` re-checks the household, for example after renaming or leaving it. */
+  children: (household: Household, refresh: () => void) => ReactNode
 }) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -33,6 +35,38 @@ export function HouseholdGate({
       active = false
     }
   }, [households, attempt])
+
+  // Re-check quietly on any change, so leaving on another device or a rename shows up here.
+  // Each check cancels the one before, so a late answer can't overwrite a newer one.
+  // Background checks (focus, live events) keep the last good screen if they fail;
+  // a check the person asked for, such as after leaving, shows the error.
+  const [check, setCheck] = useState({ n: 0, showErrors: false })
+  const refresh = useCallback(
+    () => setCheck((c) => ({ n: c.n + 1, showErrors: false })),
+    [setCheck],
+  )
+  const recheck = useCallback(() => setCheck((c) => ({ n: c.n + 1, showErrors: true })), [setCheck])
+  useEffect(() => {
+    if (check.n === 0) return
+    let active = true
+    households.current().then(
+      (household) => active && setState({ status: 'ready', household }),
+      (err: unknown) =>
+        active &&
+        check.showErrors &&
+        setState({
+          status: 'error',
+          message: err instanceof Error ? err.message : 'Could not load your household',
+        }),
+    )
+    return () => {
+      active = false
+    }
+  }, [households, check])
+
+  useEffect(() => households.subscribe?.(refresh), [households, refresh])
+  // Membership isn't sent live, so leaving on another device shows up on return.
+  useEffect(() => onAppFocus(refresh), [refresh])
 
   if (state.status === 'loading') {
     return <p className="meta">Loading your household…</p>
@@ -63,5 +97,5 @@ export function HouseholdGate({
       />
     )
   }
-  return <>{children(state.household)}</>
+  return <>{children(state.household, recheck)}</>
 }

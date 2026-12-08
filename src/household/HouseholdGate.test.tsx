@@ -72,4 +72,57 @@ describe('HouseholdGate', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Inventory for The Smiths')).toBeInTheDocument()
   })
+
+  it('keeps the household when a background re-check fails', async () => {
+    const current = vi.fn<HouseholdClient['current']>().mockResolvedValueOnce(smiths)
+    current.mockRejectedValue(new Error('Offline'))
+    renderGate(fakeHouseholds({ current }))
+
+    await screen.findByText('Inventory for The Smiths')
+    window.dispatchEvent(new Event('focus'))
+    await vi.waitFor(() => expect(current).toHaveBeenCalledTimes(2))
+    expect(screen.getByText('Inventory for The Smiths')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the error when a re-check the person asked for fails', async () => {
+    const current = vi.fn<HouseholdClient['current']>().mockResolvedValueOnce(smiths)
+    current.mockRejectedValue(new Error('Offline'))
+    render(
+      <HouseholdGate households={fakeHouseholds({ current })}>
+        {(household, recheck) => (
+          <button type="button" onClick={recheck}>
+            Leave {household.name}
+          </button>
+        )}
+      </HouseholdGate>,
+    )
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Leave The Smiths' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+  })
+
+  it('re-checks membership when the app regains focus', async () => {
+    const current = vi.fn<HouseholdClient['current']>().mockResolvedValueOnce(smiths)
+    current.mockResolvedValue(null)
+    renderGate(fakeHouseholds({ current }))
+
+    await screen.findByText('Inventory for The Smiths')
+    window.dispatchEvent(new Event('focus'))
+    expect(await screen.findByLabelText('Household name')).toBeInTheDocument()
+  })
+
+  it('shows the create screen when membership disappears on another device', async () => {
+    let onChange = () => {}
+    const current = vi.fn<HouseholdClient['current']>().mockResolvedValueOnce(smiths)
+    current.mockResolvedValue(null)
+    const subscribe = vi.fn((cb: () => void) => {
+      onChange = cb
+      return () => {}
+    })
+    renderGate(fakeHouseholds({ current, subscribe }))
+
+    await screen.findByText('Inventory for The Smiths')
+    onChange()
+    expect(await screen.findByLabelText('Household name')).toBeInTheDocument()
+  })
 })
