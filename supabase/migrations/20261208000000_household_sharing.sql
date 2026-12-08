@@ -229,6 +229,14 @@ begin
     raise exception 'This invite link isn''t valid';
   end if;
 
+  -- Lock every household involved in id order, so two people swapping into
+  -- each other's households wait for each other instead of deadlocking.
+  perform 1 from public.households
+  where id = invite.household_id
+     or id in (select household_id from public.household_members where user_id = auth.uid())
+  order by id
+  for update;
+
   select * into joined from public.households where id = invite.household_id;
   if public.is_household_member(invite.household_id) then
     -- Already in: leave the invite unused for someone else.
