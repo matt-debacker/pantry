@@ -281,6 +281,8 @@ grant execute on function public.accept_invite(text) to authenticated;
 -- Leaving goes through leave_household, which also cleans up an empty household.
 drop policy if exists "members leave a household" on public.household_members;
 
--- Live updates for renames, joins and leaves, and the pending invites list.
-alter publication supabase_realtime
-  add table public.households, public.household_members, public.household_invites;
+-- Live updates for renames and the pending invites list (an accepted invite
+-- means someone joined). household_members is left out on purpose: Supabase
+-- sends delete events to every subscriber regardless of RLS, which would show
+-- everyone who left which household. The app re-checks membership on focus.
+alter publication supabase_realtime add table public.households, public.household_invites;
