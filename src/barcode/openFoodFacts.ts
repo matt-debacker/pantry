@@ -116,12 +116,14 @@ const CATEGORY_WORDS: [string[], string][] = [
 const words = (tag: string) => tag.replace(/^[a-z]{2}:/, '').split('-')
 
 export function guessCategory(tags: string[]): string {
+  // Tags like "en:non-alcoholic-beverages" say what something isn't; skip them.
+  const usable = tags.map(words).filter((parts) => !parts.includes('non'))
   // Anything frozen (ice cream, frozen peas) is stored in the freezer, whatever else it is.
-  if (tags.some((tag) => words(tag).includes('frozen') || tag.includes('ice-cream'))) {
-    return 'frozen'
-  }
-  for (const tag of [...tags].reverse()) {
-    const parts = words(tag)
+  const frozen = (parts: string[]) =>
+    parts.includes('frozen') ||
+    parts.some((w, i) => w === 'ice' && ['cream', 'creams'].includes(parts[i + 1]))
+  if (usable.some(frozen)) return 'frozen'
+  for (const parts of [...usable].reverse()) {
     const match = CATEGORY_WORDS.find(([list]) => list.some((w) => parts.includes(w)))
     if (match) return match[1]
   }

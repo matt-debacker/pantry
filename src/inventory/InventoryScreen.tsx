@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { lookupBarcode } from '../barcode/lookup'
+import { lookupBarcode, type BarcodeResult } from '../barcode/lookup'
 import { toPrefill } from '../barcode/prefill'
 import { ScannerScreen } from '../barcode/ScannerScreen'
 import { BatchForm, type ScanPrefill } from './BatchForm'
@@ -25,9 +25,15 @@ export function InventoryScreen({ store }: { store: InventoryStore }) {
   useEffect(() => {
     if (!lookingUp) return
     let cancelled = false
-    void lookupBarcode(lookingUp, store).then((result) => {
-      if (!cancelled) setView({ name: 'add', scan: toPrefill(result) })
-    })
+    lookupBarcode(lookingUp, store)
+      .catch((err: unknown): BarcodeResult => {
+        // Anything unexpected still ends at the form, never a stuck "Looking up…".
+        console.warn('Barcode lookup failed', err)
+        return { kind: 'unavailable', barcode: lookingUp }
+      })
+      .then((result) => {
+        if (!cancelled) setView({ name: 'add', scan: toPrefill(result) })
+      })
     return () => {
       cancelled = true
     }

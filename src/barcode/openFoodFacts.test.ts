@@ -92,6 +92,11 @@ describe('guessCategory', () => {
     )
   })
 
+  it('ignores tags that say what something is not', () => {
+    expect(guessCategory(['en:non-frozen-desserts', 'en:yogurts'])).toBe('dairy')
+    expect(guessCategory(['en:beverages', 'en:non-alcoholic-beverages'])).toBe('beverages')
+  })
+
   it('matches whole words only', () => {
     expect(guessCategory(['en:soft-boiled-eggs'])).toBe('other')
     expect(guessCategory(['en:champagnes'])).toBe('other')

@@ -161,4 +161,15 @@ describe('InventoryScreen scanning', () => {
     expect(within(form).getByText(/Couldn’t look this barcode up/)).toBeInTheDocument()
     expect(within(form).getByLabelText('Name')).toHaveValue('')
   })
+
+  it('still opens the form when the lookup fails unexpectedly', async () => {
+    // A malformed reply (a number where text belongs) makes the lookup itself throw.
+    offRespond({ status: 1, product: { product_name: 5 } })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { user } = await setup()
+    const form = await scan(user, '3017624010701')
+    expect(within(form).getByText(/Couldn’t look this barcode up/)).toBeInTheDocument()
+    expect(warn).toHaveBeenCalledWith('Barcode lookup failed', expect.any(TypeError))
+    warn.mockRestore()
+  })
 })
