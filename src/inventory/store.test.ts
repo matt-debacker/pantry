@@ -44,3 +44,27 @@ describe('LocalInventoryStore products', () => {
     expect(await store.findByBarcode('96385074')).toBeUndefined()
   })
 })
+
+describe('LocalInventoryStore barcodes', () => {
+  it('allows one product per barcode, like the database', async () => {
+    window.localStorage.clear()
+    const store = new LocalInventoryStore(window.localStorage, 'store-test')
+    const jam = await store.addProduct({
+      name: 'Jam',
+      brand: null,
+      category: 'condiments',
+      barcode: '96385074',
+    })
+    const honey = await store.addProduct({ name: 'Honey', brand: null, category: 'condiments' })
+
+    await expect(
+      store.addProduct({ name: 'Other', brand: null, category: 'other', barcode: '96385074' }),
+    ).rejects.toThrow('already has this barcode')
+    await expect(store.updateProduct(honey.id, { barcode: '96385074' })).rejects.toThrow(
+      'already has this barcode',
+    )
+    await expect(store.updateProduct(jam.id, { barcode: '96385074' })).resolves.toMatchObject({
+      name: 'Jam',
+    })
+  })
+})

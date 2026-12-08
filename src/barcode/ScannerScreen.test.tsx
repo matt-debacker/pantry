@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ScannerScreen } from './ScannerScreen'
 import type { Detector } from './detector'
@@ -48,6 +48,22 @@ describe('ScannerScreen', () => {
     }
   })
 
+  it('reads 8 digits by the format the camera reports', async () => {
+    const { stream } = fakeStream()
+    const onDetected = vi.fn()
+    render(
+      <ScannerScreen
+        onDetected={onDetected}
+        onCancel={() => {}}
+        openCamera={async () => stream}
+        loadDetector={async () => ({
+          detect: async () => [{ rawValue: '04252614', format: 'upc_e' }],
+        })}
+      />,
+    )
+    await waitFor(() => expect(onDetected).toHaveBeenCalledWith('0042100005264'))
+  })
+
   it('explains a blocked camera and lets the barcode be typed', async () => {
     const onDetected = vi.fn()
     render(
@@ -58,13 +74,16 @@ describe('ScannerScreen', () => {
         loadDetector={async () => ({ detect: async () => [] })}
       />,
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent('Camera access is blocked')
+    expect(await screen.findByText(/Camera access is blocked/)).toHaveAttribute('role', 'alert')
 
     const user = userEvent.setup()
     await user.type(screen.getByLabelText('Type the barcode'), '3017624010702')
     await user.click(screen.getByRole('button', { name: 'Look up' }))
     expect(screen.getByText(/doesn’t look like a grocery barcode/)).toBeInTheDocument()
     expect(onDetected).not.toHaveBeenCalled()
+    // Editing clears the message.
+    await user.type(screen.getByLabelText('Type the barcode'), '1')
+    expect(screen.queryByText(/doesn’t look like a grocery barcode/)).not.toBeInTheDocument()
 
     await user.clear(screen.getByLabelText('Type the barcode'))
     await user.type(screen.getByLabelText('Type the barcode'), '3017 6240 10701')
@@ -81,7 +100,7 @@ describe('ScannerScreen', () => {
         loadDetector={async () => ({ detect: async () => [] })}
       />,
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent('No camera was found')
+    expect(await screen.findByText(/No camera was found/)).toHaveAttribute('role', 'alert')
   })
 
   it('turns the camera off and explains when the reader fails to load', async () => {
@@ -96,7 +115,7 @@ describe('ScannerScreen', () => {
         }
       />,
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent('barcode reader couldn’t load')
+    expect(await screen.findByText(/barcode reader couldn’t load/)).toHaveAttribute('role', 'alert')
     expect(track.stop).toHaveBeenCalled()
   })
 

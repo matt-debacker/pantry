@@ -28,7 +28,11 @@ export async function lookupBarcode(
   store: Pick<InventoryStore, 'findByBarcode'>,
   fetchFn: typeof fetch = fetch,
 ): Promise<BarcodeResult> {
-  const product = await store.findByBarcode(barcode).catch(() => undefined)
+  const product = await store.findByBarcode(barcode).catch((err: unknown) => {
+    // Never blocks the scan, but a real store bug should still show up somewhere.
+    console.warn('Could not read saved barcodes', err)
+    return undefined
+  })
   if (product) return { kind: 'saved', barcode, product }
   try {
     const suggestion = await lookupOpenFoodFacts(barcode, fetchFn)

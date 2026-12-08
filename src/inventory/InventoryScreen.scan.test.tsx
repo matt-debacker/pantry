@@ -1,0 +1,116 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { defaultExpiryDate } from './dates'
+import { InventoryScreen } from './InventoryScreen'
+import { LocalInventoryStore } from './store'
+
+// The real scanner needs a camera; this one "scans" whatever code the test types.
+vi.mock('../barcode/ScannerScreen', () => ({
+  ScannerScreen: ({ onDetected }: { onDetected: (code: string) => void }) => (
+    <button type="button" onClick={() => onDetected((window as { nextCode?: string }).nextCode!)}>
+      Fake scan
+    </button>
+  ),
+}))
+
+function offRespond(body: unknown) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })),
+  )
+}
+
+async function scan(user: ReturnType<typeof userEvent.setup>, code: string) {
+  ;(window as { nextCode?: string }).nextCode = code
+  await user.click(screen.getByRole('button', { name: 'Scan' }))
+  await user.click(screen.getByRole('button', { name: 'Fake scan' }))
+  return screen.findByRole('form', { name: 'Add item' })
+}
+
+async function setup() {
+  window.localStorage.clear()
+  const store = new LocalInventoryStore(window.localStorage, 'scan-test')
+  render(<InventoryScreen store={store} />)
+  await screen.findByText(/Nothing here yet/)
+  return { store, user: userEvent.setup() }
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('InventoryScreen scanning', () => {
+  it('fills the add form from Open Food Facts and saves the barcode', async () => {
+    offRespond({
+      status: 1,
+      product: {
+        product_name: 'Oat milk',
+        brands: 'Oatly',
+        product_quantity: 1000,
+        product_quantity_unit: 'ml',
+        categories_tags: ['en:beverages', 'en:plant-based-milks'],
+      },
+    })
+    const { store, user } = await setup()
+    const form = await scan(user, '7394376616228')
+
+    expect(within(form).getByText(/Filled in from Open Food Facts/)).toBeInTheDocument()
+    expect(within(form).getByText('Oatly, each package is 1 L')).toBeInTheDocument()
+    expect(within(form).getByLabelText('Name')).toHaveValue('Oat milk')
+    expect(within(form).getByLabelText('Category')).toHaveValue('dairy')
+    // Dairy's usual shelf life is 7 days.
+    expect(within(form).getByLabelText('Expiry date')).toHaveValue(defaultExpiryDate(7))
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+
+    expect(await screen.findByRole('heading', { name: 'Oat milk' })).toBeInTheDocument()
+    expect(await store.findByBarcode('7394376616228')).toMatchObject({
+      name: 'Oat milk',
+      brand: 'Oatly',
+      packageSize: 1,
+      packageUnit: 'L',
+    })
+  })
+
+  it('remembers a code entered by hand and finds it on the next scan', async () => {
+    offRespond({ status: 0 })
+    const { store, user } = await setup()
+    let form = await scan(user, '96385074')
+    expect(within(form).getByText(/isn’t known yet/)).toBeInTheDocument()
+    await user.type(within(form).getByLabelText('Name'), 'Grandma’s jam')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    await screen.findByRole('heading', { name: 'Grandma’s jam' })
+
+    const fetchCalls = vi.mocked(fetch).mock.calls.length
+    form = await scan(user, '96385074')
+    expect(within(form).getByText('Found in your saved items.')).toBeInTheDocument()
+    expect(within(form).getByLabelText('Name')).toHaveValue('Grandma’s jam')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    expect(await screen.findByText(/2 batches/)).toBeInTheDocument()
+
+    expect(vi.mocked(fetch).mock.calls.length).toBe(fetchCalls)
+    expect(await store.listProducts()).toHaveLength(1)
+  })
+
+  it('attaches a scanned code to an item already added by name', async () => {
+    offRespond({ status: 0 })
+    const { store, user } = await setup()
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    let form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'Rice')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    await screen.findByRole('heading', { name: 'Rice' })
+
+    form = await scan(user, '3017624010701')
+    await user.type(within(form).getByLabelText('Name'), 'Rice')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    await screen.findByText(/2 batches/)
+    expect(await store.listProducts()).toHaveLength(1)
+    expect((await store.listProducts())[0].barcode).toBe('3017624010701')
+  })
+
+  it('falls back to manual entry when the lookup is unavailable', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    const { user } = await setup()
+    const form = await scan(user, '3017624010701')
+    expect(within(form).getByText(/Couldn’t look this barcode up/)).toBeInTheDocument()
+    expect(within(form).getByLabelText('Name')).toHaveValue('')
+  })
+})

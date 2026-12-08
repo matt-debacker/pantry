@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { InventoryStore } from './store'
-import type { Batch, Location, Product, Reference, StockedBatch } from './types'
+import type { Batch, Location, Product, ProductInput, Reference, StockedBatch } from './types'
 
 /** What the batch form collects. The product is picked or created by name. */
 export interface StockForm {
@@ -10,9 +10,24 @@ export interface StockForm {
   unit: string
   location: Location
   expiryDate: string | null
+  /** Set when the item was scanned: saved with the product so the next scan finds it. */
+  scan?: ScanDetails
+}
+
+export interface ScanDetails {
+  barcode: string
+  brand: string | null
+  packageSize: number | null
+  packageUnit: string | null
 }
 
 const key = (name: string) => name.trim().toLowerCase()
+
+/** Finds a product by barcode, preferring the household's own over shared ones. */
+function findByCode(products: Product[], barcode: string): Product | undefined {
+  const matches = products.filter((p) => p.barcode === barcode)
+  return matches.find((p) => p.householdId !== null) ?? matches[0]
+}
 
 /** Finds a product by name, preferring the household's own over shared ones. */
 export function findProduct(products: Product[], name: string): Product | undefined {
@@ -77,19 +92,39 @@ export function useInventory(store: InventoryStore) {
     [reload],
   )
 
-  /** Returns the product for the form's name, creating or recategorising a household one. */
+  /**
+   * Returns the product for the form: the one with the scanned barcode, else the
+   * one with its name, else a new household product. A household product is
+   * recategorised to match, and picks up a scanned barcode it didn't have.
+   */
   async function resolveProduct(form: StockForm): Promise<string> {
-    const existing = findProduct(state.products, form.name)
+    const { scan } = form
+    const byCode = scan && findByCode(state.products, scan.barcode)
+    const existing = byCode ?? findProduct(state.products, form.name)
     if (!existing) {
       const created = await store.addProduct({
         name: form.name.trim(),
-        brand: null,
         category: form.category,
+        brand: scan?.brand ?? null,
+        ...(scan && {
+          barcode: scan.barcode,
+          packageSize: scan.packageSize,
+          packageUnit: scan.packageUnit,
+        }),
       })
       return created.id
     }
-    if (existing.householdId !== null && existing.category !== form.category) {
-      await store.updateProduct(existing.id, { category: form.category })
+    if (existing.householdId !== null) {
+      const changes: Partial<ProductInput> = {}
+      if (existing.category !== form.category) changes.category = form.category
+      if (scan && !existing.barcode) {
+        changes.barcode = scan.barcode
+        if (existing.packageSize === null && scan.packageSize !== null) {
+          changes.packageSize = scan.packageSize
+          changes.packageUnit = scan.packageUnit
+        }
+      }
+      if (Object.keys(changes).length > 0) await store.updateProduct(existing.id, changes)
     }
     return existing.id
   }

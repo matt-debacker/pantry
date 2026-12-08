@@ -94,24 +94,35 @@ function packageSize(
 /**
  * Words in Open Food Facts category tags, matched to our categories. Tags run
  * from general to specific ("plant-based-foods-and-beverages" ... "wheat-flours"),
- * so guessCategory checks the most specific tag first.
+ * so guessCategory checks the most specific tag first. Words match whole
+ * hyphen-separated parts, so "oils" doesn't match "boils".
  */
-const CATEGORY_RULES: [RegExp, string][] = [
-  [/frozen/, 'frozen'],
-  [/canned|tinned/, 'canned'],
-  [/dairies|dairy|milks|cheeses|yogurts|butters|creams/, 'dairy'],
-  [/meats|poultry|fishes|seafood|sausages|hams/, 'meat_fish'],
-  [/breads|bakery|pastries|cakes|biscuits-and-cakes/, 'bakery'],
-  [/fruits|vegetables|fresh-plant|salads/, 'produce'],
-  [/condiments|sauces|spreads|dressings|vinegars|oils|spices/, 'condiments'],
-  [/snacks|chips|crisps|chocolates|candies|confectioneries|biscuits/, 'snacks'],
-  [/beverages|drinks|waters|juices|coffees|teas|sodas/, 'beverages'],
-  [/cereals|pastas|rices|flours|legumes|grains|dried|sugars|baking/, 'dry_goods'],
+const CATEGORY_WORDS: [string[], string][] = [
+  [['canned', 'tinned'], 'canned'],
+  [['dairies', 'dairy', 'milks', 'cheeses', 'yogurts', 'butters', 'creams'], 'dairy'],
+  [['meats', 'poultry', 'fishes', 'seafood', 'sausages', 'hams'], 'meat_fish'],
+  [['breads', 'bakery', 'pastries', 'cakes'], 'bakery'],
+  [['fruits', 'vegetables', 'salads'], 'produce'],
+  [['condiments', 'sauces', 'spreads', 'dressings', 'vinegars', 'oils', 'spices'], 'condiments'],
+  [['snacks', 'chips', 'crisps', 'chocolates', 'candies', 'confectioneries', 'biscuits'], 'snacks'],
+  [['beverages', 'drinks', 'waters', 'juices', 'coffees', 'teas', 'sodas'], 'beverages'],
+  [
+    ['cereals', 'pastas', 'rices', 'flours', 'legumes', 'grains', 'dried', 'sugars', 'baking'],
+    'dry_goods',
+  ],
 ]
 
+/** The words of a tag such as "en:frozen-vegetables": ["frozen", "vegetables"]. */
+const words = (tag: string) => tag.replace(/^[a-z]{2}:/, '').split('-')
+
 export function guessCategory(tags: string[]): string {
+  // Anything frozen (ice cream, frozen peas) is stored in the freezer, whatever else it is.
+  if (tags.some((tag) => words(tag).includes('frozen') || tag.includes('ice-cream'))) {
+    return 'frozen'
+  }
   for (const tag of [...tags].reverse()) {
-    const match = CATEGORY_RULES.find(([pattern]) => pattern.test(tag))
+    const parts = words(tag)
+    const match = CATEGORY_WORDS.find(([list]) => list.some((w) => parts.includes(w)))
     if (match) return match[1]
   }
   return 'other'

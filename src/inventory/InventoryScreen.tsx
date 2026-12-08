@@ -1,17 +1,37 @@
-import { useMemo, useState } from 'react'
-import { BatchForm } from './BatchForm'
+import { useEffect, useMemo, useState } from 'react'
+import { lookupBarcode } from '../barcode/lookup'
+import { toPrefill } from '../barcode/prefill'
+import { ScannerScreen } from '../barcode/ScannerScreen'
+import { BatchForm, type ScanPrefill } from './BatchForm'
 import { BatchList } from './BatchList'
 import type { InventoryStore } from './store'
 import type { StockedBatch } from './types'
 import { useInventory } from './useInventory'
 
-type View = { name: 'list' } | { name: 'add' } | { name: 'edit'; batch: StockedBatch }
+type View =
+  | { name: 'list' }
+  | { name: 'add'; scan?: ScanPrefill }
+  | { name: 'edit'; batch: StockedBatch }
+  | { name: 'scan' }
+  | { name: 'lookingUp'; barcode: string }
 
 export function InventoryScreen({ store }: { store: InventoryStore }) {
   const inventory = useInventory(store)
   const { reference, products, batches, loading, error } = inventory
   const [view, setView] = useState<View>({ name: 'list' })
   const toList = () => setView({ name: 'list' })
+
+  const lookingUp = view.name === 'lookingUp' ? view.barcode : null
+  useEffect(() => {
+    if (!lookingUp) return
+    let cancelled = false
+    void lookupBarcode(lookingUp, store).then((result) => {
+      if (!cancelled) setView({ name: 'add', scan: toPrefill(result) })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [lookingUp, store])
 
   const categoryLabels = useMemo(
     () => Object.fromEntries((reference?.categories ?? []).map((c) => [c.code, c.label])),
@@ -39,10 +59,21 @@ export function InventoryScreen({ store }: { store: InventoryStore }) {
         </p>
       )}
 
+      {view.name === 'scan' && (
+        <ScannerScreen
+          onDetected={(barcode) => setView({ name: 'lookingUp', barcode })}
+          onCancel={toList}
+        />
+      )}
+
+      {view.name === 'lookingUp' && <p role="status">Looking up {view.barcode}…</p>}
+
       {view.name === 'add' && (
         <BatchForm
+          key={view.scan?.barcode ?? 'manual'}
           reference={reference}
           products={products}
+          scan={view.scan}
           onSubmit={async (form) => {
             if (await inventory.addStock(form)) toList()
           }}
@@ -74,6 +105,7 @@ export function InventoryScreen({ store }: { store: InventoryStore }) {
           items={batches}
           categoryLabels={categoryLabels}
           onAdd={() => setView({ name: 'add' })}
+          onScan={() => setView({ name: 'scan' })}
           onEdit={(batch) => setView({ name: 'edit', batch })}
           onUseSome={(batch, amount) => void inventory.consume(batch, amount)}
           onUseUp={(batch) => void inventory.removeBatch(batch)}
