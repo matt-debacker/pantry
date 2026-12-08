@@ -10,6 +10,11 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
+      workbox: {
+        // Precache the barcode reader's .wasm too, so scanning works offline
+        // once the app is installed (iPhone Safari always uses this reader).
+        globPatterns: ['**/*.{js,css,html,wasm}'],
+      },
       manifest: {
         name: 'Pantry',
         short_name: 'Pantry',
