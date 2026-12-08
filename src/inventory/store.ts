@@ -1,5 +1,6 @@
+import { planConsumption } from './consume'
 import { BUILT_IN_REFERENCE } from './reference'
-import type { Batch, BatchInput, Product, ProductInput, Reference } from './types'
+import type { Batch, BatchInput, Product, ProductInput, Reference, StockedBatch } from './types'
 
 /**
  * Where inventory data is kept. The app uses Supabase when it is configured and
@@ -17,6 +18,11 @@ export interface InventoryStore {
   addBatch(input: BatchInput): Promise<Batch>
   updateBatch(id: string, changes: Partial<BatchInput>): Promise<Batch>
   removeBatch(id: string): Promise<void>
+  /**
+   * "Used some": takes an amount (in the batch's unit) off a batch, spilling into
+   * the product's other batches soonest-expiring first. All or nothing.
+   */
+  useSome(batchId: string, amount: number): Promise<void>
   /** Calls back when another device changes data. Returns an unsubscribe function. */
   subscribe?(onChange: () => void): () => void
 }
@@ -95,6 +101,34 @@ export class LocalInventoryStore implements InventoryStore {
     this.write(
       'batches',
       this.read<Batch>('batches').filter((batch) => batch.id !== id),
+    )
+  }
+
+  async useSome(batchId: string, amount: number) {
+    // Matches the use_some database function, so both stores behave the same.
+    if (!(amount > 0)) throw new Error('Enter an amount above 0')
+    const products = await this.listProducts()
+    const batches = this.read<Batch>('batches')
+    const stocked = batches.flatMap((batch): StockedBatch[] => {
+      const product = products.find((p) => p.id === batch.productId)
+      return product ? [{ ...batch, product }] : []
+    })
+    const chosen = stocked.find((b) => b.id === batchId)
+    if (!chosen) throw new Error('That item is no longer in the inventory')
+    const left = new Map(
+      planConsumption(chosen, amount, stocked, BUILT_IN_REFERENCE.units).map((c) => [
+        c.batch.id,
+        c.left,
+      ]),
+    )
+    // One write, so a failure part way can't leave half the change saved.
+    this.write(
+      'batches',
+      batches.flatMap((batch) => {
+        const quantity = left.get(batch.id)
+        if (quantity === undefined) return [batch]
+        return quantity === 0 ? [] : [{ ...batch, quantity }]
+      }),
     )
   }
 }

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { subtractQuantity } from './dates'
 import type { InventoryStore } from './store'
 import type { Batch, Location, Product, Reference, StockedBatch } from './types'
 
@@ -68,7 +67,10 @@ export function useInventory(store: InventoryStore) {
         await reload()
         return true
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Something went wrong')
+        const message = err instanceof Error ? err.message : 'Something went wrong'
+        // Reload so the list shows the current stock, which may have changed under the user.
+        await reload()
+        setError(message)
         return false
       }
     },
@@ -120,12 +122,8 @@ export function useInventory(store: InventoryStore) {
           expiryDate: form.expiryDate,
         })
       }),
-    consume: (batch: StockedBatch, amount: number) => {
-      const left = subtractQuantity(batch.quantity, amount)
-      return run(() =>
-        left === 0 ? store.removeBatch(batch.id) : store.updateBatch(batch.id, { quantity: left }),
-      )
-    },
+    /** "Used some": takes the amount off this batch, spilling into the product's other batches. */
+    consume: (batch: StockedBatch, amount: number) => run(() => store.useSome(batch.id, amount)),
     removeBatch: (batch: StockedBatch) => run(() => store.removeBatch(batch.id)),
   }
 }
