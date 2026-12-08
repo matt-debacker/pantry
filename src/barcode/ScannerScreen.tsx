@@ -131,6 +131,8 @@ export function ScannerScreen({
           }
           failedReads = 0
         } catch (err) {
+          // Closed or a code was typed while this read was running.
+          if (stopped) return
           // A frame can fail while the video starts; only a long run of failures is a problem.
           if (++failedReads === 1) console.warn('Barcode reader failed on a frame', err)
           if (failedReads >= MAX_FAILED_READS) {
