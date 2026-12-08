@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { InventoryStore } from './store'
 import type { Batch, BatchInput, Location, Product, ProductInput, Unit } from './types'
+import { unwrap } from '../lib/supabaseError'
 
 interface UnitRow {
   code: string
@@ -75,11 +76,6 @@ function batchRow(input: Partial<BatchInput>) {
   return row
 }
 
-function check<T>({ data, error }: { data: T | null; error: unknown }): T {
-  if (error) throw error
-  return data as T
-}
-
 /**
  * Reads and writes the Supabase tables. Row-level security limits rows to the
  * signed-in user's household, and household_id defaults to it on insert.
@@ -97,14 +93,14 @@ export class SupabaseInventoryStore implements InventoryStore {
       this.client.from('categories').select('*').order('sort_order'),
     ])
     return {
-      units: check<UnitRow[]>(units).map((u) => ({
+      units: unwrap<UnitRow[]>(units).map((u) => ({
         code: u.code,
         label: u.label,
         dimension: u.dimension,
         toBase: u.to_base === null ? null : Number(u.to_base),
         forInventory: u.for_inventory,
       })),
-      categories: check<CategoryRow[]>(categories).map((c) => ({
+      categories: unwrap<CategoryRow[]>(categories).map((c) => ({
         code: c.code,
         label: c.label,
         shelfLifeDays: c.shelf_life_days,
@@ -113,7 +109,7 @@ export class SupabaseInventoryStore implements InventoryStore {
   }
 
   async listProducts() {
-    return check<ProductRow[]>(await this.client.from('products').select(PRODUCT_COLUMNS)).map(
+    return unwrap<ProductRow[]>(await this.client.from('products').select(PRODUCT_COLUMNS)).map(
       toProduct,
     )
   }
@@ -124,7 +120,7 @@ export class SupabaseInventoryStore implements InventoryStore {
       .insert(productRow(input))
       .select(PRODUCT_COLUMNS)
       .single()
-    return toProduct(check<ProductRow>(result))
+    return toProduct(unwrap<ProductRow>(result))
   }
 
   async updateProduct(id: string, changes: Partial<ProductInput>) {
@@ -134,11 +130,11 @@ export class SupabaseInventoryStore implements InventoryStore {
       .eq('id', id)
       .select(PRODUCT_COLUMNS)
       .single()
-    return toProduct(check<ProductRow>(result))
+    return toProduct(unwrap<ProductRow>(result))
   }
 
   async listBatches() {
-    return check<BatchRow[]>(await this.client.from('batches').select(BATCH_COLUMNS)).map(toBatch)
+    return unwrap<BatchRow[]>(await this.client.from('batches').select(BATCH_COLUMNS)).map(toBatch)
   }
 
   async addBatch(input: BatchInput) {
@@ -147,7 +143,7 @@ export class SupabaseInventoryStore implements InventoryStore {
       .insert(batchRow(input))
       .select(BATCH_COLUMNS)
       .single()
-    return toBatch(check<BatchRow>(result))
+    return toBatch(unwrap<BatchRow>(result))
   }
 
   async updateBatch(id: string, changes: Partial<BatchInput>) {
@@ -157,11 +153,11 @@ export class SupabaseInventoryStore implements InventoryStore {
       .eq('id', id)
       .select(BATCH_COLUMNS)
       .single()
-    return toBatch(check<BatchRow>(result))
+    return toBatch(unwrap<BatchRow>(result))
   }
 
   async removeBatch(id: string) {
-    check(await this.client.from('batches').delete().eq('id', id))
+    unwrap(await this.client.from('batches').delete().eq('id', id))
   }
 
   subscribe(onChange: () => void) {
