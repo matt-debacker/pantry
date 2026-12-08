@@ -248,3 +248,32 @@ select {
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+.scanner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.scanner-view {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: #000;
+  aspect-ratio: 3 / 4;
+  max-height: 70vh;
+}
+
+.scanner-view video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.scanner-view .hint {
+  position: absolute;
+  inset: auto 0 0.75rem;
+  margin: 0;
+  text-align: center;
+  color: #fff;
+}
