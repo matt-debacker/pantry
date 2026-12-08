@@ -22,6 +22,7 @@ function fakeClient(overrides: Partial<HouseholdSettingsClient> = {}): Household
     createInvite: vi.fn(async () => invite),
     cancelInvite: vi.fn(async () => {}),
     leave: vi.fn(async () => {}),
+    rename: vi.fn(async () => {}),
     subscribe: vi.fn(() => () => {}),
     ...overrides,
   }
@@ -29,8 +30,17 @@ function fakeClient(overrides: Partial<HouseholdSettingsClient> = {}): Household
 
 function setup(client = fakeClient()) {
   const onLeft = vi.fn()
-  render(<HouseholdScreen household={smiths} userId="u1" client={client} onLeft={onLeft} />)
-  return { client, onLeft, user: userEvent.setup() }
+  const onRenamed = vi.fn()
+  render(
+    <HouseholdScreen
+      household={smiths}
+      userId="u1"
+      client={client}
+      onLeft={onLeft}
+      onRenamed={onRenamed}
+    />,
+  )
+  return { client, onLeft, onRenamed, user: userEvent.setup() }
 }
 
 afterEach(() => {
@@ -39,6 +49,39 @@ afterEach(() => {
 })
 
 describe('HouseholdScreen', () => {
+  it('renames the household', async () => {
+    const { client, onRenamed, user } = setup()
+    await user.click(screen.getByRole('button', { name: 'Rename' }))
+    const input = screen.getByLabelText('Household name')
+    await user.clear(input)
+    await user.type(input, '  The Joneses ')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(client.rename).toHaveBeenCalledWith('h1', 'The Joneses')
+    expect(onRenamed).toHaveBeenCalled()
+    expect(screen.queryByLabelText('Household name')).not.toBeInTheDocument()
+  })
+
+  it("doesn't save a blank name, and cancel keeps the old one", async () => {
+    const { client, user } = setup()
+    await user.click(screen.getByRole('button', { name: 'Rename' }))
+    await user.clear(screen.getByLabelText('Household name'))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a name')
+    expect(client.rename).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('heading', { name: 'The Smiths' })).toBeInTheDocument()
+  })
+
+  it('keeps the form open when renaming fails', async () => {
+    const { user } = setup(
+      fakeClient({ rename: vi.fn(async () => Promise.reject(new Error('Nope'))) }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Rename' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nope')
+    expect(screen.getByLabelText('Household name')).toHaveValue('The Smiths')
+  })
+
   it('lists members and marks the signed-in person', async () => {
     setup()
     expect(await screen.findByText('Alex (you)')).toBeInTheDocument()

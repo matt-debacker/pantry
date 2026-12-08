@@ -5,7 +5,7 @@ import { supabaseHouseholdSettingsClient } from './householdSettingsClient'
 /** A chainable stand-in for the query builder that resolves to `result`. */
 function query(result: { data: unknown; error: unknown }) {
   const builder: Record<string, unknown> = {}
-  for (const method of ['select', 'eq', 'is', 'gt', 'in', 'order', 'single']) {
+  for (const method of ['update', 'select', 'eq', 'is', 'gt', 'in', 'order', 'single']) {
     builder[method] = vi.fn(() => builder)
   }
   builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve)
@@ -27,6 +27,33 @@ describe('supabaseHouseholdSettingsClient', () => {
     ])
     expect(members.eq).toHaveBeenCalledWith('household_id', 'h1')
     expect(profiles.in).toHaveBeenCalledWith('id', ['u1', 'u2'])
+  })
+
+  it('renames the household with a trimmed name', async () => {
+    const households = query({ data: { id: 'h1' }, error: null })
+    const from = vi.fn(() => households)
+    await supabaseHouseholdSettingsClient({ from } as unknown as SupabaseClient).rename(
+      'h1',
+      '  The Smiths ',
+    )
+    expect(from).toHaveBeenCalledWith('households')
+    expect(households.update).toHaveBeenCalledWith({ name: 'The Smiths' })
+    expect(households.eq).toHaveBeenCalledWith('id', 'h1')
+    // Reading the row back is what makes a blocked update fail.
+    expect(households.select).toHaveBeenCalledWith('id')
+    expect(households.single).toHaveBeenCalled()
+  })
+
+  it('rejects a rename that row-level security blocks', async () => {
+    // .single() on zero rows returns an error, which is what a blocked update looks like.
+    const blocked = query({
+      data: null,
+      error: { message: 'Cannot coerce the result to a single JSON object' },
+    })
+    const client = { from: vi.fn(() => blocked) } as unknown as SupabaseClient
+    await expect(supabaseHouseholdSettingsClient(client).rename('h1', 'X')).rejects.toThrow(
+      'Cannot coerce',
+    )
   })
 
   it('lists only pending invites', async () => {

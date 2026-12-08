@@ -13,8 +13,10 @@ export interface Invite {
   expiresAt: string
 }
 
-/** Members, invites and leaving for one household. */
+/** Renaming, members, invites and leaving for one household. */
 export interface HouseholdSettingsClient {
+  /** Saves a trimmed name of 1 to 100 characters. */
+  rename(householdId: string, name: string): Promise<void>
   members(householdId: string): Promise<Member[]>
   /** Invites that are not yet used, cancelled or expired. */
   invites(householdId: string): Promise<Invite[]>
@@ -34,6 +36,17 @@ const INVITE_COLUMNS = 'id, code, createdBy:created_by, expiresAt:expires_at'
 
 export function supabaseHouseholdSettingsClient(client: SupabaseClient): HouseholdSettingsClient {
   return {
+    async rename(householdId, name) {
+      // Select the row back so a rename that row-level security blocks fails loudly.
+      unwrap(
+        await client
+          .from('households')
+          .update({ name: name.trim() })
+          .eq('id', householdId)
+          .select('id')
+          .single(),
+      )
+    },
     async members(householdId) {
       const rows = unwrap<{ user_id: string }[]>(
         await client
