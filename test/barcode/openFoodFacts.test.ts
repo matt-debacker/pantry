@@ -1,4 +1,8 @@
-import { guessCategory, lookupOpenFoodFacts, LookupUnavailableError } from './openFoodFacts'
+import {
+  guessCategory,
+  lookupOpenFoodFacts,
+  LookupUnavailableError,
+} from '../../src/barcode/openFoodFacts'
 
 const respond = (status: number, body: unknown) =>
   vi

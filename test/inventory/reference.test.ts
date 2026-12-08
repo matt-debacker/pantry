@@ -1,5 +1,5 @@
 import migration from '../../supabase/migrations/20261206000000_households_products_batches.sql?raw'
-import { BUILT_IN_CATEGORIES, BUILT_IN_UNITS, convert } from './reference'
+import { BUILT_IN_CATEGORIES, BUILT_IN_UNITS, convert } from '../../src/inventory/reference'
 
 describe('built-in reference data', () => {
   it('matches the units seeded by the migration', () => {

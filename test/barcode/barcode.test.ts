@@ -1,4 +1,4 @@
-import { expandUpcE, normalizeBarcode } from './barcode'
+import { expandUpcE, normalizeBarcode } from '../../src/barcode/barcode'
 
 describe('normalizeBarcode', () => {
   it('keeps a valid EAN-13 and EAN-8', () => {

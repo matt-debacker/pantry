@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ScannerScreen } from './ScannerScreen'
-import type { Detector } from './detector'
+import { ScannerScreen } from '../../src/barcode/ScannerScreen'
+import type { Detector } from '../../src/barcode/detector'
 
 function fakeStream() {
   const track = { stop: vi.fn() }

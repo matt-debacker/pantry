@@ -1,4 +1,4 @@
-import { LocalInventoryStore } from './store'
+import { LocalInventoryStore } from '../../src/inventory/store'
 
 async function stocked() {
   window.localStorage.clear()

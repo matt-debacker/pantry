@@ -5,8 +5,8 @@ import {
   describeExpiry,
   expiryStatus,
   subtractQuantity,
-} from './dates'
-import type { StockedBatch } from './types'
+} from '../../src/inventory/dates'
+import type { StockedBatch } from '../../src/inventory/types'
 
 const today = new Date(2026, 11, 6) // Dec 6, 2026
 
