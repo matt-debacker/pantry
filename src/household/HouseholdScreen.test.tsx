@@ -46,8 +46,10 @@ describe('HouseholdScreen', () => {
     const share = vi.fn(async () => {})
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })
     const { client, user } = setup()
-    await user.click(screen.getByRole('button', { name: 'Share invite' }))
+    await user.click(screen.getByRole('button', { name: 'Create invite link' }))
     expect(client.createInvite).toHaveBeenCalledWith('h1')
+    expect(share).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Share link' }))
     expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: link }))
     expect(screen.getByText(link)).toBeInTheDocument()
     expect(screen.queryByText('Link copied')).not.toBeInTheDocument()
@@ -60,14 +62,16 @@ describe('HouseholdScreen', () => {
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })
     const { user } = setup()
     const writeText = vi.spyOn(navigator.clipboard, 'writeText')
-    await user.click(screen.getByRole('button', { name: 'Share invite' }))
+    await user.click(screen.getByRole('button', { name: 'Create invite link' }))
+    await user.click(screen.getByRole('button', { name: 'Share link' }))
     expect(writeText).not.toHaveBeenCalled()
   })
 
   it('copies the link when the share sheet is not available', async () => {
     const { user } = setup()
     const writeText = vi.spyOn(navigator.clipboard, 'writeText')
-    await user.click(screen.getByRole('button', { name: 'Share invite' }))
+    await user.click(screen.getByRole('button', { name: 'Create invite link' }))
+    await user.click(screen.getByRole('button', { name: 'Share link' }))
     expect(writeText).toHaveBeenCalledWith(link)
     expect(await screen.findByText('Link copied')).toBeInTheDocument()
   })
@@ -82,6 +86,20 @@ describe('HouseholdScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel invite' }))
     expect(confirm).toHaveBeenCalledTimes(2)
     expect(client.cancelInvite).toHaveBeenCalledWith('i1')
+  })
+
+  it('shares a pending invite again', async () => {
+    const share = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+    const { user } = setup(fakeClient({ invites: vi.fn(async () => [invite]) }))
+    await user.click(await screen.findByRole('button', { name: 'Share again' }))
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: link }))
+  })
+
+  it("can't leave until members have loaded", async () => {
+    setup(fakeClient({ members: vi.fn(async () => Promise.reject(new Error('Offline'))) }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+    expect(screen.getByRole('button', { name: 'Leave household' })).toBeDisabled()
   })
 
   it('warns the last member that leaving deletes the household', async () => {

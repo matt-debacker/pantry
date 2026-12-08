@@ -36,12 +36,20 @@ export function HouseholdGate({
   }, [households, attempt])
 
   // Re-check quietly on any change, so leaving on another device or a rename shows up here.
-  const refresh = useCallback(() => {
+  // Each check cancels the one before, so a late answer can't overwrite a newer one.
+  const [check, setCheck] = useState(0)
+  const refresh = useCallback(() => setCheck((n) => n + 1), [])
+  useEffect(() => {
+    if (check === 0) return
+    let active = true
     households.current().then(
-      (household) => setState({ status: 'ready', household }),
+      (household) => active && setState({ status: 'ready', household }),
       () => {},
     )
-  }, [households])
+    return () => {
+      active = false
+    }
+  }, [households, check])
 
   useEffect(() => households.subscribe?.(refresh), [households, refresh])
 

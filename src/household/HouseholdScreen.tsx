@@ -28,6 +28,8 @@ export function HouseholdScreen({
   const [link, setLink] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Until members load, we can't tell whether leaving would delete the household.
+  const [loaded, setLoaded] = useState(false)
 
   const load = useCallback(
     () =>
@@ -35,6 +37,7 @@ export function HouseholdScreen({
         ([m, i]) => {
           setMembers(m)
           setInvites(i)
+          setLoaded(true)
         },
         (err: unknown) => setError(message(err, 'Could not load the household')),
       ),
@@ -60,8 +63,9 @@ export function HouseholdScreen({
     }
   }
 
-  async function share(invite: Invite) {
-    const url = inviteLink(invite.code)
+  // Called straight from a tap: some browsers (iOS Safari) refuse the share sheet
+  // after a network wait, so creating a link and sharing it are separate taps.
+  async function share(url: string) {
     setLink(url)
     setNotice(null)
     if (navigator.share) {
@@ -84,8 +88,9 @@ export function HouseholdScreen({
   async function createInvite() {
     await run(async () => {
       const invite = await client.createInvite(household.id)
+      setLink(inviteLink(invite.code))
+      setNotice(null)
       void load()
-      await share(invite)
     }, 'Could not create an invite')
   }
 
@@ -128,10 +133,17 @@ export function HouseholdScreen({
       <h3>Invites</h3>
       <p className="hint">Each link works once and expires after 7 days.</p>
       <button type="button" className="primary" disabled={busy} onClick={() => void createInvite()}>
-        Share invite
+        Create invite link
       </button>
+      {link && (
+        <>
+          <p className="meta invite-link">{link}</p>
+          <button type="button" onClick={() => void share(link)}>
+            Share link
+          </button>
+        </>
+      )}
       {notice && <p role="status">{notice}</p>}
-      {link && <p className="meta invite-link">{link}</p>}
       <ul className="batches">
         {invites.map((invite) => (
           <li key={invite.id} className="batch">
@@ -139,7 +151,7 @@ export function HouseholdScreen({
               From {nameOf(invite.createdBy)}, expires {shortDate(invite.expiresAt)}
             </span>
             <div className="actions">
-              <button type="button" onClick={() => void share(invite)}>
+              <button type="button" onClick={() => void share(inviteLink(invite.code))}>
                 Share again
               </button>
               <button type="button" disabled={busy} onClick={() => void cancelInvite(invite.id)}>
@@ -150,7 +162,7 @@ export function HouseholdScreen({
         ))}
       </ul>
 
-      <button type="button" disabled={busy} onClick={() => void leave()}>
+      <button type="button" disabled={busy || !loaded} onClick={() => void leave()}>
         Leave household
       </button>
     </section>
