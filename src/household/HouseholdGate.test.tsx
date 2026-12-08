@@ -73,13 +73,31 @@ describe('HouseholdGate', () => {
     expect(await screen.findByText('Inventory for The Smiths')).toBeInTheDocument()
   })
 
-  it('shows an error with a retry when a re-check fails', async () => {
+  it('keeps the household when a background re-check fails', async () => {
     const current = vi.fn<HouseholdClient['current']>().mockResolvedValueOnce(smiths)
-    current.mockRejectedValueOnce(new Error('Offline')).mockResolvedValue(null)
+    current.mockRejectedValue(new Error('Offline'))
     renderGate(fakeHouseholds({ current }))
 
     await screen.findByText('Inventory for The Smiths')
     window.dispatchEvent(new Event('focus'))
+    await vi.waitFor(() => expect(current).toHaveBeenCalledTimes(2))
+    expect(screen.getByText('Inventory for The Smiths')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows the error when a re-check the person asked for fails', async () => {
+    const current = vi.fn<HouseholdClient['current']>().mockResolvedValueOnce(smiths)
+    current.mockRejectedValue(new Error('Offline'))
+    render(
+      <HouseholdGate households={fakeHouseholds({ current })}>
+        {(household, recheck) => (
+          <button type="button" onClick={recheck}>
+            Leave {household.name}
+          </button>
+        )}
+      </HouseholdGate>,
+    )
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Leave The Smiths' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
   })
 

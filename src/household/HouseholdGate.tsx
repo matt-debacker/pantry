@@ -38,15 +38,22 @@ export function HouseholdGate({
 
   // Re-check quietly on any change, so leaving on another device or a rename shows up here.
   // Each check cancels the one before, so a late answer can't overwrite a newer one.
-  const [check, setCheck] = useState(0)
-  const refresh = useCallback(() => setCheck((n) => n + 1), [])
+  // Background checks (focus, live events) keep the last good screen if they fail;
+  // a check the person asked for, such as after leaving, shows the error.
+  const [check, setCheck] = useState({ n: 0, showErrors: false })
+  const refresh = useCallback(
+    () => setCheck((c) => ({ n: c.n + 1, showErrors: false })),
+    [setCheck],
+  )
+  const recheck = useCallback(() => setCheck((c) => ({ n: c.n + 1, showErrors: true })), [setCheck])
   useEffect(() => {
-    if (check === 0) return
+    if (check.n === 0) return
     let active = true
     households.current().then(
       (household) => active && setState({ status: 'ready', household }),
       (err: unknown) =>
         active &&
+        check.showErrors &&
         setState({
           status: 'error',
           message: err instanceof Error ? err.message : 'Could not load your household',
@@ -90,5 +97,5 @@ export function HouseholdGate({
       />
     )
   }
-  return <>{children(state.household, refresh)}</>
+  return <>{children(state.household, recheck)}</>
 }
