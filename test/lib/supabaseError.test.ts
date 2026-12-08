@@ -1,4 +1,4 @@
-import { toError, unwrap } from './supabaseError'
+import { toError, unwrap } from '../../src/lib/supabaseError'
 
 describe('toError', () => {
   it('keeps Error instances as they are', () => {

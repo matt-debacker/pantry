@@ -1,13 +1,13 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
-import App from './App'
+import App from '../src/App'
 
 const smiths = { id: 'h1', name: 'The Smiths' }
 const current = vi.fn(async () => smiths as typeof smiths | null)
 const leave = vi.fn(async () => {})
 
-vi.mock('./lib/supabase', () => ({
+vi.mock('../src/lib/supabase', () => ({
   isSupabaseConfigured: true,
   supabase: {
     auth: {
@@ -19,16 +19,16 @@ vi.mock('./lib/supabase', () => ({
   },
 }))
 
-vi.mock('./inventory/supabaseStore', async () => {
-  const { LocalInventoryStore } = await import('./inventory/store')
+vi.mock('../src/inventory/supabaseStore', async () => {
+  const { LocalInventoryStore } = await import('../src/inventory/store')
   return { SupabaseInventoryStore: LocalInventoryStore }
 })
 
-vi.mock('./household/householdClient', () => ({
+vi.mock('../src/household/householdClient', () => ({
   supabaseHouseholdClient: () => ({ current, create: vi.fn(), subscribe: () => () => {} }),
 }))
 
-vi.mock('./household/householdSettingsClient', () => ({
+vi.mock('../src/household/householdSettingsClient', () => ({
   supabaseHouseholdSettingsClient: () => ({
     members: vi.fn(async () => [{ userId: 'u1', displayName: 'Alex' }]),
     invites: vi.fn(async () => []),
