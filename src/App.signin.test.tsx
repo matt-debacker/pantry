@@ -17,4 +17,12 @@ describe('App with Supabase configured', () => {
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })
+
+  it('asks a signed-out person with an invite link to sign in first', async () => {
+    window.history.replaceState(null, '', '/join/abc123')
+    render(<App />)
+    expect(await screen.findByText('Sign in to accept your household invite.')).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/')
+    localStorage.clear()
+  })
 })

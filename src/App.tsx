@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabaseAuthClient, type AuthClient } from './auth/authClient'
 import { SignInScreen } from './auth/SignInScreen'
 import { HouseholdGate } from './household/HouseholdGate'
 import { supabaseHouseholdClient, type HouseholdClient } from './household/householdClient'
+import { supabaseInviteClient } from './household/inviteClient'
+import { JoinInviteScreen } from './household/JoinInviteScreen'
+import { capturePendingInvite, clearPendingInvite } from './household/pendingInvite'
 import { InventoryScreen } from './inventory/InventoryScreen'
 import { LocalInventoryStore, type InventoryStore } from './inventory/store'
 import { SupabaseInventoryStore } from './inventory/supabaseStore'
@@ -12,6 +15,14 @@ import { isSupabaseConfigured, supabase } from './lib/supabase'
 export default function App({ store }: { store?: InventoryStore }) {
   const [session, setSession] = useState<Session | null>(null)
   const [checkedSession, setCheckedSession] = useState(false)
+  const [pendingInvite, setPendingInvite] = useState(capturePendingInvite)
+  // Bumped after an invite is handled so HouseholdGate reloads the (possibly new) household.
+  const [householdKey, setHouseholdKey] = useState(0)
+  const finishInvite = useCallback(() => {
+    clearPendingInvite()
+    setPendingInvite(null)
+    setHouseholdKey((n) => n + 1)
+  }, [])
 
   useEffect(() => {
     if (!supabase || store) return
@@ -35,6 +46,10 @@ export default function App({ store }: { store?: InventoryStore }) {
   // Rebuilt per signed-in user so signing out and back in as someone else starts clean.
   const households = useMemo<HouseholdClient | null>(
     () => (supabase && userId ? supabaseHouseholdClient(supabase) : null),
+    [userId],
+  )
+  const invites = useMemo(
+    () => (supabase && userId ? supabaseInviteClient(supabase) : null),
     [userId],
   )
 
@@ -64,8 +79,10 @@ export default function App({ store }: { store?: InventoryStore }) {
           key to share them with your household.
         </p>
       )}
-      {activeStore && households ? (
-        <HouseholdGate households={households}>
+      {activeStore && invites && pendingInvite ? (
+        <JoinInviteScreen invites={invites} code={pendingInvite} onDone={finishInvite} />
+      ) : activeStore && households ? (
+        <HouseholdGate key={householdKey} households={households}>
           {(household) => (
             <>
               <p className="household-name">{household.name}</p>
@@ -78,6 +95,7 @@ export default function App({ store }: { store?: InventoryStore }) {
       ) : auth && checkedSession ? (
         <>
           <p>Your household pantry, fridge and freezer in one place.</p>
+          {pendingInvite && <p className="notice">Sign in to accept your household invite.</p>}
           <SignInScreen auth={auth} />
         </>
       ) : null}
