@@ -74,6 +74,18 @@ do $$ begin
     'D sees fellow members'' names';
 end $$;
 
+-- D can rename the household, but not change anything else about it.
+update households set name = 'The Cooks' where id = :'c_household';
+select pg_temp.expect_error(format(
+  $q$update households set created_by = 'dddddddd-0000-0000-0000-000000000004' where id = %L$q$,
+  :'c_household'), 'permission denied');
+select pg_temp.expect_error(format(
+  $q$update households set created_at = now() where id = %L$q$, :'c_household'), 'permission denied');
+do $$ begin
+  assert (select name from households) = 'The Cooks', 'members can rename';
+end $$;
+update households set name = 'Cooks' where id = :'c_household';
+
 -- D can't remove C, only themselves.
 select pg_temp.expect_no_rows('delete from household_members');
 select pg_temp.expect_error(format('select leave_household(%L)', :'d_household'), 'not a member');
