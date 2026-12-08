@@ -68,7 +68,10 @@ export function useInventory(store: InventoryStore) {
         await reload()
         return true
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Something went wrong')
+        const message = err instanceof Error ? err.message : 'Something went wrong'
+        // An action can fail partway (spill-over writes several batches), so show what was saved.
+        await reload()
+        setError(message)
         return false
       }
     },
