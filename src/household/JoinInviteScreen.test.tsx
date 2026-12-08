@@ -89,6 +89,18 @@ describe('JoinInviteScreen', () => {
     expect(onDone).toHaveBeenCalled()
   })
 
+  it('shows a load error and loads again on "Try again"', async () => {
+    const preview = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Network down'))
+      .mockResolvedValueOnce(valid)
+    renderScreen(fakeInvites(valid, { preview }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network down')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Join The Joneses?' })).toBeInTheDocument()
+  })
+
   it('continues without joining on "Not now"', async () => {
     const invites = fakeInvites(valid)
     const onDone = renderScreen(invites)

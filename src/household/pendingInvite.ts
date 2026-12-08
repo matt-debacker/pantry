@@ -3,7 +3,13 @@ const KEY = 'pantry.pendingInvite'
 /** The invite code in a `/join/<code>` path, or null for any other path. */
 export function inviteCodeFromPath(pathname: string): string | null {
   const match = /^\/join\/([^/]+)\/?$/.exec(pathname)
-  return match ? decodeURIComponent(match[1]) : null
+  if (!match) return null
+  try {
+    return decodeURIComponent(match[1])
+  } catch {
+    // A malformed escape such as %E0%A4%A: treat it as no invite rather than crash.
+    return null
+  }
 }
 
 // Storage can be unavailable (private browsing, blocked cookies); the invite is then just lost.

@@ -17,6 +17,7 @@ describe('pending invite', () => {
     expect(inviteCodeFromPath('/')).toBeNull()
     expect(inviteCodeFromPath('/join/')).toBeNull()
     expect(inviteCodeFromPath('/other/abc123')).toBeNull()
+    expect(inviteCodeFromPath('/join/%E0%A4%A')).toBeNull()
   })
 
   it('saves the code from a join link and changes the address to the home page', () => {
