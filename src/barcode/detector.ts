@@ -22,24 +22,27 @@ type ReadFn = (
 ) => Promise<{ text: string; format: string }[]>
 
 /**
- * Wraps ZXing as a Detector. Each frame is read twice when needed: first with
- * ZXing's usual binarizer, then with a fixed threshold. The second pass reads
- * codes the first misses on busy or speckled labels, such as the printed
- * texture at the bottom of some tea tins.
+ * Wraps ZXing as a Detector. Frames alternate between ZXing's usual binarizer
+ * and a fixed threshold, which reads codes the usual one misses on busy or
+ * speckled labels, such as the printed texture at the bottom of some tea
+ * tins. One decode per frame keeps the scanner as light as a single pass.
  */
 export function zxingDetector(
   read: ReadFn,
   grabFrame: (video: HTMLVideoElement) => ImageData | null,
 ): Detector {
   const formats = Object.keys(ZXING_FORMATS) as ZxingFormat[]
+  let fixedThreshold = false
   return {
     async detect(video) {
       const frame = grabFrame(video)
       if (!frame) return []
-      let results = await read(frame, { formats, tryHarder: true })
-      if (results.length === 0) {
-        results = await read(frame, { formats, tryHarder: true, binarizer: 'FixedThreshold' })
-      }
+      const results = await read(frame, {
+        formats,
+        tryHarder: true,
+        ...(fixedThreshold && { binarizer: 'FixedThreshold' as const }),
+      })
+      fixedThreshold = !fixedThreshold
       return results.flatMap(({ text, format }) => {
         const ours = ZXING_FORMATS[format as ZxingFormat]
         return ours ? [{ rawValue: text, format: ours }] : []
@@ -48,17 +51,18 @@ export function zxingDetector(
   }
 }
 
-/** Copies the video's current frame into pixels ZXing can read. */
-function grabFrame(video: HTMLVideoElement): ImageData | null {
-  const { videoWidth: width, videoHeight: height } = video
-  if (!width || !height) return null
+/** Copies the video's current frame into pixels ZXing can read, reusing one canvas. */
+function frameGrabber(): (video: HTMLVideoElement) => ImageData | null {
   const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
   const context = canvas.getContext('2d', { willReadFrequently: true })
-  if (!context) return null
-  context.drawImage(video, 0, 0)
-  return context.getImageData(0, 0, width, height)
+  return (video) => {
+    const { videoWidth: width, videoHeight: height } = video
+    if (!context || !width || !height) return null
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
+    context.drawImage(video, 0, 0)
+    return context.getImageData(0, 0, width, height)
+  }
 }
 
 /**
@@ -86,5 +90,5 @@ export async function createDetector(): Promise<Detector> {
         path.endsWith('.wasm') ? wasmUrl : prefix + path,
     },
   })
-  return zxingDetector(readBarcodes, grabFrame)
+  return zxingDetector(readBarcodes, frameGrabber())
 }

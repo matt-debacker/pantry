@@ -44,13 +44,15 @@ describe('zxingDetector', () => {
     expect(read).toHaveBeenCalledTimes(1)
   })
 
-  it('tries a fixed threshold when the usual pass finds nothing', async () => {
+  it('alternates frames between the usual pass and a fixed threshold', async () => {
     const read = vi
       .fn()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ text: '742676400288', format: 'UPCA' }])
     const detector = zxingDetector(read, () => frame)
+    expect(await detector.detect(video)).toEqual([])
     expect(await detector.detect(video)).toEqual([{ rawValue: '742676400288', format: 'upc_a' }])
+    expect(read.mock.calls[0][1]).not.toHaveProperty('binarizer')
     expect(read.mock.calls[1][1]).toMatchObject({ binarizer: 'FixedThreshold' })
   })
 
