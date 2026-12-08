@@ -6,6 +6,10 @@
 - Keep asking questions about a feature until you know enough to build it: what it should do, who uses it, edge cases, and how it fits with existing code. Then summarize your understanding and confirm before writing code.
 - Ask before anything that costs money or signs Matt up for a service, such as API keys, paid plans, or third-party providers.
 
+## Branches
+
+- Name each branch after the GitHub issue it comes from, with the issue number and a short slug, such as `42-household-invites`. Don't name branches after the agent or session.
+
 ## Pull request size
 
 - Keep each pull request to about 500 inserted lines or fewer, counting production code and tests together.
