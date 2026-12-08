@@ -50,12 +50,23 @@ export function ScannerScreen({
   const [problem, setProblem] = useState<string | null>(null)
   const [typed, setTyped] = useState('')
   const [typedError, setTypedError] = useState<string | null>(null)
+  // Set once a code is reported; the parent is expected to close the screen then.
   const done = useRef(false)
+  // Turns the camera off; set by the effect that opens it.
+  const stopCamera = useRef<() => void>(() => {})
   // Kept in a ref so a new callback from the parent doesn't restart the camera.
   const detected = useRef(onDetected)
   useEffect(() => {
     detected.current = onDetected
   })
+
+  /** Reports a code once, whether scanned or typed, and turns the camera off. */
+  function finish(code: string) {
+    if (done.current) return
+    done.current = true
+    stopCamera.current()
+    detected.current(code)
+  }
 
   useEffect(() => {
     let stream: MediaStream | undefined
@@ -66,6 +77,7 @@ export function ScannerScreen({
       clearTimeout(timer)
       stream?.getTracks().forEach((track) => track.stop())
     }
+    stopCamera.current = stop
 
     async function start() {
       // Start both at once, but keep the stream as soon as it opens so stop()
@@ -100,10 +112,8 @@ export function ScannerScreen({
         try {
           for (const { rawValue, format } of await detector.detect(video)) {
             const code = normalizeBarcode(rawValue, format as GroceryFormat)
-            if (code && !done.current) {
-              done.current = true
-              stop()
-              detected.current(code)
+            if (code) {
+              finish(code)
               return
             }
           }
@@ -124,9 +134,7 @@ export function ScannerScreen({
     const code = normalizeBarcode(typed)
     if (!code) return setTypedError('That doesn’t look like a grocery barcode. Check the digits.')
     setTypedError(null)
-    if (done.current) return
-    done.current = true
-    onDetected(code)
+    finish(code)
   }
 
   return (
@@ -161,7 +169,13 @@ export function ScannerScreen({
         )}
       </form>
 
-      <button type="button" onClick={onCancel}>
+      <button
+        type="button"
+        onClick={() => {
+          stopCamera.current()
+          onCancel()
+        }}
+      >
         Cancel
       </button>
     </section>

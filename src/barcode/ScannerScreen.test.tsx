@@ -117,10 +117,10 @@ describe('ScannerScreen', () => {
     expect(track.stop).toHaveBeenCalled()
   })
 
-  it('stops the camera when cancelled or closed', async () => {
+  it('turns the camera off on Cancel', async () => {
     const { stream, track } = fakeStream()
     const onCancel = vi.fn()
-    const { unmount } = render(
+    render(
       <ScannerScreen
         onDetected={() => {}}
         onCancel={onCancel}
@@ -128,10 +128,45 @@ describe('ScannerScreen', () => {
         loadDetector={async () => ({ detect: async () => [] })}
       />,
     )
+    await act(async () => {})
     await userEvent.setup().click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(track.stop).toHaveBeenCalled()
     expect(onCancel).toHaveBeenCalled()
+  })
+
+  it('turns the camera off when closed', async () => {
+    const { stream, track } = fakeStream()
+    const { unmount } = render(
+      <ScannerScreen
+        onDetected={() => {}}
+        onCancel={() => {}}
+        openCamera={async () => stream}
+        loadDetector={async () => ({ detect: async () => [] })}
+      />,
+    )
     await act(async () => {})
     unmount()
     expect(track.stop).toHaveBeenCalled()
+  })
+
+  it('turns the camera off and reports once when a code is typed', async () => {
+    const { stream, track } = fakeStream()
+    const onDetected = vi.fn()
+    render(
+      <ScannerScreen
+        onDetected={onDetected}
+        onCancel={() => {}}
+        openCamera={async () => stream}
+        loadDetector={async () => ({ detect: async () => [] })}
+      />,
+    )
+    await act(async () => {})
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Type the barcode'), '96385074')
+    await user.click(screen.getByRole('button', { name: 'Look up' }))
+    await user.click(screen.getByRole('button', { name: 'Look up' }))
+    expect(track.stop).toHaveBeenCalled()
+    expect(onDetected).toHaveBeenCalledTimes(1)
+    expect(onDetected).toHaveBeenCalledWith('96385074')
   })
 })
