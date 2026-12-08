@@ -34,13 +34,30 @@ vi.mock('./household/householdSettingsClient', () => ({
     invites: vi.fn(async () => []),
     createInvite: vi.fn(),
     cancelInvite: vi.fn(),
-    rename: vi.fn(),
+    rename: vi.fn(async () => {}),
     leave,
     subscribe: () => () => {},
   }),
 }))
 
 describe('App household screen', () => {
+  afterEach(() => current.mockResolvedValue(smiths))
+
+  it('shows the new name in the header after renaming', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Household' }))
+    await user.click(await screen.findByRole('button', { name: 'Rename' }))
+    const input = screen.getByLabelText('Household name')
+    await user.clear(input)
+    await user.type(input, 'The Joneses')
+    current.mockResolvedValue({ id: 'h1', name: 'The Joneses' })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(
+      await screen.findByText('The Joneses', { selector: '.household-name' }),
+    ).toBeInTheDocument()
+  })
+
   it('opens the Household screen and returns to the create screen after leaving', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const user = userEvent.setup()
