@@ -1,0 +1,92 @@
+import { guessCategory, lookupOpenFoodFacts, LookupUnavailableError } from './openFoodFacts'
+
+const respond = (status: number, body: unknown) =>
+  vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(
+      new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }),
+    )
+
+describe('lookupOpenFoodFacts', () => {
+  it('fills in name, brand, size and category', async () => {
+    const fetchFn = respond(200, {
+      status: 1,
+      product: {
+        product_name: 'Diet Coke Soft Drink',
+        brands: 'Coca-Cola, The Coca-Cola Company',
+        product_quantity: 4258.584,
+        product_quantity_unit: 'ml',
+        categories_tags: ['en:beverages', 'en:carbonated-drinks', 'en:sodas'],
+      },
+    })
+    expect(await lookupOpenFoodFacts('0049000028911', fetchFn)).toEqual({
+      name: 'Diet Coke Soft Drink',
+      brand: 'Coca-Cola',
+      category: 'beverages',
+      packageSize: 4.259,
+      packageUnit: 'L',
+    })
+    expect(fetchFn.mock.calls[0][0]).toMatch(
+      /^https:\/\/world\.openfoodfacts\.org\/api\/v2\/product\/0049000028911\.json\?fields=/,
+    )
+  })
+
+  it('leaves the size empty when it is missing or not in g or ml', async () => {
+    const result = await lookupOpenFoodFacts(
+      '1',
+      respond(200, { status: 1, product: { product_name: 'Eggs', product_quantity: 12 } }),
+    )
+    expect(result).toMatchObject({
+      name: 'Eggs',
+      brand: null,
+      packageSize: null,
+      packageUnit: null,
+    })
+  })
+
+  it('returns null for unknown codes and nameless products', async () => {
+    expect(await lookupOpenFoodFacts('1', respond(404, { status: 0 }))).toBeNull()
+    expect(await lookupOpenFoodFacts('1', respond(200, { status: 0 }))).toBeNull()
+    expect(
+      await lookupOpenFoodFacts('1', respond(200, { status: 1, product: { product_name: ' ' } })),
+    ).toBeNull()
+  })
+
+  it('passes a timeout signal and treats a timeout as unavailable', async () => {
+    const timedOut = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError'))
+    await expect(lookupOpenFoodFacts('1', timedOut)).rejects.toBeInstanceOf(LookupUnavailableError)
+    expect(timedOut.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('reports when the service cannot be reached', async () => {
+    const offline = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(lookupOpenFoodFacts('1', offline)).rejects.toBeInstanceOf(LookupUnavailableError)
+    await expect(lookupOpenFoodFacts('1', respond(503, 'busy'))).rejects.toBeInstanceOf(
+      LookupUnavailableError,
+    )
+    await expect(lookupOpenFoodFacts('1', respond(200, '<html>'))).rejects.toBeInstanceOf(
+      LookupUnavailableError,
+    )
+  })
+})
+
+describe('guessCategory', () => {
+  it('goes by the most specific tag', () => {
+    expect(
+      guessCategory([
+        'en:plant-based-foods-and-beverages',
+        'en:cereals-and-their-products',
+        'en:flours',
+      ]),
+    ).toBe('dry_goods')
+    expect(guessCategory(['en:dairies', 'en:milks'])).toBe('dairy')
+    expect(guessCategory(['en:frozen-foods', 'en:frozen-vegetables'])).toBe('frozen')
+  })
+
+  it('falls back to other', () => {
+    expect(guessCategory([])).toBe('other')
+    expect(guessCategory(['en:something-new'])).toBe('other')
+  })
+})

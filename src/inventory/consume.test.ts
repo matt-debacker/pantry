@@ -9,6 +9,8 @@ const flour: Product = {
   brand: null,
   category: 'dry_goods',
   barcode: null,
+  packageSize: null,
+  packageUnit: null,
 }
 const rice: Product = { ...flour, id: 'rice', name: 'Rice' }
 

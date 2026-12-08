@@ -12,6 +12,11 @@ export interface InventoryStore {
   listProducts(): Promise<Product[]>
   /** Adds a product for this household. */
   addProduct(input: ProductInput): Promise<Product>
+  /**
+   * The product saved with this barcode, preferring the household's own over a
+   * shared one, or undefined when nobody has saved it yet.
+   */
+  findByBarcode(barcode: string): Promise<Product | undefined>
   /** Changes a household product; shared products are read-only. */
   updateProduct(id: string, changes: Partial<ProductInput>): Promise<Product>
   listBatches(): Promise<Batch[]>
@@ -70,13 +75,21 @@ export class LocalInventoryStore implements InventoryStore {
 
   async addProduct(input: ProductInput) {
     const product: Product = {
-      ...input,
+      name: input.name,
+      brand: input.brand,
+      category: input.category,
+      barcode: input.barcode ?? null,
+      packageSize: input.packageSize ?? null,
+      packageUnit: input.packageUnit ?? null,
       id: crypto.randomUUID(),
       householdId: LOCAL_HOUSEHOLD,
-      barcode: null,
     }
     this.write('products', [...this.read<Product>('products'), product])
     return product
+  }
+
+  async findByBarcode(barcode: string) {
+    return (await this.listProducts()).find((p) => p.barcode === barcode)
   }
 
   async updateProduct(id: string, changes: Partial<ProductInput>) {

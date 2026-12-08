@@ -29,3 +29,18 @@ describe('LocalInventoryStore.useSome', () => {
     await expect(store.useSome('missing', 1)).rejects.toThrow('no longer in the inventory')
   })
 })
+
+describe('LocalInventoryStore products', () => {
+  it('stores missing optional fields as null, even when passed as undefined', async () => {
+    window.localStorage.clear()
+    const store = new LocalInventoryStore(window.localStorage, 'store-test')
+    const product = await store.addProduct({
+      name: 'Jam',
+      brand: null,
+      category: 'condiments',
+      barcode: undefined,
+    })
+    expect(product).toMatchObject({ barcode: null, packageSize: null, packageUnit: null })
+    expect(await store.findByBarcode('96385074')).toBeUndefined()
+  })
+})

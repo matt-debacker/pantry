@@ -45,9 +45,13 @@ export interface Product {
   brand: string | null
   category: string
   barcode: string | null
+  /** Size of one package, such as 500 g, when known (filled from barcode lookups). */
+  packageSize: number | null
+  packageUnit: string | null
 }
 
-export type ProductInput = Pick<Product, 'name' | 'brand' | 'category'>
+export type ProductInput = Pick<Product, 'name' | 'brand' | 'category'> &
+  Partial<Pick<Product, 'barcode' | 'packageSize' | 'packageUnit'>>
 
 /**
  * A household's stock of one product from one purchase, with its own
