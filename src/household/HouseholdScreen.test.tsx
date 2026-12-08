@@ -102,6 +102,21 @@ describe('HouseholdScreen', () => {
     expect(screen.getByRole('button', { name: 'Leave household' })).toBeDisabled()
   })
 
+  it('counts members again before warning about leaving', async () => {
+    const members = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { userId: 'u1', displayName: 'Alex' },
+        { userId: 'u2', displayName: 'Sam' },
+      ])
+      .mockResolvedValue([{ userId: 'u1', displayName: 'Alex' }])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { user } = setup(fakeClient({ members }))
+    await screen.findByText('Sam')
+    await user.click(screen.getByRole('button', { name: 'Leave household' }))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('deletes this household'))
+  })
+
   it('warns the last member that leaving deletes the household', async () => {
     const client = fakeClient({
       members: vi.fn(async () => [{ userId: 'u1', displayName: 'Alex' }]),

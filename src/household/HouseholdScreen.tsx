@@ -113,8 +113,10 @@ export function HouseholdScreen({
   }
 
   async function leave() {
+    // Membership isn't live, so count again: a stale list could hide that leaving deletes everything.
+    const latest = await client.members(household.id).catch(() => members)
     const warning =
-      members.length <= 1
+      latest.length <= 1
         ? 'You are the only member, so leaving deletes this household and all its items. Leave?'
         : 'Leave this household? You will need a new invite to come back.'
     if (!window.confirm(warning)) return
