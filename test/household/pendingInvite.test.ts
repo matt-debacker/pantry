@@ -3,7 +3,7 @@ import {
   clearPendingInvite,
   getPendingInvite,
   inviteCodeFromPath,
-} from './pendingInvite'
+} from '../../src/household/pendingInvite'
 
 describe('pending invite', () => {
   afterEach(() => {

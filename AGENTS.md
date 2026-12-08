@@ -11,6 +11,11 @@
 - Name each branch after the GitHub issue it comes from, with the issue number and a short slug, such as `42-household-invites`. Don't name branches after the agent or session.
 - If the work has no GitHub issue, use a short descriptive slug instead, such as `docs-branch-naming-rule`.
 
+## Tests
+
+- Tests live only under `test/`, in a folder tree that mirrors `src/`. For example, `src/household/HouseholdScreen.tsx` is tested by `test/household/HouseholdScreen.test.tsx`. Never put test files in `src/`.
+- Database tests are the exception: the SQL row-level security checks stay in `supabase/tests/`, next to the migrations they check.
+
 ## Pull request size
 
 - Keep each pull request to about 500 inserted lines or fewer, counting production code and tests together.
