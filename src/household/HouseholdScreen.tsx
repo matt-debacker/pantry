@@ -32,23 +32,30 @@ export function HouseholdScreen({
   // Until members load, we can't tell whether leaving would delete the household.
   const [loaded, setLoaded] = useState(false)
 
-  const load = useCallback(
-    () =>
-      Promise.all([client.members(household.id), client.invites(household.id)]).then(
-        ([m, i]) => {
-          setMembers(m)
-          setInvites(i)
-          setLoaded(true)
-        },
-        (err: unknown) => setError(message(err, 'Could not load the household')),
-      ),
-    [client, household.id],
-  )
+  // Each load cancels the one before, so a late answer can't overwrite a newer one.
+  const [reload, setReload] = useState(0)
+  const load = useCallback(() => setReload((n) => n + 1), [])
 
   useEffect(() => {
-    void load()
-    const stopLive = client.subscribe(household.id, () => void load())
-    const stopFocus = onAppFocus(() => void load())
+    let active = true
+    Promise.all([client.members(household.id), client.invites(household.id)]).then(
+      ([m, i]) => {
+        if (!active) return
+        setMembers(m)
+        setInvites(i)
+        setLoaded(true)
+        setError(null)
+      },
+      (err: unknown) => active && setError(message(err, 'Could not load the household')),
+    )
+    return () => {
+      active = false
+    }
+  }, [client, household.id, reload])
+
+  useEffect(() => {
+    const stopLive = client.subscribe(household.id, load)
+    const stopFocus = onAppFocus(load)
     return () => {
       stopLive()
       stopFocus()
@@ -96,13 +103,13 @@ export function HouseholdScreen({
       const invite = await client.createInvite(household.id)
       setLink(inviteLink(invite.code))
       setNotice(null)
-      void load()
+      load()
     }, 'Could not create an invite')
   }
 
   async function cancelInvite(id: string) {
     if (!window.confirm('Cancel this invite? Its link will stop working.')) return
-    if (await run(() => client.cancelInvite(id), 'Could not cancel the invite')) void load()
+    if (await run(() => client.cancelInvite(id), 'Could not cancel the invite')) load()
   }
 
   async function leave() {
