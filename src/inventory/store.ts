@@ -105,6 +105,8 @@ export class LocalInventoryStore implements InventoryStore {
   }
 
   async useSome(batchId: string, amount: number) {
+    // Matches the use_some database function, so both stores behave the same.
+    if (!(amount > 0)) throw new Error('Enter an amount above 0')
     const products = await this.listProducts()
     const batches = this.read<Batch>('batches')
     const stocked = batches.flatMap((batch): StockedBatch[] => {

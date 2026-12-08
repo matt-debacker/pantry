@@ -1,0 +1,31 @@
+import { LocalInventoryStore } from './store'
+
+async function stocked() {
+  window.localStorage.clear()
+  const store = new LocalInventoryStore(window.localStorage, 'store-test')
+  const product = await store.addProduct({ name: 'Rice', brand: null, category: 'dry_goods' })
+  const batch = await store.addBatch({
+    productId: product.id,
+    quantity: 2,
+    unit: 'kg',
+    location: 'pantry',
+    expiryDate: null,
+  })
+  return { store, batch }
+}
+
+describe('LocalInventoryStore.useSome', () => {
+  it.each([0, -1, Number.NaN])(
+    'rejects an amount of %s and leaves the stock alone',
+    async (amount) => {
+      const { store, batch } = await stocked()
+      await expect(store.useSome(batch.id, amount)).rejects.toThrow('Enter an amount above 0')
+      expect((await store.listBatches())[0].quantity).toBe(2)
+    },
+  )
+
+  it('rejects a batch that is gone', async () => {
+    const { store } = await stocked()
+    await expect(store.useSome('missing', 1)).rejects.toThrow('no longer in the inventory')
+  })
+})
