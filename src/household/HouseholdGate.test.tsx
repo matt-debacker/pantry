@@ -73,6 +73,16 @@ describe('HouseholdGate', () => {
     expect(await screen.findByText('Inventory for The Smiths')).toBeInTheDocument()
   })
 
+  it('shows an error with a retry when a re-check fails', async () => {
+    const current = vi.fn<HouseholdClient['current']>().mockResolvedValueOnce(smiths)
+    current.mockRejectedValueOnce(new Error('Offline')).mockResolvedValue(null)
+    renderGate(fakeHouseholds({ current }))
+
+    await screen.findByText('Inventory for The Smiths')
+    window.dispatchEvent(new Event('focus'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+  })
+
   it('re-checks membership when the app regains focus', async () => {
     const current = vi.fn<HouseholdClient['current']>().mockResolvedValueOnce(smiths)
     current.mockResolvedValue(null)

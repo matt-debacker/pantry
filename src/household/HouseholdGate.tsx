@@ -45,7 +45,12 @@ export function HouseholdGate({
     let active = true
     households.current().then(
       (household) => active && setState({ status: 'ready', household }),
-      () => {},
+      (err: unknown) =>
+        active &&
+        setState({
+          status: 'error',
+          message: err instanceof Error ? err.message : 'Could not load your household',
+        }),
     )
     return () => {
       active = false

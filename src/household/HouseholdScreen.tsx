@@ -43,6 +43,10 @@ export function HouseholdScreen({
         if (!active) return
         setMembers(m)
         setInvites(i)
+        // Drop a shown link once its invite is cancelled, used or expired.
+        setLink((shown) =>
+          shown && i.some((invite) => inviteLink(invite.code) === shown) ? shown : null,
+        )
         setLoaded(true)
         setError(null)
       },

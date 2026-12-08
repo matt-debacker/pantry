@@ -14,7 +14,11 @@ function fakeClient(overrides: Partial<HouseholdSettingsClient> = {}): Household
       { userId: 'u1', displayName: 'Alex' },
       { userId: 'u2', displayName: 'Sam' },
     ]),
-    invites: vi.fn(async () => []),
+    // No invites until one is created.
+    invites: vi
+      .fn<HouseholdSettingsClient['invites']>()
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([invite]),
     createInvite: vi.fn(async () => invite),
     cancelInvite: vi.fn(async () => {}),
     leave: vi.fn(async () => {}),
@@ -74,6 +78,17 @@ describe('HouseholdScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Share link' }))
     expect(writeText).toHaveBeenCalledWith(link)
     expect(await screen.findByText('Link copied')).toBeInTheDocument()
+  })
+
+  it('hides a shown link once its invite is cancelled', async () => {
+    const invites = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([invite])
+    invites.mockResolvedValue([])
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { user } = setup(fakeClient({ invites }))
+    await user.click(screen.getByRole('button', { name: 'Create invite link' }))
+    expect(await screen.findByText(link)).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Cancel invite' }))
+    await vi.waitFor(() => expect(screen.queryByText(link)).not.toBeInTheDocument())
   })
 
   it('cancels a pending invite after confirming', async () => {
