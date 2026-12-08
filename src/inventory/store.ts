@@ -75,10 +75,12 @@ export class LocalInventoryStore implements InventoryStore {
 
   async addProduct(input: ProductInput) {
     const product: Product = {
-      barcode: null,
-      packageSize: null,
-      packageUnit: null,
-      ...input,
+      name: input.name,
+      brand: input.brand,
+      category: input.category,
+      barcode: input.barcode ?? null,
+      packageSize: input.packageSize ?? null,
+      packageUnit: input.packageUnit ?? null,
       id: crypto.randomUUID(),
       householdId: LOCAL_HOUSEHOLD,
     }

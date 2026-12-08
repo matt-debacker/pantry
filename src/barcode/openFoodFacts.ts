@@ -16,6 +16,10 @@ export interface ProductSuggestion {
 
 const FIELDS = 'product_name,brands,product_quantity,product_quantity_unit,categories_tags'
 const API = 'https://world.openfoodfacts.org/api/v2/product'
+/** Open Food Facts asks clients to name themselves; browsers can't set User-Agent. */
+const APP_NAME = 'Pantry'
+/** Past this, a lookup counts as unavailable so the scan can fall back to manual entry. */
+const TIMEOUT_MS = 8000
 
 interface OffProduct {
   product_name?: string
@@ -40,7 +44,10 @@ export async function lookupOpenFoodFacts(
 ): Promise<ProductSuggestion | null> {
   let response: Response
   try {
-    response = await fetchFn(`${API}/${encodeURIComponent(barcode)}.json?fields=${FIELDS}`)
+    response = await fetchFn(
+      `${API}/${encodeURIComponent(barcode)}.json?fields=${FIELDS}&app_name=${APP_NAME}`,
+      { signal: AbortSignal.timeout(TIMEOUT_MS) },
+    )
   } catch {
     throw new LookupUnavailableError()
   }

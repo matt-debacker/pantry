@@ -52,6 +52,14 @@ describe('lookupOpenFoodFacts', () => {
     ).toBeNull()
   })
 
+  it('passes a timeout signal and treats a timeout as unavailable', async () => {
+    const timedOut = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new DOMException('The operation timed out.', 'TimeoutError'))
+    await expect(lookupOpenFoodFacts('1', timedOut)).rejects.toBeInstanceOf(LookupUnavailableError)
+    expect(timedOut.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)
+  })
+
   it('reports when the service cannot be reached', async () => {
     const offline = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'))
     await expect(lookupOpenFoodFacts('1', offline)).rejects.toBeInstanceOf(LookupUnavailableError)
