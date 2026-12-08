@@ -11,7 +11,10 @@ export interface HouseholdClient {
   /** The household this person belongs to, or null before they've made one. */
   current(): Promise<Household | null>
   create(name: string): Promise<Household>
-  /** Calls back when any household or membership changes. Returns an unsubscribe function. */
+  /**
+   * Calls back when a household this person belongs to changes (for example a rename).
+   * Returns an unsubscribe function.
+   */
   subscribe?(onChange: () => void): () => void
 }
 
@@ -33,11 +36,6 @@ export function supabaseHouseholdClient(client: SupabaseClient): HouseholdClient
     subscribe(onChange) {
       const channel = client
         .channel('household-membership')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'household_members' },
-          onChange,
-        )
         .on('postgres_changes', { event: '*', schema: 'public', table: 'households' }, onChange)
         .subscribe()
       return () => {

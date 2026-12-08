@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Household } from './householdClient'
+import { onAppFocus } from './onAppFocus'
 import type { HouseholdSettingsClient, Invite, Member } from './householdSettingsClient'
 
 const message = (err: unknown, fallback: string) =>
@@ -46,7 +47,12 @@ export function HouseholdScreen({
 
   useEffect(() => {
     void load()
-    return client.subscribe(household.id, () => void load())
+    const stopLive = client.subscribe(household.id, () => void load())
+    const stopFocus = onAppFocus(() => void load())
+    return () => {
+      stopLive()
+      stopFocus()
+    }
   }, [client, household.id, load])
 
   async function run(action: () => Promise<unknown>, fallback: string) {

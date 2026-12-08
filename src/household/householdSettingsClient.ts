@@ -21,7 +21,11 @@ export interface HouseholdSettingsClient {
   createInvite(householdId: string): Promise<Invite>
   cancelInvite(inviteId: string): Promise<void>
   leave(householdId: string): Promise<void>
-  /** Calls back when members or invites change. Returns an unsubscribe function. */
+  /**
+   * Calls back when invites change; an accepted invite means someone joined.
+   * Members aren't sent live (see the migration), so callers also re-check on focus.
+   * Returns an unsubscribe function.
+   */
   subscribe(householdId: string, onChange: () => void): () => void
 }
 
@@ -76,12 +80,6 @@ export function supabaseHouseholdSettingsClient(client: SupabaseClient): Househo
     subscribe(householdId, onChange) {
       const channel = client
         .channel(`household-settings:${householdId}`)
-        // Delete events can't be filtered and carry only the key, so take them all.
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'household_members' },
-          onChange,
-        )
         .on(
           'postgres_changes',
           {

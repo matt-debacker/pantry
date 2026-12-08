@@ -59,7 +59,7 @@ describe('supabaseHouseholdSettingsClient', () => {
     ).rejects.toThrow('Nope')
   })
 
-  it('subscribes to member and invite changes, and removes the channel', () => {
+  it('subscribes to invite changes only, and removes the channel', () => {
     const channel = { on: vi.fn(), subscribe: vi.fn() }
     channel.on.mockReturnValue(channel)
     channel.subscribe.mockReturnValue(channel)
@@ -74,6 +74,7 @@ describe('supabaseHouseholdSettingsClient', () => {
       expect.objectContaining({ table: 'household_invites', filter: 'household_id=eq.h1' }),
       onChange,
     )
+    expect(channel.on).toHaveBeenCalledTimes(1)
     unsubscribe()
     expect(client.removeChannel).toHaveBeenCalledWith(channel)
   })

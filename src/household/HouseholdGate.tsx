@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { CreateHouseholdScreen } from './CreateHouseholdScreen'
+import { onAppFocus } from './onAppFocus'
 import type { Household, HouseholdClient } from './householdClient'
 
 type State =
@@ -52,6 +53,8 @@ export function HouseholdGate({
   }, [households, check])
 
   useEffect(() => households.subscribe?.(refresh), [households, refresh])
+  // Membership isn't sent live, so leaving on another device shows up on return.
+  useEffect(() => onAppFocus(refresh), [refresh])
 
   if (state.status === 'loading') {
     return <p className="meta">Loading your household…</p>

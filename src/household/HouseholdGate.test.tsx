@@ -73,6 +73,16 @@ describe('HouseholdGate', () => {
     expect(await screen.findByText('Inventory for The Smiths')).toBeInTheDocument()
   })
 
+  it('re-checks membership when the app regains focus', async () => {
+    const current = vi.fn<HouseholdClient['current']>().mockResolvedValueOnce(smiths)
+    current.mockResolvedValue(null)
+    renderGate(fakeHouseholds({ current }))
+
+    await screen.findByText('Inventory for The Smiths')
+    window.dispatchEvent(new Event('focus'))
+    expect(await screen.findByLabelText('Household name')).toBeInTheDocument()
+  })
+
   it('shows the create screen when membership disappears on another device', async () => {
     let onChange = () => {}
     const current = vi.fn<HouseholdClient['current']>().mockResolvedValueOnce(smiths)
