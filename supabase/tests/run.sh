@@ -8,4 +8,6 @@ psql -f tests/local-stub.sql
 for migration in migrations/*.sql; do
   psql -f "$migration"
 done
-psql -t -f tests/rls-check.sql
+for check in tests/*-check.sql; do
+  psql -t -f "$check"
+done
