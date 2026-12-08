@@ -6,6 +6,7 @@
 
 /** What a lookup can fill in. Everything is a suggestion the person can change. */
 export interface ProductSuggestion {
+  /** Empty when Open Food Facts has the product but no name for it yet. */
   name: string
   brand: string | null
   /** One of our category codes, guessed from Open Food Facts' categories. */
@@ -14,7 +15,15 @@ export interface ProductSuggestion {
   packageUnit: string | null
 }
 
-const FIELDS = 'product_name,brands,product_quantity,product_quantity_unit,categories_tags'
+/** Name fields, best first. Many entries only have a name in one language, or none. */
+const NAME_FIELDS = ['product_name', 'product_name_en', 'generic_name', 'generic_name_en'] as const
+const FIELDS = [
+  ...NAME_FIELDS,
+  'brands',
+  'product_quantity',
+  'product_quantity_unit',
+  'categories_tags',
+].join(',')
 const API = 'https://world.openfoodfacts.org/api/v2/product'
 /** Open Food Facts asks clients to name themselves; browsers can't set User-Agent. */
 const APP_NAME = 'Pantry'
@@ -23,6 +32,9 @@ const TIMEOUT_MS = 8000
 
 interface OffProduct {
   product_name?: string
+  product_name_en?: string
+  generic_name?: string
+  generic_name_en?: string
   brands?: string
   product_quantity?: number | string
   product_quantity_unit?: string
@@ -63,16 +75,22 @@ export async function lookupOpenFoodFacts(
   return toSuggestion(body.product)
 }
 
+/**
+ * Turns an Open Food Facts entry into a suggestion. Entries are often partly
+ * filled in, for example a category but no name; whatever is there still
+ * helps, so this returns null only when the entry has nothing usable.
+ */
 export function toSuggestion(product: OffProduct): ProductSuggestion | null {
-  const name = product.product_name?.trim()
-  if (!name) return null
+  const name = NAME_FIELDS.map((field) => product[field]?.trim()).find(Boolean) ?? ''
   const brand = product.brands?.split(',')[0]?.trim() || null
-  return {
+  const suggestion = {
     name,
     brand,
     category: guessCategory(product.categories_tags ?? []),
     ...packageSize(product.product_quantity, product.product_quantity_unit),
   }
+  const useful = name || brand || suggestion.packageSize || suggestion.category !== 'other'
+  return useful ? suggestion : null
 }
 
 /** Open Food Facts reports sizes in g or ml; larger ones read better as kg or L. */
