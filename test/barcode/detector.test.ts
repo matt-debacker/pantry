@@ -1,4 +1,4 @@
-import { createDetector, GROCERY_FORMATS, zxingDetector } from './detector'
+import { createDetector, GROCERY_FORMATS, zxingDetector } from '../../src/barcode/detector'
 
 describe('createDetector', () => {
   afterEach(() => {

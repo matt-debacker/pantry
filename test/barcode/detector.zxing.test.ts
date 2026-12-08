@@ -3,8 +3,8 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'
-import { normalizeBarcode, type GroceryFormat } from './barcode'
-import { zxingDetector } from './detector'
+import { normalizeBarcode, type GroceryFormat } from '../../src/barcode/barcode'
+import { zxingDetector } from '../../src/barcode/detector'
 import photoDataUrl from './fixtures/tea-tin.jpg?inline'
 
 /** The bytes of a base64 data: URL, as Vite's ?inline imports give them. */

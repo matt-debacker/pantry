@@ -1,6 +1,6 @@
-import { planConsumption } from './consume'
-import { BUILT_IN_UNITS } from './reference'
-import type { Product, StockedBatch } from './types'
+import { planConsumption } from '../../src/inventory/consume'
+import { BUILT_IN_UNITS } from '../../src/inventory/reference'
+import type { Product, StockedBatch } from '../../src/inventory/types'
 
 const flour: Product = {
   id: 'flour',

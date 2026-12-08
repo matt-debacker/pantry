@@ -1,11 +1,11 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { defaultExpiryDate } from './dates'
-import { InventoryScreen } from './InventoryScreen'
-import { LocalInventoryStore } from './store'
+import { defaultExpiryDate } from '../../src/inventory/dates'
+import { InventoryScreen } from '../../src/inventory/InventoryScreen'
+import { LocalInventoryStore } from '../../src/inventory/store'
 
 // The real scanner needs a camera; this one "scans" whatever code the test types.
-vi.mock('../barcode/ScannerScreen', () => ({
+vi.mock('../../src/barcode/ScannerScreen', () => ({
   ScannerScreen: ({ onDetected }: { onDetected: (code: string) => void }) => (
     <button type="button" onClick={() => onDetected((window as { nextCode?: string }).nextCode!)}>
       Fake scan

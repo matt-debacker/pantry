@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { vi } from 'vitest'
-import { supabaseAuthClient } from './authClient'
+import { supabaseAuthClient } from '../../src/auth/authClient'
 
 function fakeClient(error: Error | null = null) {
   const result = { data: {}, error }

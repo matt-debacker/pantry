@@ -1,8 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { InventoryScreen } from './InventoryScreen'
-import { LocalInventoryStore } from './store'
-import type { StockForm } from './useInventory'
+import { InventoryScreen } from '../../src/inventory/InventoryScreen'
+import { LocalInventoryStore } from '../../src/inventory/store'
+import type { StockForm } from '../../src/inventory/useInventory'
 
 type ItemInput = StockForm
 

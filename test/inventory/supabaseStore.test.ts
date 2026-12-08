@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { SupabaseInventoryStore } from './supabaseStore'
+import { SupabaseInventoryStore } from '../../src/inventory/supabaseStore'
 
 /** A chainable stand-in for the query builder that resolves to `result`. */
 function query(result: { data: unknown; error: unknown }) {

@@ -1,5 +1,5 @@
-import { LocalInventoryStore } from '../inventory/store'
-import { lookupBarcode } from './lookup'
+import { LocalInventoryStore } from '../../src/inventory/store'
+import { lookupBarcode } from '../../src/barcode/lookup'
 
 function storeWith() {
   window.localStorage.clear()

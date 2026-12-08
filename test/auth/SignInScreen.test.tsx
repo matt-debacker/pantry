@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
-import type { AuthClient } from './authClient'
-import { SignInScreen } from './SignInScreen'
+import type { AuthClient } from '../../src/auth/authClient'
+import { SignInScreen } from '../../src/auth/SignInScreen'
 
 function fakeAuth(overrides: Partial<AuthClient> = {}): AuthClient {
   return {
