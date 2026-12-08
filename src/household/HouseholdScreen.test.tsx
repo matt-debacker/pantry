@@ -132,6 +132,20 @@ describe('HouseholdScreen', () => {
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('deletes this household'))
   })
 
+  it("doesn't offer to leave when the member count can't be checked", async () => {
+    const members = vi
+      .fn()
+      .mockResolvedValueOnce([{ userId: 'u1', displayName: 'Alex' }])
+      .mockRejectedValue(new Error('Offline'))
+    const confirm = vi.spyOn(window, 'confirm')
+    const { user, client } = setup(fakeClient({ members }))
+    await screen.findByText('Alex (you)')
+    await user.click(screen.getByRole('button', { name: 'Leave household' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+    expect(confirm).not.toHaveBeenCalled()
+    expect(client.leave).not.toHaveBeenCalled()
+  })
+
   it('warns the last member that leaving deletes the household', async () => {
     const client = fakeClient({
       members: vi.fn(async () => [{ userId: 'u1', displayName: 'Alex' }]),

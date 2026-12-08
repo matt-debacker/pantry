@@ -118,7 +118,15 @@ export function HouseholdScreen({
 
   async function leave() {
     // Membership isn't live, so count again: a stale list could hide that leaving deletes everything.
-    const latest = await client.members(household.id).catch(() => members)
+    // Busy while counting, so a double tap can't start two confirms.
+    let latest: Member[] = []
+    if (
+      !(await run(
+        async () => (latest = await client.members(household.id)),
+        'Could not check the members',
+      ))
+    )
+      return
     const warning =
       latest.length <= 1
         ? 'You are the only member, so leaving deletes this household and all its items. Leave?'
