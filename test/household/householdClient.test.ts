@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { vi } from 'vitest'
-import { supabaseHouseholdClient } from './householdClient'
+import { supabaseHouseholdClient } from '../../src/household/householdClient'
 
 /** A chainable stand-in for the query builder that resolves to `result`. */
 function query(result: { data: unknown; error: unknown }) {

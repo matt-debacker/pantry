@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { vi } from 'vitest'
-import { supabaseInviteClient } from './inviteClient'
+import { supabaseInviteClient } from '../../src/household/inviteClient'
 
 /** A stand-in for an rpc call that resolves to `result`, with or without `.single()`. */
 function rpcResult(result: { data: unknown; error: unknown }) {

@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
-import { HouseholdGate } from './HouseholdGate'
-import type { HouseholdClient } from './householdClient'
+import { HouseholdGate } from '../../src/household/HouseholdGate'
+import type { HouseholdClient } from '../../src/household/householdClient'
 
 const smiths = { id: 'h1', name: 'The Smiths' }
 

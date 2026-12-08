@@ -43,7 +43,9 @@ The app runs without Supabase configured and shows a notice until the env vars a
 src/
   App.tsx            app shell
   lib/supabase.ts    shared Supabase client
-  test/setup.ts      Vitest setup (jest-dom matchers)
+test/
+  setup.ts           Vitest setup (jest-dom matchers)
+  ...                tests, mirroring src/ (test/household/ tests src/household/)
 supabase/
   migrations/        SQL migrations: tables and RLS policies
   functions/         Edge Functions
