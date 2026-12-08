@@ -94,12 +94,17 @@ export function useInventory(store: InventoryStore) {
 
   /**
    * Returns the product for the form: the one with the scanned barcode, else the
-   * one with its name, else a new household product. A household product is
-   * recategorised to match, and picks up a scanned barcode it didn't have.
+   * one with its name, else a new household product. A household product takes
+   * the form's category, is renamed when the person edited a scanned item's
+   * name, and picks up a scanned barcode it didn't have. (A product holds one
+   * barcode, so one found by name that already has another keeps its own.)
    */
   async function resolveProduct(form: StockForm): Promise<string> {
     const { scan } = form
-    const byCode = scan && findByCode(state.products, scan.barcode)
+    let byCode = scan && findByCode(state.products, scan.barcode)
+    const renamed = byCode !== undefined && key(byCode.name) !== key(form.name)
+    // Shared products are read-only, so a renamed one becomes the household's own.
+    if (renamed && byCode?.householdId === null) byCode = undefined
     const existing = byCode ?? findProduct(state.products, form.name)
     if (!existing) {
       const created = await store.addProduct({
@@ -117,6 +122,7 @@ export function useInventory(store: InventoryStore) {
     if (existing.householdId !== null) {
       const changes: Partial<ProductInput> = {}
       if (existing.category !== form.category) changes.category = form.category
+      if (existing === byCode && renamed) changes.name = form.name.trim()
       if (scan && !existing.barcode) {
         changes.barcode = scan.barcode
         if (existing.packageSize === null && scan.packageSize !== null) {

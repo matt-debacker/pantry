@@ -89,6 +89,26 @@ describe('InventoryScreen scanning', () => {
     expect(await store.listProducts()).toHaveLength(1)
   })
 
+  it('renames a saved item when its scanned name is edited', async () => {
+    offRespond({ status: 0 })
+    const { store, user } = await setup()
+    let form = await scan(user, '96385074')
+    await user.type(within(form).getByLabelText('Name'), 'Jam')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    await screen.findByRole('heading', { name: 'Jam' })
+
+    form = await scan(user, '96385074')
+    await user.clear(within(form).getByLabelText('Name'))
+    await user.type(within(form).getByLabelText('Name'), 'Strawberry jam')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+
+    expect(await screen.findByRole('heading', { name: /^Strawberry jam/ })).toBeInTheDocument()
+    expect(screen.getByText(/2 batches/)).toBeInTheDocument()
+    expect((await store.listProducts()).map((p) => [p.name, p.barcode])).toEqual([
+      ['Strawberry jam', '96385074'],
+    ])
+  })
+
   it('attaches a scanned code to an item already added by name', async () => {
     offRespond({ status: 0 })
     const { store, user } = await setup()
