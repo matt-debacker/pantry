@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { vi } from 'vitest'
-import App from './App'
+import App from '../src/App'
 
-vi.mock('./lib/supabase', () => ({
+vi.mock('../src/lib/supabase', () => ({
   isSupabaseConfigured: true,
   supabase: {
     auth: {
