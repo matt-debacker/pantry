@@ -103,8 +103,11 @@ export function useInventory(store: InventoryStore) {
     const { scan } = form
     let byCode = scan && findByCode(state.products, scan.barcode)
     const renamed = byCode !== undefined && key(byCode.name) !== key(form.name)
-    // Shared products are read-only, so a renamed one becomes the household's own.
-    if (renamed && byCode?.householdId === null) byCode = undefined
+    // Renamed to another item's name: it's that item. Renamed shared products are
+    // read-only, so they become the household's own.
+    if (renamed && (byCode?.householdId === null || findProduct(state.products, form.name))) {
+      byCode = undefined
+    }
     const existing = byCode ?? findProduct(state.products, form.name)
     if (!existing) {
       const created = await store.addProduct({
@@ -123,7 +126,8 @@ export function useInventory(store: InventoryStore) {
       const changes: Partial<ProductInput> = {}
       if (existing.category !== form.category) changes.category = form.category
       if (existing === byCode && renamed) changes.name = form.name.trim()
-      if (scan && !existing.barcode) {
+      // A barcode belongs to one product, so only attach one nobody has yet.
+      if (scan && !existing.barcode && !findByCode(state.products, scan.barcode)) {
         changes.barcode = scan.barcode
         if (existing.packageSize === null && scan.packageSize !== null) {
           changes.packageSize = scan.packageSize

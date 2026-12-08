@@ -100,12 +100,40 @@ describe('InventoryScreen scanning', () => {
     form = await scan(user, '96385074')
     await user.clear(within(form).getByLabelText('Name'))
     await user.type(within(form).getByLabelText('Name'), 'Strawberry jam')
+    expect(
+      within(form).getByText('Saving renames “Jam” to “Strawberry jam” everywhere.'),
+    ).toBeInTheDocument()
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
 
     expect(await screen.findByRole('heading', { name: /^Strawberry jam/ })).toBeInTheDocument()
     expect(screen.getByText(/2 batches/)).toBeInTheDocument()
     expect((await store.listProducts()).map((p) => [p.name, p.barcode])).toEqual([
       ['Strawberry jam', '96385074'],
+    ])
+  })
+
+  it('adds to the other item when a scanned name is changed to it', async () => {
+    offRespond({ status: 0 })
+    const { store, user } = await setup()
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    let form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'Honey')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    form = await scan(user, '96385074')
+    await user.type(within(form).getByLabelText('Name'), 'Jam')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    await screen.findByRole('heading', { name: 'Jam' })
+
+    form = await scan(user, '96385074')
+    await user.clear(within(form).getByLabelText('Name'))
+    await user.type(within(form).getByLabelText('Name'), 'Honey')
+    expect(within(form).queryByText(/Saving renames/)).not.toBeInTheDocument()
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+
+    expect(await screen.findByRole('heading', { name: /^Honey/ })).toHaveTextContent('2 batches')
+    expect((await store.listProducts()).map((p) => [p.name, p.barcode])).toEqual([
+      ['Honey', null],
+      ['Jam', '96385074'],
     ])
   })
 

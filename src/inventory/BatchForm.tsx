@@ -10,6 +10,8 @@ export interface ScanPrefill extends ScanDetails {
   category: string | null
   /** Says where the details came from, or that the code wasn't found. */
   note: string
+  /** The saved item's name, when the code was already saved. */
+  savedName?: string
 }
 
 interface Props {
@@ -104,6 +106,11 @@ export function BatchForm({ reference, products, initial, scan, onSubmit, onCanc
           <option key={p.id} value={p.name} />
         ))}
       </datalist>
+      {scan?.savedName && name.trim() && !findProduct(products, name) && (
+        <p className="hint">
+          Saving renames “{scan.savedName}” to “{name.trim()}” everywhere.
+        </p>
+      )}
       {scan && (scan.brand || scan.packageSize) && (
         <p className="hint">
           {[
