@@ -115,7 +115,10 @@ export default function App({ store }: { store?: InventoryStore }) {
                   household={household}
                   userId={userId}
                   client={settings}
-                  onLeft={refresh}
+                  onLeft={() => {
+                    setOpenHousehold(null)
+                    refresh()
+                  }}
                 />
               ) : (
                 <InventoryScreen store={activeStore} />
