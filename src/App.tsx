@@ -119,6 +119,7 @@ export default function App({ store }: { store?: InventoryStore }) {
                     setOpenHousehold(null)
                     refresh()
                   }}
+                  onRenamed={refresh}
                 />
               ) : (
                 <InventoryScreen store={activeStore} />

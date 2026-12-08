@@ -5,7 +5,7 @@ import { supabaseHouseholdSettingsClient } from './householdSettingsClient'
 /** A chainable stand-in for the query builder that resolves to `result`. */
 function query(result: { data: unknown; error: unknown }) {
   const builder: Record<string, unknown> = {}
-  for (const method of ['select', 'eq', 'is', 'gt', 'in', 'order', 'single']) {
+  for (const method of ['update', 'select', 'eq', 'is', 'gt', 'in', 'order', 'single']) {
     builder[method] = vi.fn(() => builder)
   }
   builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve)
@@ -27,6 +27,18 @@ describe('supabaseHouseholdSettingsClient', () => {
     ])
     expect(members.eq).toHaveBeenCalledWith('household_id', 'h1')
     expect(profiles.in).toHaveBeenCalledWith('id', ['u1', 'u2'])
+  })
+
+  it('renames the household with a trimmed name', async () => {
+    const households = query({ data: { id: 'h1' }, error: null })
+    const from = vi.fn(() => households)
+    await supabaseHouseholdSettingsClient({ from } as unknown as SupabaseClient).rename(
+      'h1',
+      '  The Smiths ',
+    )
+    expect(from).toHaveBeenCalledWith('households')
+    expect(households.update).toHaveBeenCalledWith({ name: 'The Smiths' })
+    expect(households.eq).toHaveBeenCalledWith('id', 'h1')
   })
 
   it('lists only pending invites', async () => {

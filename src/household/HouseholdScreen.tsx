@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import type { Household } from './householdClient'
 import { onAppFocus } from './onAppFocus'
 import type { HouseholdSettingsClient, Invite, Member } from './householdSettingsClient'
@@ -11,18 +11,23 @@ const inviteLink = (code: string) => `${window.location.origin}/join/${code}`
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
-/** Members, invite links, and leaving the household. */
+/** The household's name, members, invite links, and leaving. */
 export function HouseholdScreen({
   household,
   userId,
   client,
   onLeft,
+  onRenamed,
 }: {
   household: Household
   userId: string
   client: HouseholdSettingsClient
   onLeft: () => void
+  /** Re-reads the household so the new name shows everywhere. */
+  onRenamed: () => void
 }) {
+  // The name being typed, or null when not renaming.
+  const [draftName, setDraftName] = useState<string | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [invites, setInvites] = useState<Invite[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -135,12 +140,54 @@ export function HouseholdScreen({
     if (await run(() => client.leave(household.id), 'Could not leave the household')) onLeft()
   }
 
+  async function saveName(event: FormEvent) {
+    event.preventDefault()
+    const name = (draftName ?? '').trim()
+    if (!name) return setError('Enter a name for your household')
+    if (name.length > 100) return setError('Keep the name to 100 characters or fewer')
+    if (await run(() => client.rename(household.id, name), 'Could not rename the household')) {
+      setDraftName(null)
+      onRenamed()
+    }
+  }
+
   const nameOf = (id: string | null) =>
     members.find((m) => m.userId === id)?.displayName ?? 'a former member'
 
   return (
     <section className="auth">
-      <h2>{household.name}</h2>
+      {draftName === null ? (
+        <div className="household-bar">
+          <h2>{household.name}</h2>
+          <button type="button" onClick={() => setDraftName(household.name)}>
+            Rename
+          </button>
+        </div>
+      ) : (
+        <form className="household-bar" onSubmit={(event) => void saveName(event)}>
+          <label>
+            Household name
+            <input
+              value={draftName}
+              maxLength={100}
+              autoFocus
+              onChange={(event) => setDraftName(event.target.value)}
+            />
+          </label>
+          <button type="submit" className="primary" disabled={busy}>
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setDraftName(null)
+              setError(null)
+            }}
+          >
+            Cancel
+          </button>
+        </form>
+      )}
       {error && (
         <p role="alert" className="error">
           {error}
