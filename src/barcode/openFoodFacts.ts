@@ -1,0 +1,111 @@
+/**
+ * Looks up a barcode in Open Food Facts, a free, open product database. It
+ * needs no key and is called straight from the browser.
+ * https://openfoodfacts.github.io/openfoodfacts-server/api/
+ */
+
+/** What a lookup can fill in. Everything is a suggestion the person can change. */
+export interface ProductSuggestion {
+  name: string
+  brand: string | null
+  /** One of our category codes, guessed from Open Food Facts' categories. */
+  category: string
+  packageSize: number | null
+  packageUnit: string | null
+}
+
+const FIELDS = 'product_name,brands,product_quantity,product_quantity_unit,categories_tags'
+const API = 'https://world.openfoodfacts.org/api/v2/product'
+
+interface OffProduct {
+  product_name?: string
+  brands?: string
+  product_quantity?: number | string
+  product_quantity_unit?: string
+  categories_tags?: string[]
+}
+
+/** Thrown when Open Food Facts can't be reached, as opposed to not knowing the code. */
+export class LookupUnavailableError extends Error {
+  constructor() {
+    super('Could not reach Open Food Facts')
+    this.name = 'LookupUnavailableError'
+  }
+}
+
+/** Returns a suggestion for the barcode, or null when Open Food Facts doesn't know it. */
+export async function lookupOpenFoodFacts(
+  barcode: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<ProductSuggestion | null> {
+  let response: Response
+  try {
+    response = await fetchFn(`${API}/${encodeURIComponent(barcode)}.json?fields=${FIELDS}`)
+  } catch {
+    throw new LookupUnavailableError()
+  }
+  if (response.status === 404) return null
+  if (!response.ok) throw new LookupUnavailableError()
+  let body: { status?: number; product?: OffProduct }
+  try {
+    body = (await response.json()) as typeof body
+  } catch {
+    throw new LookupUnavailableError()
+  }
+  if (body.status !== 1 || !body.product) return null
+  return toSuggestion(body.product)
+}
+
+export function toSuggestion(product: OffProduct): ProductSuggestion | null {
+  const name = product.product_name?.trim()
+  if (!name) return null
+  const brand = product.brands?.split(',')[0]?.trim() || null
+  return {
+    name,
+    brand,
+    category: guessCategory(product.categories_tags ?? []),
+    ...packageSize(product.product_quantity, product.product_quantity_unit),
+  }
+}
+
+/** Open Food Facts reports sizes in g or ml; larger ones read better as kg or L. */
+function packageSize(
+  quantity: number | string | undefined,
+  unit: string | undefined,
+): Pick<ProductSuggestion, 'packageSize' | 'packageUnit'> {
+  const amount = Number(quantity)
+  const base = { g: 'g', ml: 'ml' }[unit?.toLowerCase() ?? '']
+  if (!base || !Number.isFinite(amount) || amount <= 0) {
+    return { packageSize: null, packageUnit: null }
+  }
+  const round = (value: number) => Math.round(value * 1000) / 1000
+  if (amount >= 1000)
+    return { packageSize: round(amount / 1000), packageUnit: base === 'g' ? 'kg' : 'L' }
+  return { packageSize: round(amount), packageUnit: base }
+}
+
+/**
+ * Words in Open Food Facts category tags, matched to our categories. Tags run
+ * from general to specific ("plant-based-foods-and-beverages" ... "wheat-flours"),
+ * so guessCategory checks the most specific tag first.
+ */
+const CATEGORY_RULES: [RegExp, string][] = [
+  [/frozen/, 'frozen'],
+  [/canned|tinned/, 'canned'],
+  [/dairies|dairy|milks|cheeses|yogurts|butters|creams/, 'dairy'],
+  [/meats|poultry|fishes|seafood|sausages|hams/, 'meat_fish'],
+  [/breads|bakery|pastries|cakes|biscuits-and-cakes/, 'bakery'],
+  [/fruits|vegetables|fresh-plant|salads/, 'produce'],
+  [/condiments|sauces|spreads|dressings|vinegars|oils|spices/, 'condiments'],
+  [/snacks|chips|crisps|chocolates|candies|confectioneries|biscuits/, 'snacks'],
+  [/beverages|drinks|waters|juices|coffees|teas|sodas/, 'beverages'],
+  [/cereals|pastas|rices|flours|legumes|grains|dried|sugars|baking/, 'dry_goods'],
+]
+
+export function guessCategory(tags: string[]): string {
+  for (const tag of [...tags].reverse()) {
+    const match = CATEGORY_RULES.find(([pattern]) => pattern.test(tag))
+    if (match) return match[1]
+  }
+  return 'other'
+}

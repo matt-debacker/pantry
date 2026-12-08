@@ -24,6 +24,8 @@ interface ProductRow {
   brand: string | null
   category: string
   barcode: string | null
+  package_size: number | string | null
+  package_unit: string | null
 }
 
 interface BatchRow {
@@ -36,7 +38,8 @@ interface BatchRow {
   created_at: string
 }
 
-const PRODUCT_COLUMNS = 'id, household_id, name, brand, category, barcode'
+const PRODUCT_COLUMNS =
+  'id, household_id, name, brand, category, barcode, package_size, package_unit'
 const BATCH_COLUMNS = 'id, product_id, quantity, unit, location, expiry_date, created_at'
 
 const toProduct = (row: ProductRow): Product => ({
@@ -46,6 +49,8 @@ const toProduct = (row: ProductRow): Product => ({
   brand: row.brand,
   category: row.category,
   barcode: row.barcode,
+  packageSize: row.package_size === null ? null : Number(row.package_size),
+  packageUnit: row.package_unit,
 })
 
 const toBatch = (row: BatchRow): Batch => ({
@@ -63,6 +68,9 @@ function productRow(input: Partial<ProductInput>) {
   if (input.name !== undefined) row.name = input.name
   if (input.brand !== undefined) row.brand = input.brand
   if (input.category !== undefined) row.category = input.category
+  if (input.barcode !== undefined) row.barcode = input.barcode
+  if (input.packageSize !== undefined) row.package_size = input.packageSize
+  if (input.packageUnit !== undefined) row.package_unit = input.packageUnit
   return row
 }
 
@@ -121,6 +129,13 @@ export class SupabaseInventoryStore implements InventoryStore {
       .select(PRODUCT_COLUMNS)
       .single()
     return toProduct(unwrap<ProductRow>(result))
+  }
+
+  async findByBarcode(barcode: string) {
+    const rows = unwrap<ProductRow[]>(
+      await this.client.from('products').select(PRODUCT_COLUMNS).eq('barcode', barcode),
+    ).map(toProduct)
+    return rows.find((p) => p.householdId !== null) ?? rows[0]
   }
 
   async updateProduct(id: string, changes: Partial<ProductInput>) {
