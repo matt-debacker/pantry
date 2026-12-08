@@ -148,6 +148,21 @@ describe('InventoryScreen', () => {
     expect(await store.listBatches()).toHaveLength(0)
   })
 
+  it('spills "Used some" into the next batch when one runs out', async () => {
+    const { store, user } = await setup([
+      { ...rice, quantity: 1, expiryDate: '2030-01-01' },
+      { ...rice, quantity: 500, unit: 'g', expiryDate: '2031-01-01' },
+    ])
+    const batch = await screen.findByRole('listitem', { name: 'Rice, 1 kg' })
+    await user.click(within(batch).getByRole('button', { name: 'Used some' }))
+    await user.type(within(batch).getByLabelText('Amount used (kg)'), '1.2')
+    await user.click(within(batch).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByRole('listitem', { name: 'Rice, 300 g' })).toBeInTheDocument()
+    expect(screen.queryByRole('listitem', { name: 'Rice, 1 kg' })).not.toBeInTheDocument()
+    expect((await store.listBatches()).map((b) => b.quantity)).toEqual([300])
+  })
+
   it('removes the batch with "Used it up"', async () => {
     const { store, user } = await setup([rice, milk])
     const batch = await screen.findByRole('listitem', { name: 'Milk, 1 L' })

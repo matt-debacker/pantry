@@ -1,0 +1,83 @@
+import { planConsumption } from './consume'
+import { BUILT_IN_UNITS } from './reference'
+import type { Product, StockedBatch } from './types'
+
+const flour: Product = {
+  id: 'flour',
+  householdId: 'h',
+  name: 'Flour',
+  brand: null,
+  category: 'dry_goods',
+  barcode: null,
+}
+const rice: Product = { ...flour, id: 'rice', name: 'Rice' }
+
+function batch(
+  id: string,
+  quantity: number,
+  unit: string,
+  expiryDate: string | null,
+  product = flour,
+): StockedBatch {
+  return {
+    id,
+    productId: product.id,
+    product,
+    quantity,
+    unit,
+    location: 'pantry',
+    expiryDate,
+    createdAt: '2026-12-01T00:00:00Z',
+  }
+}
+
+const plan = (chosen: StockedBatch, amount: number, batches: StockedBatch[]) =>
+  planConsumption(chosen, amount, batches, BUILT_IN_UNITS).map((c) => [c.batch.id, c.left])
+
+describe('planConsumption', () => {
+  it('takes only from the chosen batch when it has enough', () => {
+    const a = batch('a', 2, 'kg', '2027-01-01')
+    const b = batch('b', 1, 'kg', '2026-12-20')
+    expect(plan(a, 0.5, [a, b])).toEqual([['a', 1.5]])
+  })
+
+  it('spills into the other batches, soonest expiring first', () => {
+    const a = batch('a', 1, 'kg', '2027-01-01')
+    const later = batch('later', 1, 'kg', '2027-06-01')
+    const sooner = batch('sooner', 1, 'kg', '2026-12-20')
+    expect(plan(a, 2.5, [a, later, sooner])).toEqual([
+      ['a', 0],
+      ['sooner', 0],
+      ['later', 0.5],
+    ])
+  })
+
+  it('converts units between batches', () => {
+    const a = batch('a', 0.5, 'kg', '2026-12-20')
+    const b = batch('b', 800, 'g', '2027-01-01')
+    expect(plan(a, 1, [a, b])).toEqual([
+      ['a', 0],
+      ['b', 300],
+    ])
+  })
+
+  it('skips batches whose unit does not convert', () => {
+    const a = batch('a', 1, 'kg', '2026-12-20')
+    const cans = batch('cans', 3, 'cans', '2026-12-25')
+    const b = batch('b', 2, 'kg', '2027-01-01')
+    expect(plan(a, 2, [a, cans, b])).toEqual([
+      ['a', 0],
+      ['b', 1],
+    ])
+  })
+
+  it('leaves other products alone and empties everything when using more than is stocked', () => {
+    const a = batch('a', 1, 'kg', '2026-12-20')
+    const b = batch('b', 1, 'kg', '2027-01-01')
+    const other = batch('other', 5, 'kg', '2026-12-10', rice)
+    expect(plan(a, 10, [a, b, other])).toEqual([
+      ['a', 0],
+      ['b', 0],
+    ])
+  })
+})
