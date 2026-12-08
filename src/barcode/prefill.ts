@@ -23,7 +23,9 @@ export function toPrefill(result: BarcodeResult): ScanPrefill {
       return {
         ...blank,
         ...result.suggestion,
-        note: 'Filled in from Open Food Facts. Check the details.',
+        note: result.suggestion.name
+          ? 'Filled in from Open Food Facts. Check the details.'
+          : 'Open Food Facts knows this barcode but not its name. Enter a name and it’s saved for next time.',
       }
     case 'unknown':
       return {

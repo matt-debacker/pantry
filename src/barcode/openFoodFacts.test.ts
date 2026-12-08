@@ -44,12 +44,31 @@ describe('lookupOpenFoodFacts', () => {
     })
   })
 
-  it('returns null for unknown codes and nameless products', async () => {
+  it('returns null for unknown codes and entries with nothing usable', async () => {
     expect(await lookupOpenFoodFacts('1', respond(404, { status: 0 }))).toBeNull()
     expect(await lookupOpenFoodFacts('1', respond(200, { status: 0 }))).toBeNull()
     expect(
       await lookupOpenFoodFacts('1', respond(200, { status: 1, product: { product_name: ' ' } })),
     ).toBeNull()
+  })
+
+  it('falls back to other name fields', async () => {
+    const product = { product_name: '', product_name_en: ' ', generic_name: 'Black tea' }
+    expect(await lookupOpenFoodFacts('1', respond(200, { status: 1, product }))).toMatchObject({
+      name: 'Black tea',
+    })
+  })
+
+  it('still suggests a category when the entry has no name', async () => {
+    // Real entry 0742676400288: a tin of tea with categories but no name or brand.
+    const product = { categories_tags: ['en:beverages', 'en:teas', 'en:flavored-black-teas'] }
+    expect(await lookupOpenFoodFacts('1', respond(200, { status: 1, product }))).toEqual({
+      name: '',
+      brand: null,
+      category: 'beverages',
+      packageSize: null,
+      packageUnit: null,
+    })
   })
 
   it('passes a timeout signal and treats a timeout as unavailable', async () => {

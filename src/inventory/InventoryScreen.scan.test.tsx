@@ -69,6 +69,21 @@ describe('InventoryScreen scanning', () => {
     })
   })
 
+  it('keeps the category when Open Food Facts has no name for the code', async () => {
+    offRespond({ status: 1, product: { categories_tags: ['en:beverages', 'en:black-teas'] } })
+    const { store, user } = await setup()
+    const form = await scan(user, '0742676400288')
+
+    expect(within(form).getByText(/knows this barcode but not its name/)).toBeInTheDocument()
+    expect(within(form).getByLabelText('Name')).toHaveValue('')
+    expect(within(form).getByLabelText('Category')).toHaveValue('beverages')
+    await user.type(within(form).getByLabelText('Name'), 'Sage black tea')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+
+    await screen.findByRole('heading', { name: 'Sage black tea' })
+    expect(await store.findByBarcode('0742676400288')).toMatchObject({ name: 'Sage black tea' })
+  })
+
   it('remembers a code entered by hand and finds it on the next scan', async () => {
     offRespond({ status: 0 })
     const { store, user } = await setup()
