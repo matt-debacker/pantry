@@ -9,6 +9,7 @@
 ## Branches
 
 - Name each branch after the GitHub issue it comes from, with the issue number and a short slug, such as `42-household-invites`. Don't name branches after the agent or session.
+- If the work has no GitHub issue, use a short descriptive slug instead, such as `docs-branch-naming-rule`.
 
 ## Pull request size
 
