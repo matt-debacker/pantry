@@ -160,6 +160,10 @@ export class SupabaseInventoryStore implements InventoryStore {
     unwrap(await this.client.from('batches').delete().eq('id', id))
   }
 
+  async useSome(batchId: string, amount: number) {
+    unwrap(await this.client.rpc('use_some', { batch_id: batchId, amount }))
+  }
+
   subscribe(onChange: () => void) {
     const channel = this.client
       .channel('inventory-changes')

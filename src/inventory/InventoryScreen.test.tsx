@@ -163,21 +163,17 @@ describe('InventoryScreen', () => {
     expect((await store.listBatches()).map((b) => b.quantity)).toEqual([300])
   })
 
-  it('shows what was saved when a spill-over write fails partway', async () => {
-    const { store, user } = await setup([
-      { ...rice, quantity: 1, expiryDate: '2030-01-01' },
-      { ...rice, quantity: 1, expiryDate: '2031-01-01' },
-    ])
-    vi.spyOn(store, 'updateBatch').mockRejectedValueOnce(new Error('Network down'))
-    const [first] = await screen.findAllByRole('listitem', { name: 'Rice, 1 kg' })
-    await user.click(within(first).getByRole('button', { name: 'Used some' }))
-    await user.type(within(first).getByLabelText('Amount used (kg)'), '1.5')
-    await user.click(within(first).getByRole('button', { name: 'Save' }))
+  it('shows the error and keeps the stock when "Used some" fails', async () => {
+    const { store, user } = await setup([rice])
+    vi.spyOn(store, 'useSome').mockRejectedValueOnce(new Error('Network down'))
+    const batch = await screen.findByRole('listitem', { name: 'Rice, 2 kg' })
+    await user.click(within(batch).getByRole('button', { name: 'Used some' }))
+    await user.type(within(batch).getByLabelText('Amount used (kg)'), '0.5')
+    await user.click(within(batch).getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Network down')
-    // The first batch was removed before the second write failed; the list shows that.
-    expect(await screen.findAllByRole('listitem', { name: 'Rice, 1 kg' })).toHaveLength(1)
-    expect(await store.listBatches()).toHaveLength(1)
+    expect(screen.getByRole('listitem', { name: 'Rice, 2 kg' })).toBeInTheDocument()
+    expect((await store.listBatches())[0].quantity).toBe(2)
   })
 
   it('removes the batch with "Used it up"', async () => {

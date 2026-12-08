@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { planConsumption } from './consume'
 import type { InventoryStore } from './store'
 import type { Batch, Location, Product, Reference, StockedBatch } from './types'
 
@@ -124,15 +123,7 @@ export function useInventory(store: InventoryStore) {
         })
       }),
     /** "Used some": takes the amount off this batch, spilling into the product's other batches. */
-    consume: (batch: StockedBatch, amount: number) =>
-      run(async () => {
-        const changes = planConsumption(batch, amount, stocked, state.reference?.units ?? [])
-        for (const { batch: target, left } of changes) {
-          await (left === 0
-            ? store.removeBatch(target.id)
-            : store.updateBatch(target.id, { quantity: left }))
-        }
-      }),
+    consume: (batch: StockedBatch, amount: number) => run(() => store.useSome(batch.id, amount)),
     removeBatch: (batch: StockedBatch) => run(() => store.removeBatch(batch.id)),
   }
 }
