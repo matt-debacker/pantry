@@ -71,6 +71,17 @@ describe('lookupOpenFoodFacts', () => {
     })
   })
 
+  it('keeps entries with only a brand or a size', async () => {
+    const brandOnly = { brands: 'Republic of Tea' }
+    expect(
+      await lookupOpenFoodFacts('1', respond(200, { status: 1, product: brandOnly })),
+    ).toMatchObject({ name: '', brand: 'Republic of Tea', category: 'other' })
+    const sizeOnly = { product_quantity: 250, product_quantity_unit: 'g' }
+    expect(
+      await lookupOpenFoodFacts('1', respond(200, { status: 1, product: sizeOnly })),
+    ).toMatchObject({ name: '', packageSize: 250, packageUnit: 'g' })
+  })
+
   it('passes a timeout signal and treats a timeout as unavailable', async () => {
     const timedOut = vi
       .fn<typeof fetch>()

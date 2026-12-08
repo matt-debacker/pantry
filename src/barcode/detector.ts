@@ -1,3 +1,4 @@
+import type { ReaderOptions, ReadResult } from 'zxing-wasm/reader'
 import type { GroceryFormat } from './barcode'
 
 export const GROCERY_FORMATS: GroceryFormat[] = ['ean_13', 'ean_8', 'upc_a', 'upc_e']
@@ -12,14 +13,21 @@ interface NativeDetectorClass {
   getSupportedFormats(): Promise<string[]>
 }
 
-/** ZXing's names for the grocery formats. */
-const ZXING_FORMATS = { EAN13: 'ean_13', EAN8: 'ean_8', UPCA: 'upc_a', UPCE: 'upc_e' } as const
+/** ZXing's names for the grocery formats; the type checks them against zxing-wasm's. */
+const ZXING_FORMATS = {
+  EAN13: 'ean_13',
+  EAN8: 'ean_8',
+  UPCA: 'upc_a',
+  UPCE: 'upc_e',
+} as const satisfies Partial<Record<ReadResult['format'], GroceryFormat>>
 
 type ZxingFormat = keyof typeof ZXING_FORMATS
+/** What ZXing reads: pixels from the camera, or image file bytes in tests. */
+export type Frame = ImageData | Uint8Array
 type ReadFn = (
-  image: ImageData,
-  options: { formats: ZxingFormat[]; tryHarder: boolean; binarizer?: 'FixedThreshold' },
-) => Promise<{ text: string; format: string }[]>
+  image: Frame,
+  options: ReaderOptions,
+) => Promise<Pick<ReadResult, 'text' | 'format'>[]>
 
 /**
  * Wraps ZXing as a Detector. Frames alternate between ZXing's usual binarizer
@@ -29,7 +37,7 @@ type ReadFn = (
  */
 export function zxingDetector(
   read: ReadFn,
-  grabFrame: (video: HTMLVideoElement) => ImageData | null,
+  grabFrame: (video: HTMLVideoElement) => Frame | null,
 ): Detector {
   const formats = Object.keys(ZXING_FORMATS) as ZxingFormat[]
   let fixedThreshold = false
@@ -40,7 +48,7 @@ export function zxingDetector(
       const results = await read(frame, {
         formats,
         tryHarder: true,
-        ...(fixedThreshold && { binarizer: 'FixedThreshold' as const }),
+        ...(fixedThreshold && { binarizer: 'FixedThreshold' }),
       })
       fixedThreshold = !fixedThreshold
       return results.flatMap(({ text, format }) => {
