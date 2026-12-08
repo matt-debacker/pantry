@@ -23,7 +23,8 @@ export function planConsumption(
   const unitOf = (code: string) => units.find((u) => u.code === code)
   const others = batches
     .filter((b) => b.productId === chosen.productId && b.id !== chosen.id)
-    .sort(compareByExpiry)
+    // Same order as the use_some database function: expiry, then oldest first.
+    .sort((a, b) => compareByExpiry(a, b) || a.createdAt.localeCompare(b.createdAt))
 
   const from = unitOf(chosen.unit)
   /** How many of a batch's units make one of the chosen batch's units, or null if they don't convert. */

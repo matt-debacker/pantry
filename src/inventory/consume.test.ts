@@ -52,6 +52,16 @@ describe('planConsumption', () => {
     ])
   })
 
+  it('takes the older batch first when expiry dates tie', () => {
+    const a = batch('a', 1, 'kg', '2026-12-20')
+    const newer = { ...batch('newer', 1, 'kg', '2027-01-01'), createdAt: '2026-12-05T00:00:00Z' }
+    const older = { ...batch('older', 1, 'kg', '2027-01-01'), createdAt: '2026-12-02T00:00:00Z' }
+    expect(plan(a, 1.5, [a, newer, older])).toEqual([
+      ['a', 0],
+      ['older', 0.5],
+    ])
+  })
+
   it('converts units between batches', () => {
     const a = batch('a', 0.5, 'kg', '2026-12-20')
     const b = batch('b', 800, 'g', '2027-01-01')

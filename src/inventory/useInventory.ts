@@ -68,7 +68,7 @@ export function useInventory(store: InventoryStore) {
         return true
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Something went wrong'
-        // An action can fail partway (spill-over writes several batches), so show what was saved.
+        // Reload so the list shows the current stock, which may have changed under the user.
         await reload()
         setError(message)
         return false

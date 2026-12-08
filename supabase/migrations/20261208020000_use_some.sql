@@ -31,7 +31,18 @@ begin
     raise exception 'Enter an amount above 0';
   end if;
 
-  select * into chosen from public.batches b where b.id = use_some.batch_id for update;
+  select * into chosen from public.batches b where b.id = use_some.batch_id;
+  if not found then
+    raise exception 'That item is no longer in the inventory';
+  end if;
+  -- Lock all of the product's batches in one fixed order before planning, so two
+  -- phones using different batches of the same product wait instead of deadlocking.
+  perform 1 from public.batches b
+  where b.product_id = chosen.product_id and b.household_id = chosen.household_id
+  order by b.id
+  for update;
+  -- Read the chosen batch again now that it is locked: it may have just changed.
+  select * into chosen from public.batches b where b.id = use_some.batch_id;
   if not found then
     raise exception 'That item is no longer in the inventory';
   end if;
@@ -43,7 +54,6 @@ begin
     join public.units u on u.code = b.unit
     where b.product_id = chosen.product_id and b.household_id = chosen.household_id
     order by b.id = chosen.id desc, b.expiry_date asc nulls last, b.created_at, b.id
-    for update of b
   loop
     -- How many of this batch's units make one of the chosen batch's units.
     if target.is_chosen or target.unit = from_unit.code then
