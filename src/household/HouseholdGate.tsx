@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { CreateHouseholdScreen } from './CreateHouseholdScreen'
 import type { Household, HouseholdClient } from './householdClient'
 
@@ -13,7 +13,8 @@ export function HouseholdGate({
   children,
 }: {
   households: HouseholdClient
-  children: (household: Household) => ReactNode
+  /** `refresh` re-checks the household, for example after renaming or leaving it. */
+  children: (household: Household, refresh: () => void) => ReactNode
 }) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -33,6 +34,16 @@ export function HouseholdGate({
       active = false
     }
   }, [households, attempt])
+
+  // Re-check quietly on any change, so leaving on another device or a rename shows up here.
+  const refresh = useCallback(() => {
+    households.current().then(
+      (household) => setState({ status: 'ready', household }),
+      () => {},
+    )
+  }, [households])
+
+  useEffect(() => households.subscribe?.(refresh), [households, refresh])
 
   if (state.status === 'loading') {
     return <p className="meta">Loading your household…</p>
@@ -63,5 +74,5 @@ export function HouseholdGate({
       />
     )
   }
-  return <>{children(state.household)}</>
+  return <>{children(state.household, refresh)}</>
 }

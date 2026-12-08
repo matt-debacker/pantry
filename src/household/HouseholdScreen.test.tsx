@@ -1,0 +1,110 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
+import { HouseholdScreen } from './HouseholdScreen'
+import type { HouseholdSettingsClient, Invite } from './householdSettingsClient'
+
+const smiths = { id: 'h1', name: 'The Smiths' }
+const invite: Invite = { id: 'i1', code: 'abc', createdBy: 'u2', expiresAt: '2030-01-08T00:00:00Z' }
+const link = `${window.location.origin}/join/abc`
+
+function fakeClient(overrides: Partial<HouseholdSettingsClient> = {}): HouseholdSettingsClient {
+  return {
+    members: vi.fn(async () => [
+      { userId: 'u1', displayName: 'Alex' },
+      { userId: 'u2', displayName: 'Sam' },
+    ]),
+    invites: vi.fn(async () => []),
+    createInvite: vi.fn(async () => invite),
+    cancelInvite: vi.fn(async () => {}),
+    leave: vi.fn(async () => {}),
+    subscribe: vi.fn(() => () => {}),
+    ...overrides,
+  }
+}
+
+function setup(client = fakeClient()) {
+  const onLeft = vi.fn()
+  render(<HouseholdScreen household={smiths} userId="u1" client={client} onLeft={onLeft} />)
+  return { client, onLeft, user: userEvent.setup() }
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(navigator, 'share')
+  vi.restoreAllMocks()
+})
+
+describe('HouseholdScreen', () => {
+  it('lists members and marks the signed-in person', async () => {
+    setup()
+    expect(await screen.findByText('Alex (you)')).toBeInTheDocument()
+    expect(screen.getByText('Sam')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /remove/i })).not.toBeInTheDocument()
+  })
+
+  it('shares a new invite with the share sheet', async () => {
+    const share = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+    const { client, user } = setup()
+    await user.click(screen.getByRole('button', { name: 'Share invite' }))
+    expect(client.createInvite).toHaveBeenCalledWith('h1')
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: link }))
+    expect(screen.getByText(link)).toBeInTheDocument()
+    expect(screen.queryByText('Link copied')).not.toBeInTheDocument()
+  })
+
+  it('does nothing more when the person closes the share sheet', async () => {
+    const share = vi.fn(async () => {
+      throw new DOMException('Share cancelled', 'AbortError')
+    })
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+    const { user } = setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+    await user.click(screen.getByRole('button', { name: 'Share invite' }))
+    expect(writeText).not.toHaveBeenCalled()
+  })
+
+  it('copies the link when the share sheet is not available', async () => {
+    const { user } = setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+    await user.click(screen.getByRole('button', { name: 'Share invite' }))
+    expect(writeText).toHaveBeenCalledWith(link)
+    expect(await screen.findByText('Link copied')).toBeInTheDocument()
+  })
+
+  it('cancels a pending invite after confirming', async () => {
+    const client = fakeClient({ invites: vi.fn(async () => [invite]) })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true)
+    const { user } = setup(client)
+    expect(await screen.findByText(/From Sam, expires/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel invite' }))
+    expect(client.cancelInvite).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Cancel invite' }))
+    expect(confirm).toHaveBeenCalledTimes(2)
+    expect(client.cancelInvite).toHaveBeenCalledWith('i1')
+  })
+
+  it('warns the last member that leaving deletes the household', async () => {
+    const client = fakeClient({
+      members: vi.fn(async () => [{ userId: 'u1', displayName: 'Alex' }]),
+    })
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { user, onLeft } = setup(client)
+    await screen.findByText('Alex (you)')
+    await user.click(screen.getByRole('button', { name: 'Leave household' }))
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining('deletes this household and all its items'),
+    )
+    expect(client.leave).toHaveBeenCalledWith('h1')
+    expect(onLeft).toHaveBeenCalled()
+  })
+
+  it('reloads members when a change arrives', async () => {
+    const client = fakeClient()
+    setup(client)
+    await screen.findByText('Alex (you)')
+    const onChange = vi.mocked(client.subscribe).mock.calls[0][1]
+    onChange()
+    await vi.waitFor(() => expect(client.members).toHaveBeenCalledTimes(2))
+  })
+})

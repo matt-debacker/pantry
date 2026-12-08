@@ -72,4 +72,19 @@ describe('HouseholdGate', () => {
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByText('Inventory for The Smiths')).toBeInTheDocument()
   })
+
+  it('shows the create screen when membership disappears on another device', async () => {
+    let onChange = () => {}
+    const current = vi.fn<HouseholdClient['current']>().mockResolvedValueOnce(smiths)
+    current.mockResolvedValue(null)
+    const subscribe = vi.fn((cb: () => void) => {
+      onChange = cb
+      return () => {}
+    })
+    renderGate(fakeHouseholds({ current, subscribe }))
+
+    await screen.findByText('Inventory for The Smiths')
+    onChange()
+    expect(await screen.findByLabelText('Household name')).toBeInTheDocument()
+  })
 })

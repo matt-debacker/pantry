@@ -232,6 +232,19 @@ select {
 }
 
 .household-name {
-  margin: 0 0 1rem;
+  margin: 0;
   font-weight: 600;
+}
+
+.household-bar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.invite-link {
+  overflow-wrap: anywhere;
+  user-select: all;
 }

@@ -4,6 +4,8 @@ import { supabaseAuthClient, type AuthClient } from './auth/authClient'
 import { SignInScreen } from './auth/SignInScreen'
 import { HouseholdGate } from './household/HouseholdGate'
 import { supabaseHouseholdClient, type HouseholdClient } from './household/householdClient'
+import { HouseholdScreen } from './household/HouseholdScreen'
+import { supabaseHouseholdSettingsClient } from './household/householdSettingsClient'
 import { InventoryScreen } from './inventory/InventoryScreen'
 import { LocalInventoryStore, type InventoryStore } from './inventory/store'
 import { SupabaseInventoryStore } from './inventory/supabaseStore'
@@ -12,6 +14,8 @@ import { isSupabaseConfigured, supabase } from './lib/supabase'
 export default function App({ store }: { store?: InventoryStore }) {
   const [session, setSession] = useState<Session | null>(null)
   const [checkedSession, setCheckedSession] = useState(false)
+  // The household whose settings are open, so a different household starts on its items.
+  const [openHousehold, setOpenHousehold] = useState<string | null>(null)
 
   useEffect(() => {
     if (!supabase || store) return
@@ -37,6 +41,7 @@ export default function App({ store }: { store?: InventoryStore }) {
     () => (supabase && userId ? supabaseHouseholdClient(supabase) : null),
     [userId],
   )
+  const settings = useMemo(() => (supabase ? supabaseHouseholdSettingsClient(supabase) : null), [])
 
   const activeStore = useMemo<InventoryStore | null>(() => {
     if (store) return store
@@ -66,10 +71,30 @@ export default function App({ store }: { store?: InventoryStore }) {
       )}
       {activeStore && households ? (
         <HouseholdGate households={households}>
-          {(household) => (
+          {(household, refresh) => (
             <>
-              <p className="household-name">{household.name}</p>
-              <InventoryScreen store={activeStore} />
+              <div className="household-bar">
+                <p className="household-name">{household.name}</p>
+                <button
+                  type="button"
+                  aria-pressed={openHousehold === household.id}
+                  onClick={() =>
+                    setOpenHousehold((id) => (id === household.id ? null : household.id))
+                  }
+                >
+                  Household
+                </button>
+              </div>
+              {openHousehold === household.id && settings && userId ? (
+                <HouseholdScreen
+                  household={household}
+                  userId={userId}
+                  client={settings}
+                  onLeft={refresh}
+                />
+              ) : (
+                <InventoryScreen store={activeStore} />
+              )}
             </>
           )}
         </HouseholdGate>
