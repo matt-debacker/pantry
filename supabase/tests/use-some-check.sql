@@ -62,6 +62,23 @@ do $$ begin
   assert pg_temp.flour() = '2 cans', format('empties what converts, got %s', pg_temp.flour());
 end $$;
 
+-- Cups to ml to L: the exact leftover carries across inexact conversions.
+set request.jwt.claim.sub = 'ffffffff-0000-0000-0000-000000000006';
+insert into products (name, category) values ('Milk', 'dairy');
+insert into batches (product_id, quantity, unit, location, expiry_date)
+  select p.id, b.quantity, b.unit, 'fridge', b.expiry_date::date
+  from products p,
+    (values (1, 'cups', '2030-01-01'), (100, 'ml', '2030-01-02'), (1, 'L', '2030-01-03'))
+      as b (quantity, unit, expiry_date)
+  where p.name = 'Milk';
+select b.id as cup from batches b where b.unit = 'cups' \gset
+select use_some(:'cup', 2);
+do $$ begin
+  assert (select string_agg(quantity::float8 || ' ' || unit, ', ') from batches b
+          join products p on p.id = b.product_id where p.name = 'Milk') = '0.863 L',
+    '2 cups takes 236.588 ml, then 100 ml, then 136.588 ml';
+end $$;
+
 -- Someone outside the household can't touch F's batches ----------------------
 reset role;
 select b.id as cans from batches b join products p on p.id = b.product_id

@@ -61,6 +61,18 @@ describe('planConsumption', () => {
     ])
   })
 
+  it('carries the exact leftover across units that convert inexactly', () => {
+    const a = batch('a', 1, 'cups', '2026-12-20')
+    const b = batch('b', 100, 'ml', '2026-12-25')
+    const c = batch('c', 1, 'L', '2027-01-01')
+    // 2 cups = 473.176 ml: 236.588 from a, 100 from b, 136.588 ml from c.
+    expect(plan(a, 2, [a, b, c])).toEqual([
+      ['a', 0],
+      ['b', 0],
+      ['c', 0.863],
+    ])
+  })
+
   it('skips batches whose unit does not convert', () => {
     const a = batch('a', 1, 'kg', '2026-12-20')
     const cans = batch('cans', 3, 'cans', '2026-12-25')

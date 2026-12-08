@@ -1,5 +1,4 @@
 import { compareByExpiry, subtractQuantity } from './dates'
-import { convert } from './reference'
 import type { StockedBatch, Unit } from './types'
 
 /** What happens to one batch when food is used: its new quantity, 0 meaning remove it. */
@@ -27,26 +26,29 @@ export function planConsumption(
     .sort(compareByExpiry)
 
   const from = unitOf(chosen.unit)
-  /** Converts an amount between the chosen batch's unit and another batch's, or null. */
-  const toUnitOf = (batch: StockedBatch, value: number, back = false) => {
-    if (batch === chosen) return value
+  /** How many of a batch's units make one of the chosen batch's units, or null if they don't convert. */
+  const factor = (batch: StockedBatch) => {
+    if (batch === chosen || batch.unit === chosen.unit) return 1
     const to = unitOf(batch.unit)
-    if (!from || !to) return null
-    return back ? convert(value, to, from) : convert(value, from, to)
+    if (!from || !to || from.dimension !== to.dimension) return null
+    if (from.toBase === null || to.toBase === null) return null
+    return from.toBase / to.toBase
   }
 
   const changes: BatchChange[] = []
-  // Still to take off, in the chosen batch's unit.
+  // Still to take off, in the chosen batch's unit. Kept unrounded so converting
+  // back and forth between units can't leave rounding dust.
   let remaining = amount
 
   for (const batch of [chosen, ...others]) {
-    const wanted = toUnitOf(batch, remaining)
-    if (wanted === null) continue
+    const f = factor(batch)
+    if (f === null) continue
+    const wanted = remaining * f
+    if (Math.round(wanted * 1000) <= 0) break
     const left = subtractQuantity(batch.quantity, wanted)
     changes.push({ batch, left })
     if (left > 0) break
-    remaining = subtractQuantity(remaining, toUnitOf(batch, batch.quantity, true) ?? 0)
-    if (remaining === 0) break
+    remaining -= batch.quantity / f
   }
 
   return changes

@@ -23,6 +23,7 @@ declare
   from_unit public.units;
   target record;
   remaining numeric := amount;
+  factor numeric;
   wanted numeric;
   left_over numeric;
 begin
@@ -44,29 +45,26 @@ begin
     order by b.id = chosen.id desc, b.expiry_date asc nulls last, b.created_at, b.id
     for update of b
   loop
+    -- How many of this batch's units make one of the chosen batch's units.
     if target.is_chosen or target.unit = from_unit.code then
-      wanted := remaining;
+      factor := 1;
     elsif target.dimension = from_unit.dimension
       and target.to_base is not null and from_unit.to_base is not null then
-      wanted := round(remaining * from_unit.to_base / target.to_base, 3);
+      factor := from_unit.to_base / target.to_base;
     else
       continue;
     end if;
 
+    -- remaining stays unrounded so converting between units leaves no dust.
+    wanted := remaining * factor;
+    exit when round(wanted, 3) <= 0;
     left_over := greatest(0, round(target.quantity - wanted, 3));
-    if left_over = 0 then
-      delete from public.batches where id = target.id;
-    else
+    if left_over > 0 then
       update public.batches set quantity = left_over where id = target.id;
       exit;
     end if;
-
-    -- Take what this batch held off the amount still to use, in the chosen unit.
-    remaining := round(remaining - case
-      when target.is_chosen or target.unit = from_unit.code then target.quantity
-      else target.quantity * target.to_base / from_unit.to_base
-    end, 3);
-    exit when remaining <= 0;
+    delete from public.batches where id = target.id;
+    remaining := remaining - target.quantity / factor;
   end loop;
 end;
 $$;
