@@ -78,6 +78,11 @@ end $$;
 select pg_temp.expect_no_rows('delete from household_members');
 select pg_temp.expect_error(format('select leave_household(%L)', :'d_household'), 'not a member');
 
+do $$ begin
+  assert (select already_member from invite_preview((select code from household_invites limit 1))),
+    'preview says D is already a member';
+end $$;
+
 -- Accepting again as a member is a no-op that leaves the invite unused.
 select code as spare_code from create_invite(:'c_household') \gset
 select name from accept_invite(:'spare_code');
@@ -132,6 +137,25 @@ do $$ begin
   assert (select count(*) from households where name = 'Cooks') = 0, 'the last one out deletes the household';
   assert (select count(*) from household_invites) = 0, 'and its invites';
   assert (select count(*) from products where name = 'Oats') = 0, 'and its products';
+end $$;
+
+-- Someone in two households (the schema allows it) leaves both when joining.
+insert into households (name, created_by) values
+  ('Two', 'eeeeeeee-0000-0000-0000-000000000005'),
+  ('Three', 'eeeeeeee-0000-0000-0000-000000000005'),
+  ('Target', 'cccccccc-0000-0000-0000-000000000003');
+insert into household_invites (household_id, code)
+  select id, 'multi' from households where name = 'Target';
+set role authenticated;
+set request.jwt.claim.sub = 'eeeeeeee-0000-0000-0000-000000000005';
+select from accept_invite('multi');
+reset role;
+do $$ begin
+  assert (select count(*) from households where name in ('Two', 'Three')) = 0,
+    'both of E''s old households are gone';
+  assert (select count(*) from household_members m join households h on h.id = m.household_id
+          where m.user_id = 'eeeeeeee-0000-0000-0000-000000000005' and h.name = 'Target') = 1,
+    'E is in Target';
 end $$;
 
 -- Signed out ---------------------------------------------------------------------
