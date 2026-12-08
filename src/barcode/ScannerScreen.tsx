@@ -15,11 +15,20 @@ async function openRearCamera() {
   // Missing over plain http and in some in-app browsers.
   if (!navigator.mediaDevices?.getUserMedia)
     throw new DOMException('No camera API', 'NotSupportedError')
-  return navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } })
+  return navigator.mediaDevices.getUserMedia({
+    // Without a size, laptop webcams default to 640×480, too blurry for most barcodes.
+    video: {
+      facingMode: { ideal: 'environment' },
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+    },
+  })
 }
 
 /** Time between reads, so the phone isn't decoding every frame. */
 const SCAN_INTERVAL_MS = 250
+/** After this many failed reads in a row (about 5 seconds), the reader is broken, not warming up. */
+const MAX_FAILED_READS = 20
 
 function cameraProblem(err: unknown): string {
   const name = err instanceof DOMException ? err.name : ''
@@ -109,6 +118,7 @@ export function ScannerScreen({
       video.srcObject = stream
       await video.play().catch(() => undefined)
 
+      let failedReads = 0
       const scan = async () => {
         if (stopped) return
         try {
@@ -119,8 +129,17 @@ export function ScannerScreen({
               return
             }
           }
-        } catch {
-          // A frame that can't be read yet (video still starting); try the next one.
+          failedReads = 0
+        } catch (err) {
+          // Closed or a code was typed while this read was running.
+          if (stopped) return
+          // A frame can fail while the video starts; only a long run of failures is a problem.
+          if (++failedReads === 1) console.warn('Barcode reader failed on a frame', err)
+          if (failedReads >= MAX_FAILED_READS) {
+            stop()
+            setProblem('The barcode reader isn’t working in this browser. Type the barcode below.')
+            return
+          }
         }
         if (!stopped) timer = setTimeout(() => void scan(), SCAN_INTERVAL_MS)
       }
