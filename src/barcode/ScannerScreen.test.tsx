@@ -1,0 +1,172 @@
+import { act, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { ScannerScreen } from './ScannerScreen'
+import type { Detector } from './detector'
+
+function fakeStream() {
+  const track = { stop: vi.fn() }
+  return { stream: { getTracks: () => [track] } as unknown as MediaStream, track }
+}
+
+beforeAll(() => {
+  // jsdom has no media playback.
+  Object.defineProperty(HTMLMediaElement.prototype, 'play', {
+    configurable: true,
+    value: () => Promise.resolve(),
+  })
+})
+
+describe('ScannerScreen', () => {
+  it('reports the first valid barcode the camera reads, then stops the camera', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { stream, track } = fakeStream()
+      const detect = vi
+        .fn<Detector['detect']>()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ rawValue: '12345', format: 'ean_13' }])
+        .mockResolvedValue([{ rawValue: '049000028911', format: 'upc_a' }])
+      const onDetected = vi.fn()
+      render(
+        <ScannerScreen
+          onDetected={onDetected}
+          onCancel={() => {}}
+          openCamera={async () => stream}
+          loadDetector={async () => ({ detect })}
+        />,
+      )
+      await act(() => vi.advanceTimersByTimeAsync(1000))
+
+      expect(onDetected).toHaveBeenCalledTimes(1)
+      expect(onDetected).toHaveBeenCalledWith('0049000028911')
+      expect(track.stop).toHaveBeenCalled()
+      const calls = detect.mock.calls.length
+      await act(() => vi.advanceTimersByTimeAsync(1000))
+      expect(detect).toHaveBeenCalledTimes(calls)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('explains a blocked camera and lets the barcode be typed', async () => {
+    const onDetected = vi.fn()
+    render(
+      <ScannerScreen
+        onDetected={onDetected}
+        onCancel={() => {}}
+        openCamera={() => Promise.reject(new DOMException('denied', 'NotAllowedError'))}
+        loadDetector={async () => ({ detect: async () => [] })}
+      />,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('Camera access is blocked')
+
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Type the barcode'), '3017624010702')
+    await user.click(screen.getByRole('button', { name: 'Look up' }))
+    expect(screen.getByText(/doesn’t look like a grocery barcode/)).toBeInTheDocument()
+    expect(onDetected).not.toHaveBeenCalled()
+
+    await user.clear(screen.getByLabelText('Type the barcode'))
+    await user.type(screen.getByLabelText('Type the barcode'), '3017 6240 10701')
+    await user.click(screen.getByRole('button', { name: 'Look up' }))
+    expect(onDetected).toHaveBeenCalledWith('3017624010701')
+  })
+
+  it('says when there is no camera', async () => {
+    render(
+      <ScannerScreen
+        onDetected={() => {}}
+        onCancel={() => {}}
+        openCamera={() => Promise.reject(new DOMException('none', 'NotFoundError'))}
+        loadDetector={async () => ({ detect: async () => [] })}
+      />,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('No camera was found')
+  })
+
+  it('turns the camera off and explains when the reader fails to load', async () => {
+    const { stream, track } = fakeStream()
+    render(
+      <ScannerScreen
+        onDetected={() => {}}
+        onCancel={() => {}}
+        openCamera={async () => stream}
+        loadDetector={() =>
+          Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
+        }
+      />,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('barcode reader couldn’t load')
+    expect(track.stop).toHaveBeenCalled()
+  })
+
+  it('turns the camera off when closed before the reader loads', async () => {
+    const { stream, track } = fakeStream()
+    let failLoad: (err: Error) => void = () => {}
+    const { unmount } = render(
+      <ScannerScreen
+        onDetected={() => {}}
+        onCancel={() => {}}
+        openCamera={async () => stream}
+        loadDetector={() => new Promise((_resolve, reject) => (failLoad = reject))}
+      />,
+    )
+    await act(async () => {})
+    unmount()
+    await act(async () => failLoad(new Error('offline')))
+    expect(track.stop).toHaveBeenCalled()
+  })
+
+  it('turns the camera off on Cancel', async () => {
+    const { stream, track } = fakeStream()
+    const onCancel = vi.fn()
+    render(
+      <ScannerScreen
+        onDetected={() => {}}
+        onCancel={onCancel}
+        openCamera={async () => stream}
+        loadDetector={async () => ({ detect: async () => [] })}
+      />,
+    )
+    await act(async () => {})
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(track.stop).toHaveBeenCalled()
+    expect(onCancel).toHaveBeenCalled()
+  })
+
+  it('turns the camera off when closed', async () => {
+    const { stream, track } = fakeStream()
+    const { unmount } = render(
+      <ScannerScreen
+        onDetected={() => {}}
+        onCancel={() => {}}
+        openCamera={async () => stream}
+        loadDetector={async () => ({ detect: async () => [] })}
+      />,
+    )
+    await act(async () => {})
+    unmount()
+    expect(track.stop).toHaveBeenCalled()
+  })
+
+  it('turns the camera off and reports once when a code is typed', async () => {
+    const { stream, track } = fakeStream()
+    const onDetected = vi.fn()
+    render(
+      <ScannerScreen
+        onDetected={onDetected}
+        onCancel={() => {}}
+        openCamera={async () => stream}
+        loadDetector={async () => ({ detect: async () => [] })}
+      />,
+    )
+    await act(async () => {})
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Type the barcode'), '96385074')
+    await user.click(screen.getByRole('button', { name: 'Look up' }))
+    await user.click(screen.getByRole('button', { name: 'Look up' }))
+    expect(track.stop).toHaveBeenCalled()
+    expect(onDetected).toHaveBeenCalledTimes(1)
+    expect(onDetected).toHaveBeenCalledWith('96385074')
+  })
+})
