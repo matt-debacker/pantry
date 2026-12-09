@@ -25,7 +25,7 @@ describe('RecipesScreen', () => {
     await user.type(screen.getByLabelText('Note 1'), 'sifted')
     await user.type(screen.getByLabelText('Ingredient 2'), 'salt')
     await user.click(screen.getByRole('button', { name: 'Add ingredient' }))
-    await user.type(screen.getByLabelText('Amount 3'), '1')
+    await user.type(screen.getByLabelText('Amount 3'), '1 1/2')
     await user.type(screen.getByLabelText('Ingredient 3'), 'egg')
     await user.type(screen.getByLabelText('Steps, one per line'), 'Mix{Enter}{Enter}Fry')
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
@@ -37,8 +37,19 @@ describe('RecipesScreen', () => {
     expect(saved.ingredients).toEqual([
       { name: 'flour', amount: 2, unit: 'cups', note: 'sifted' },
       { name: 'salt', amount: null, unit: null, note: null },
-      { name: 'egg', amount: 1, unit: null, note: null },
+      { name: 'egg', amount: 1.5, unit: null, note: null },
     ])
+  })
+
+  it('asks for a name when an ingredient row has only an amount', async () => {
+    const { store, user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Soup')
+    await user.type(screen.getByLabelText('Amount 2'), '3')
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a name for ingredient 2')
+    expect(await store.listRecipes()).toEqual([])
   })
 
   it('refuses a unit without an amount and keeps the form open', async () => {

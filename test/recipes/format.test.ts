@@ -1,4 +1,4 @@
-import { cookSummary } from '../../src/recipes/format'
+import { cookSummary, parseAmount } from '../../src/recipes/format'
 import type { Cook } from '../../src/recipes/types'
 
 const cook = (cookedOn: string, rating: number | null): Cook => ({
@@ -27,5 +27,22 @@ describe('cookSummary', () => {
 
   it('says once, and leaves out the rating when there is none', () => {
     expect(cookSummary([cook('2026-12-05', null)])).toMatch(/^Cooked once, last on [^★]*$/)
+  })
+})
+
+describe('parseAmount', () => {
+  it.each([
+    ['2', 2],
+    ['1.5', 1.5],
+    ['1,5', 1.5],
+    ['.5', 0.5],
+    ['1/2', 0.5],
+    ['1 1/2', 1.5],
+  ])('reads %s', (text, expected) => {
+    expect(parseAmount(text)).toBe(expected)
+  })
+
+  it.each(['abc', '1/0', '1-2', '2 eggs'])('refuses %s', (text) => {
+    expect(parseAmount(text)).toBeNaN()
   })
 })

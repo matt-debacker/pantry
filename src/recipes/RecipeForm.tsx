@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { UNIT_GROUPS } from '../inventory/reference'
 import type { Unit } from '../inventory/types'
+import { parseAmount } from './format'
 import type { Recipe, RecipeInput } from './types'
 
 interface IngredientDraft {
@@ -36,7 +37,9 @@ export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Pro
   )
   const [steps, setSteps] = useState(initial?.steps.join('\n') ?? '')
   const [error, setError] = useState<string | null>(null)
-  // Stops a double tap from saving a new recipe twice.
+  // Stops a double tap from saving a new recipe twice. The ref blocks at once;
+  // the state disables the button.
+  const savingRef = useRef(false)
   const [saving, setSaving] = useState(false)
 
   const change = (key: number, patch: Partial<IngredientDraft>) =>
@@ -44,17 +47,23 @@ export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Pro
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (saving) return
+    if (savingRef.current) return
     if (!title.trim()) return setError('Enter a title.')
-    const filled = ingredients.filter((row) => row.name.trim())
+    // A row with only an amount, unit or note is missing its name, not empty.
+    const blank = (row: IngredientDraft) =>
+      !row.name.trim() && !row.amount.trim() && !row.unit && !row.note.trim()
+    const unnamed = ingredients.findIndex((row) => !blank(row) && !row.name.trim())
+    if (unnamed !== -1) return setError(`Enter a name for ingredient ${unnamed + 1}, or remove it.`)
+    const filled = ingredients.filter((row) => !blank(row))
     for (const row of filled) {
-      const amount = Number(row.amount)
+      const amount = parseAmount(row.amount)
       if (row.amount.trim() && !(Number.isFinite(amount) && amount > 0))
         return setError(`Enter an amount above 0 for ${row.name.trim()}, or leave it empty.`)
       if (row.unit && !row.amount.trim())
         return setError(`Enter an amount for ${row.name.trim()}, or clear its unit.`)
     }
     setError(null)
+    savingRef.current = true
     setSaving(true)
     try {
       await onSubmit({
@@ -62,12 +71,13 @@ export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Pro
         steps: steps.split('\n'),
         ingredients: filled.map((row) => ({
           name: row.name,
-          amount: row.amount.trim() ? Number(row.amount) : null,
+          amount: row.amount.trim() ? Math.round(parseAmount(row.amount) * 1000) / 1000 : null,
           unit: row.unit || null,
           note: row.note || null,
         })),
       })
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
