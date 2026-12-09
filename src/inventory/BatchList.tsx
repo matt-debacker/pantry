@@ -71,7 +71,8 @@ export function BatchList({
     return toSections(sortRows(groupByProduct(shown), filters.sort), Object.keys(categoryLabels))
   }, [items, filters.location, filters.sort, category, query, categoryLabels])
 
-  const update = (change: Partial<Filters>) => setFilters({ ...filters, category, ...change })
+  const update = (change: Partial<Filters>) =>
+    setFilters((prev) => ({ ...prev, category, ...change }))
   const filtered = filters.location !== 'all' || category !== 'all' || query.trim() !== ''
 
   return (
