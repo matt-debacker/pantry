@@ -7,6 +7,7 @@ import {
   unitFactor,
   formatAmount,
   unitLabel,
+  usEquivalent,
 } from '../../src/inventory/reference'
 
 describe('built-in reference data', () => {
@@ -104,5 +105,17 @@ describe('unitLabel', () => {
   it('gives the plural label, or the code when unknown', () => {
     expect(unitLabel('fl_oz', BUILT_IN_UNITS)).toBe('fl oz')
     expect(unitLabel('crates', BUILT_IN_UNITS)).toBe('crates')
+  })
+})
+
+describe('usEquivalent', () => {
+  it('gives ounces for metric weights and fluid ounces for metric volumes', () => {
+    expect(usEquivalent(400, 'g', BUILT_IN_UNITS)).toBe('14.1 oz')
+    expect(usEquivalent(1, 'L', BUILT_IN_UNITS)).toBe('33.8 fl oz')
+  })
+
+  it('returns null for US or count units', () => {
+    expect(usEquivalent(12, 'oz', BUILT_IN_UNITS)).toBeNull()
+    expect(usEquivalent(6, 'cans', BUILT_IN_UNITS)).toBeNull()
   })
 })

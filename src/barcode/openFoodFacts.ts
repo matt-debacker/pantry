@@ -4,6 +4,8 @@
  * https://openfoodfacts.github.io/openfoodfacts-server/api/
  */
 
+import type { PackContents } from '../inventory/types'
+
 /** What a lookup can fill in. Everything is a suggestion the person can change. */
 export interface ProductSuggestion {
   /** Empty when Open Food Facts has the product but no name for it yet. */
@@ -13,6 +15,8 @@ export interface ProductSuggestion {
   category: string
   packageSize: number | null
   packageUnit: string | null
+  /** What one package holds, such as 20 bags, when the label says. */
+  pack: PackContents | null
 }
 
 /** Name fields, best first. Many entries only have a name in one language, or none. */
@@ -22,6 +26,7 @@ const FIELDS = [
   'brands',
   'product_quantity',
   'product_quantity_unit',
+  'quantity',
   'categories_tags',
 ].join(',')
 const API = 'https://world.openfoodfacts.org/api/v2/product'
@@ -38,6 +43,8 @@ interface OffProduct {
   brands?: string
   product_quantity?: number | string
   product_quantity_unit?: string
+  /** Free text from the label, such as "20 x 2 g" or "20 tea bags". */
+  quantity?: string
   categories_tags?: string[]
 }
 
@@ -88,6 +95,7 @@ export function toSuggestion(product: OffProduct): ProductSuggestion | null {
     brand,
     category: guessCategory(product.categories_tags ?? []),
     ...packageSize(product.product_quantity, product.product_quantity_unit),
+    pack: parsePack(product.quantity),
   }
   const useful = name || brand || suggestion.packageSize || suggestion.category !== 'other'
   return useful ? suggestion : null
@@ -107,6 +115,38 @@ function packageSize(
   if (amount >= 1000)
     return { packageSize: round(amount / 1000), packageUnit: base === 'g' ? 'kg' : 'L' }
   return { packageSize: round(amount), packageUnit: base }
+}
+
+/** Count words on labels, singular or plural, mapped to our unit codes. */
+const COUNT_WORDS: [RegExp, string][] = [
+  [/^(tea ?)?bags?$/, 'bags'],
+  [/^(sachets?|pods?|capsules?|tablets?)$/, 'pods'],
+  [/^(cans?|tins?)$/, 'cans'],
+  [/^bottles?$/, 'bottles'],
+  [/^jars?$/, 'jars'],
+  [/^(packs?|packets?)$/, 'packs'],
+  [/^slices?$/, 'slices'],
+  [/^rolls?$/, 'rolls'],
+  [/^sticks?$/, 'sticks'],
+]
+
+/**
+ * Reads what one package holds from Open Food Facts' free-text quantity:
+ * "20 tea bags" is 20 bags, and "6 x 330 ml" is 6 items. Bags and pods come in
+ * boxes; anything else in a pack. Returns null for anything else ("500 g").
+ */
+export function parsePack(quantity: string | undefined): PackContents | null {
+  const text = quantity?.trim().toLowerCase() ?? ''
+  const multiple = text.match(/^(\d+)\s*[x×*]\s*\d/)
+  const counted = text.match(/^(\d+)\s+([a-z ]+?)\s*(\(|$)/)
+  const amount = Number((multiple ?? counted)?.[1])
+  if (!Number.isInteger(amount) || amount < 2) return null
+  const contentsUnit = multiple
+    ? 'count'
+    : COUNT_WORDS.find(([pattern]) => pattern.test(counted![2]))?.[1]
+  if (!contentsUnit) return null
+  const unit = contentsUnit === 'bags' || contentsUnit === 'pods' ? 'boxes' : 'packs'
+  return { unit, amount, contentsUnit }
 }
 
 /**

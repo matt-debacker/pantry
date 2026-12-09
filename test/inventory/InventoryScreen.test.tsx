@@ -148,6 +148,47 @@ describe('InventoryScreen', () => {
     expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
   })
 
+  it('saves, shows and changes what one package of a product holds', async () => {
+    const { store, user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    let form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'Tea')
+    await user.type(within(form).getByLabelText('holds'), '20')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    await screen.findByRole('heading', { name: 'Tea' })
+    expect((await store.listProducts())[0].pack).toEqual({
+      unit: 'boxes',
+      amount: 20,
+      contentsUnit: 'bags',
+    })
+
+    // Adding it again shows the saved pack; clearing the amount removes it.
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'tea')
+    expect(within(form).getByLabelText('holds')).toHaveValue(20)
+    await user.clear(within(form).getByLabelText('holds'))
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    expect(await screen.findByText(/2 batches/)).toBeInTheDocument()
+    expect((await store.listProducts())[0].pack).toBeNull()
+  })
+
+  it('refuses a package that holds itself or nothing', async () => {
+    const { user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'Tea')
+    await user.type(within(form).getByLabelText('holds'), '0')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    expect(within(form).getByRole('alert')).toHaveTextContent(/how many each package holds/)
+
+    await user.clear(within(form).getByLabelText('holds'))
+    await user.type(within(form).getByLabelText('holds'), '20')
+    await user.selectOptions(within(form).getByLabelText('of'), 'boxes')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    expect(within(form).getByRole('alert')).toHaveTextContent(/different unit/)
+  })
+
   it('filters by location and search', async () => {
     const { user } = await setup([rice, milk])
     await screen.findByRole('heading', { name: 'Rice' })

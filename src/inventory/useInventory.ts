@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { InventoryStore } from './store'
-import type { Batch, Location, Product, ProductInput, Reference, StockedBatch } from './types'
+import type {
+  Batch,
+  Location,
+  PackContents,
+  Product,
+  ProductInput,
+  Reference,
+  StockedBatch,
+} from './types'
 
 /** What the batch form collects. The product is picked or created by name. */
 export interface StockForm {
@@ -10,6 +18,8 @@ export interface StockForm {
   unit: string
   location: Location
   expiryDate: string | null
+  /** What one package holds, saved on the product; null clears it, undefined leaves it. */
+  pack?: PackContents | null
   /** Set when the item was scanned: saved with the product so the next scan finds it. */
   scan?: ScanDetails
 }
@@ -19,9 +29,18 @@ export interface ScanDetails {
   brand: string | null
   packageSize: number | null
   packageUnit: string | null
+  pack: PackContents | null
 }
 
 const key = (name: string) => name.trim().toLowerCase()
+
+const samePack = (a: PackContents | null, b: PackContents | null) =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.unit === b.unit &&
+    a.amount === b.amount &&
+    a.contentsUnit === b.contentsUnit)
 
 /** Finds a product by barcode, preferring the household's own over shared ones. */
 function findByCode(products: Product[], barcode: string): Product | undefined {
@@ -114,6 +133,7 @@ export function useInventory(store: InventoryStore) {
         name: form.name.trim(),
         category: form.category,
         brand: scan?.brand ?? null,
+        ...(form.pack && { pack: form.pack }),
         ...(scan && {
           barcode: scan.barcode,
           packageSize: scan.packageSize,
@@ -126,6 +146,9 @@ export function useInventory(store: InventoryStore) {
       const changes: Partial<ProductInput> = {}
       if (existing.category !== form.category) changes.category = form.category
       if (existing === byCode && renamed) changes.name = form.name.trim()
+      if (form.pack !== undefined && !samePack(existing.pack ?? null, form.pack)) {
+        changes.pack = form.pack
+      }
       // A barcode belongs to one product, so only attach one nobody has yet.
       if (scan && !existing.barcode && !findByCode(state.products, scan.barcode)) {
         changes.barcode = scan.barcode

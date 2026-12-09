@@ -53,7 +53,7 @@ describe('InventoryScreen scanning', () => {
     const form = await scan(user, '7394376616228')
 
     expect(within(form).getByText(/Filled in from Open Food Facts/)).toBeInTheDocument()
-    expect(within(form).getByText('Oatly, each package is 1 L')).toBeInTheDocument()
+    expect(within(form).getByText('Oatly, each package is 1 L (33.8 fl oz)')).toBeInTheDocument()
     expect(within(form).getByLabelText('Name')).toHaveValue('Oat milk')
     expect(within(form).getByLabelText('Category')).toHaveValue('dairy')
     // Dairy's usual shelf life is 7 days.
@@ -66,6 +66,28 @@ describe('InventoryScreen scanning', () => {
       brand: 'Oatly',
       packageSize: 1,
       packageUnit: 'L',
+    })
+  })
+
+  it('fills and saves what one package holds from the label', async () => {
+    offRespond({
+      status: 1,
+      product: { product_name: 'English breakfast', quantity: '20 tea bags (40 g)' },
+    })
+    const { store, user } = await setup()
+    const form = await scan(user, '5000208075542')
+
+    const pack = within(form).getByRole('group', { name: 'Package contents (optional)' })
+    expect(within(pack).getByLabelText('Each')).toHaveValue('boxes')
+    expect(within(pack).getByLabelText('holds')).toHaveValue(20)
+    expect(within(pack).getByLabelText('of')).toHaveValue('bags')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+
+    await screen.findByRole('heading', { name: 'English breakfast' })
+    expect((await store.findByBarcode('5000208075542'))?.pack).toEqual({
+      unit: 'boxes',
+      amount: 20,
+      contentsUnit: 'bags',
     })
   })
 

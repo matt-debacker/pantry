@@ -4,10 +4,10 @@ import type { BarcodeResult } from './lookup'
 /** Turns a lookup into what the add form fills in. */
 export function toPrefill(result: BarcodeResult): ScanPrefill {
   const blank = { barcode: result.barcode, name: '', brand: null, category: null }
-  const noPackage = { packageSize: null, packageUnit: null }
+  const noPackage = { packageSize: null, packageUnit: null, pack: null }
   switch (result.kind) {
     case 'saved': {
-      const { name, brand, category, packageSize, packageUnit } = result.product
+      const { name, brand, category, packageSize, packageUnit, pack } = result.product
       return {
         ...blank,
         name,
@@ -15,6 +15,7 @@ export function toPrefill(result: BarcodeResult): ScanPrefill {
         category,
         packageSize,
         packageUnit,
+        pack: pack ?? null,
         note: 'Found in your saved items.',
         savedName: name,
       }

@@ -1,5 +1,6 @@
 import {
   guessCategory,
+  parsePack,
   lookupOpenFoodFacts,
   LookupUnavailableError,
 } from '../../src/barcode/openFoodFacts'
@@ -29,6 +30,7 @@ describe('lookupOpenFoodFacts', () => {
       category: 'beverages',
       packageSize: 4.259,
       packageUnit: 'L',
+      pack: null,
     })
     expect(fetchFn.mock.calls[0][0]).toMatch(
       /^https:\/\/world\.openfoodfacts\.org\/api\/v2\/product\/0049000028911\.json\?fields=/,
@@ -72,6 +74,7 @@ describe('lookupOpenFoodFacts', () => {
       category: 'beverages',
       packageSize: null,
       packageUnit: null,
+      pack: null,
     })
   })
 
@@ -140,5 +143,28 @@ describe('guessCategory', () => {
   it('falls back to other', () => {
     expect(guessCategory([])).toBe('other')
     expect(guessCategory(['en:something-new'])).toBe('other')
+  })
+})
+
+describe('parsePack', () => {
+  it('reads counted items, putting bags and pods in boxes', () => {
+    expect(parsePack('20 tea bags')).toEqual({ unit: 'boxes', amount: 20, contentsUnit: 'bags' })
+    expect(parsePack('16 Pods (160 g)')).toEqual({
+      unit: 'boxes',
+      amount: 16,
+      contentsUnit: 'pods',
+    })
+    expect(parsePack('6 cans')).toEqual({ unit: 'packs', amount: 6, contentsUnit: 'cans' })
+  })
+
+  it('reads "N x size" as N items', () => {
+    expect(parsePack('20 x 2 g')).toEqual({ unit: 'packs', amount: 20, contentsUnit: 'count' })
+    expect(parsePack('6 × 330 ml')).toEqual({ unit: 'packs', amount: 6, contentsUnit: 'count' })
+  })
+
+  it('returns null for plain sizes, single items and unknown words', () => {
+    for (const text of ['500 g', '1 L', '1 bag', '12 oz', '3 apples', '', undefined]) {
+      expect(parsePack(text), String(text)).toBeNull()
+    }
   })
 })
