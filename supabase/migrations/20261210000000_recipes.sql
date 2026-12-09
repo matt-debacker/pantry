@@ -125,6 +125,46 @@ create trigger shopping_list_items_check
 before insert or update on public.shopping_list_items
 for each row execute function public.check_shopping_list_item();
 
+-- Who added what ----------------------------------------------------------
+-- The author columns are always the signed-in user on insert and never change
+-- afterwards, so nobody can credit (or blame) another member. A recipe also
+-- stays in the household it was created in, so its ingredients and cook log
+-- (which copy its household) can't fall out of step.
+
+create or replace function public.keep_author()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  author text := tg_argv[0];
+  stamped jsonb;
+begin
+  if tg_op = 'INSERT' then
+    stamped := jsonb_build_object(author, auth.uid());
+  else
+    stamped := jsonb_build_object(author, to_jsonb(old) -> author);
+    if tg_table_name = 'recipes' then
+      stamped := stamped || jsonb_build_object('household_id', old.household_id);
+    end if;
+  end if;
+  new := jsonb_populate_record(new, stamped);
+  return new;
+end;
+$$;
+
+create trigger recipes_keep_author
+before insert or update on public.recipes
+for each row execute function public.keep_author('created_by');
+
+create trigger cook_log_keep_author
+before insert or update on public.cook_log
+for each row execute function public.keep_author('cooked_by');
+
+create trigger shopping_list_items_keep_author
+before insert or update on public.shopping_list_items
+for each row execute function public.keep_author('added_by');
+
 -- Saving a recipe ----------------------------------------------------------
 -- Creates or updates a recipe and replaces its ingredients in one transaction,
 -- so a failure part way can't leave a recipe with half its ingredients.
@@ -148,14 +188,20 @@ begin
   if title is null or title = '' then
     raise exception 'Enter a title';
   end if;
+  -- Trimmed, blank steps dropped, order kept.
+  steps := array(
+    select trim(step.value) from unnest(steps) with ordinality as step (value, n)
+    where coalesce(trim(step.value), '') <> ''
+    order by step.n
+  );
 
   if saved is null then
     insert into public.recipes (title, steps)
-    values (save_recipe.title, coalesce(save_recipe.steps, '{}'))
+    values (save_recipe.title, save_recipe.steps)
     returning id into saved;
   else
     update public.recipes r
-    set title = save_recipe.title, steps = coalesce(save_recipe.steps, '{}')
+    set title = save_recipe.title, steps = save_recipe.steps
     where r.id = saved;
     if not found then
       raise exception 'Recipe not found';
@@ -204,7 +250,7 @@ create policy "members delete ingredients" on public.recipe_ingredients for dele
 create policy "members read cook log" on public.cook_log for select
   using (public.is_household_member(household_id));
 create policy "members log cooks" on public.cook_log for insert
-  with check (public.is_household_member(household_id) and cooked_by = auth.uid());
+  with check (public.is_household_member(household_id));
 create policy "members edit cook log" on public.cook_log for update
   using (public.is_household_member(household_id))
   with check (public.is_household_member(household_id));
