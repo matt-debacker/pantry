@@ -49,6 +49,10 @@ export function BatchList({
   const [expanded, setExpanded] = useState<string | null>(null)
   const [soonOpen, setSoonOpen] = useState(true)
   useEffect(() => saveFilters(filters), [filters])
+  // Bring a newly opened row into view, e.g. after tapping a Use soon entry far above it.
+  useEffect(() => {
+    if (expanded) document.getElementById(`row-${expanded}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [expanded])
 
   const soon = useMemo(() => urgentRows(items), [items])
   const labelOf = (code: string) => categoryLabels[code] ?? code
@@ -74,7 +78,8 @@ export function BatchList({
     return toSections(sortRows(groupByProduct(shown), filters.sort), Object.keys(categoryLabels))
   }, [items, filters.location, filters.sort, category, query, categoryLabels])
 
-  const update = (change: Partial<Filters>) => setFilters({ ...filters, category, ...change })
+  const update = (change: Partial<Filters>) =>
+    setFilters((prev) => ({ ...prev, category, ...change }))
   const filtered = filters.location !== 'all' || category !== 'all' || query.trim() !== ''
 
   return (
@@ -116,7 +121,7 @@ export function BatchList({
                     onClick={() => {
                       // Show the product even when a filter or search would hide it.
                       setQuery('')
-                      setFilters({ ...filters, location: 'all', category: 'all' })
+                      setFilters((prev) => ({ ...prev, location: 'all', category: 'all' }))
                       setExpanded(row.productId)
                     }}
                   >
@@ -201,7 +206,7 @@ export function BatchList({
                 const open = expanded === row.productId
                 const status = expiryStatus(row.soonest)
                 return (
-                  <li key={row.productId} className="group">
+                  <li key={row.productId} id={`row-${row.productId}`} className="group">
                     <div className="row-head">
                       <h4>
                         <button

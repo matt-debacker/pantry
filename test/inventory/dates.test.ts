@@ -4,6 +4,7 @@ import {
   defaultExpiryDate,
   describeExpiry,
   expiryStatus,
+  shortExpiry,
   subtractQuantity,
 } from '../../src/inventory/dates'
 import type { StockedBatch } from '../../src/inventory/types'
@@ -47,5 +48,15 @@ describe('expiry helpers', () => {
   it('subtracts quantities without float noise and never below zero', () => {
     expect(subtractQuantity(1, 0.7)).toBe(0.3)
     expect(subtractQuantity(1, 5)).toBe(0)
+  })
+})
+
+describe('shortExpiry', () => {
+  it('gives a short pill label', () => {
+    expect(shortExpiry(null, today)).toBe('')
+    expect(shortExpiry('2026-12-05', today)).toBe('Expired')
+    expect(shortExpiry('2026-12-06', today)).toBe('Today')
+    expect(shortExpiry('2026-12-07', today)).toBe('Tomorrow')
+    expect(shortExpiry('2026-12-18', today)).toBe('12 days')
   })
 })

@@ -582,4 +582,23 @@ describe('InventoryScreen pantry view', () => {
     await screen.findByRole('heading', { name: 'Rice' })
     expect(screen.queryByRole('region', { name: 'Use soon' })).not.toBeInTheDocument()
   })
+
+  it('shows everything when the saved category has no stock in this location', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem(
+      'pantry.inventoryFilters',
+      JSON.stringify({ location: 'pantry', category: 'dairy', sort: 'expiry' }),
+    )
+    const store = new LocalInventoryStore(window.localStorage, 'test')
+    const product = await store.addProduct({ name: 'Rice', category: 'dry_goods', brand: null })
+    await store.addBatch({
+      productId: product.id,
+      quantity: 1,
+      unit: 'kg',
+      location: 'pantry',
+      expiryDate: null,
+    })
+    render(<InventoryScreen store={store} />)
+    expect(await screen.findByRole('heading', { name: 'Rice' })).toBeInTheDocument()
+  })
 })

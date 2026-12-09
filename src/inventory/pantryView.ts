@@ -173,9 +173,10 @@ export function rowAmount(row: ProductRow, units: Unit[]): string {
 const STORAGE_KEY = 'pantry.inventoryFilters'
 
 /** The saved filters for this device; anything missing or invalid falls back to the defaults. */
-export function loadFilters(storage: Pick<Storage, 'getItem'> = localStorage): Filters {
+export function loadFilters(storage?: Pick<Storage, 'getItem'>): Filters {
   try {
-    const saved: unknown = JSON.parse(storage.getItem(STORAGE_KEY) ?? 'null')
+    // Touching localStorage can itself throw (blocked cookies), so it's resolved inside the try.
+    const saved: unknown = JSON.parse((storage ?? localStorage).getItem(STORAGE_KEY) ?? 'null')
     if (typeof saved !== 'object' || saved === null) return DEFAULT_FILTERS
     const { location, category, sort } = saved as Record<string, unknown>
     return {
@@ -191,9 +192,9 @@ export function loadFilters(storage: Pick<Storage, 'getItem'> = localStorage): F
   }
 }
 
-export function saveFilters(filters: Filters, storage: Pick<Storage, 'setItem'> = localStorage) {
+export function saveFilters(filters: Filters, storage?: Pick<Storage, 'setItem'>) {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(filters))
+    ;(storage ?? localStorage).setItem(STORAGE_KEY, JSON.stringify(filters))
   } catch {
     // Storage can be full or blocked (private mode); the filters just won't be remembered.
   }

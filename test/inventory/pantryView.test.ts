@@ -1,16 +1,19 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { BUILT_IN_UNITS } from '../../src/inventory/reference'
 import {
   availableCategories,
   combinedTotal,
   DEFAULT_FILTERS,
   groupByProduct,
+  describeAmount,
   loadFilters,
+  matchesQuery,
   locationCounts,
   rowAmount,
   saveFilters,
   sortRows,
   toSections,
+  urgentRows,
 } from '../../src/inventory/pantryView'
 import type { Location, PackContents, StockedBatch } from '../../src/inventory/types'
 
@@ -159,5 +162,54 @@ describe('remembered filters', () => {
         },
       }),
     ).not.toThrow()
+  })
+})
+
+describe('matchesQuery', () => {
+  it('ignores case and surrounding spaces, and matches everything when empty', () => {
+    const rice = batch('Basmati Rice', 1, 'kg')
+    expect(matchesQuery(rice, ' RICE ')).toBe(true)
+    expect(matchesQuery(rice, '   ')).toBe(true)
+    expect(matchesQuery(rice, 'beans')).toBe(false)
+  })
+})
+
+describe('describeAmount', () => {
+  const pack: PackContents = { unit: 'boxes', amount: 50, contentsUnit: 'bags' }
+  it('adds the contents when the unit is the pack', () => {
+    expect(describeAmount(1, 'boxes', pack, units)).toBe('1 box (50 bags)')
+    expect(describeAmount(2, 'bags', pack, units)).toBe('2 bags')
+    expect(describeAmount(2, 'kg', null, units)).toBe('2 kg')
+  })
+})
+
+describe('blocked storage', () => {
+  it('falls back when localStorage itself throws', () => {
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+    expect(loadFilters()).toEqual(DEFAULT_FILTERS)
+    expect(() => saveFilters(DEFAULT_FILTERS)).not.toThrow()
+    vi.restoreAllMocks()
+  })
+})
+
+describe('urgentRows', () => {
+  const today = new Date(2026, 11, 6)
+  it('includes expired and the next 3 days, but not day 4 or undated', () => {
+    const rows = urgentRows(
+      [
+        batch('Old', 1, 'count', { expiryDate: '2026-12-01' }),
+        batch('Edge', 1, 'count', { expiryDate: '2026-12-09' }),
+        batch('Later', 1, 'count', { expiryDate: '2026-12-10' }),
+        batch('Never', 1, 'count'),
+        batch('Milk', 1, 'L', { location: 'fridge', expiryDate: '2026-12-08' }),
+        batch('Milk', 1, 'L', { location: 'freezer', expiryDate: '2027-01-01' }),
+      ],
+      today,
+    )
+    expect(rows.map((r) => r.name)).toEqual(['Old', 'Milk', 'Edge'])
+    // Only the urgent batch of a product that is stored in two places counts.
+    expect(rows[1].locations).toEqual(['fridge'])
   })
 })
