@@ -6,6 +6,7 @@ import { unwrap } from '../lib/supabaseError'
 interface UnitRow {
   code: string
   label: string
+  label_one: string
   dimension: Unit['dimension']
   to_base: number | string | null
   for_inventory: boolean
@@ -104,6 +105,7 @@ export class SupabaseInventoryStore implements InventoryStore {
       units: unwrap<UnitRow[]>(units).map((u) => ({
         code: u.code,
         label: u.label,
+        labelOne: u.label_one,
         dimension: u.dimension,
         toBase: u.to_base === null ? null : Number(u.to_base),
         forInventory: u.for_inventory,
