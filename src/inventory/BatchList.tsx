@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { compareByExpiry, describeExpiry, expiryStatus } from './dates'
-import { formatAmount, unitLabel } from './reference'
+import { formatAmount, unitFactor, unitLabel } from './reference'
 import { LOCATION_LABELS, LOCATIONS, type Location, type StockedBatch, type Unit } from './types'
 
 type Item = StockedBatch
@@ -157,9 +157,20 @@ function BatchRow({
   onUseUp,
   onDelete,
 }: BatchProps) {
-  const amountText = formatAmount(item.quantity, item.unit, units)
+  const pack = item.product.pack
+  // A batch in packs also says how much that is in the contents: "0.98 boxes (49 bags)".
+  const inContents =
+    pack && item.unit === pack.unit
+      ? ` (${formatAmount(item.quantity * pack.amount, pack.contentsUnit, units)})`
+      : ''
+  const amountText = formatAmount(item.quantity, item.unit, units) + inContents
+  // "Used some" can be entered in the batch's unit or the other unit of the product's pack.
+  const useUnits = [
+    ...new Set([pack?.contentsUnit, pack?.unit, item.unit].filter((u) => u !== undefined)),
+  ].filter((u) => unitFactor(u, item.unit, units, pack) !== null)
   const [mode, setMode] = useState<'idle' | 'using' | 'confirmDelete'>('idle')
   const [amount, setAmount] = useState('')
+  const [useUnit, setUseUnit] = useState(useUnits[0])
   const [error, setError] = useState<string | null>(null)
   const status = expiryStatus(item.expiryDate)
 
@@ -167,10 +178,12 @@ function BatchRow({
     event.preventDefault()
     const value = Number(amount)
     if (!Number.isFinite(value) || value <= 0) return setError('Enter an amount above 0.')
+    // onUseSome takes the amount in the batch's own unit.
+    const factor = unitFactor(useUnit, item.unit, units, pack) ?? 1
     setError(null)
     setMode('idle')
     setAmount('')
-    onUseSome(item, value)
+    onUseSome(item, value * factor)
   }
 
   return (
@@ -186,7 +199,7 @@ function BatchRow({
       {mode === 'using' && (
         <form className="inline-form" onSubmit={submitUse} noValidate>
           <label>
-            Amount used ({unitLabel(item.unit, units)})
+            {useUnits.length > 1 ? 'Amount used' : `Amount used (${unitLabel(item.unit, units)})`}
             <input
               type="number"
               inputMode="decimal"
@@ -197,6 +210,18 @@ function BatchRow({
               autoFocus
             />
           </label>
+          {useUnits.length > 1 && (
+            <label>
+              Unit used
+              <select value={useUnit} onChange={(e) => setUseUnit(e.target.value)}>
+                {useUnits.map((code) => (
+                  <option key={code} value={code}>
+                    {unitLabel(code, units)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button type="submit" className="primary">
             Save
           </button>
