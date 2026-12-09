@@ -5,6 +5,8 @@ import {
   BUILT_IN_UNITS,
   convert,
   unitFactor,
+  formatAmount,
+  unitLabel,
 } from '../../src/inventory/reference'
 
 describe('built-in reference data', () => {
@@ -81,5 +83,26 @@ describe('unitFactor', () => {
     const bag = { unit: 'bags', amount: 500, contentsUnit: 'g' }
     expect(factor('bags', 'kg', bag)).toBe(0.5)
     expect(factor('kg', 'bags', bag)).toBe(2)
+  })
+})
+
+describe('formatAmount', () => {
+  it('uses the singular label for exactly 1 and the plural otherwise', () => {
+    expect(formatAmount(1, 'cans', BUILT_IN_UNITS)).toBe('1 can')
+    expect(formatAmount(2, 'cans', BUILT_IN_UNITS)).toBe('2 cans')
+    expect(formatAmount(0.5, 'loaves', BUILT_IN_UNITS)).toBe('0.5 loaves')
+    expect(formatAmount(1, 'fl_oz', BUILT_IN_UNITS)).toBe('1 fl oz')
+  })
+
+  it('rounds to 3 decimals and falls back to the code for an unknown unit', () => {
+    expect(formatAmount(1.00001, 'boxes', BUILT_IN_UNITS)).toBe('1 box')
+    expect(formatAmount(2, 'crates', BUILT_IN_UNITS)).toBe('2 crates')
+  })
+})
+
+describe('unitLabel', () => {
+  it('gives the plural label, or the code when unknown', () => {
+    expect(unitLabel('fl_oz', BUILT_IN_UNITS)).toBe('fl oz')
+    expect(unitLabel('crates', BUILT_IN_UNITS)).toBe('crates')
   })
 })

@@ -104,3 +104,23 @@ export function unitFactor(
   const toIn = inContents(to)
   return fromIn === null || toIn === null ? null : fromIn / toIn
 }
+
+/** How the unit picker groups units, in order. */
+export const UNIT_GROUPS: { dimension: Unit['dimension']; label: string }[] = [
+  { dimension: 'each', label: 'Count' },
+  { dimension: 'weight', label: 'Weight' },
+  { dimension: 'volume', label: 'Volume' },
+]
+
+/** A unit's plural label ("cans"), or its code if the unit isn't known. */
+export function unitLabel(code: string, units: Unit[]): string {
+  return units.find((u) => u.code === code)?.label ?? code
+}
+
+/** An amount with its unit, singular for exactly 1: "1 can", "2 cans", "0.5 kg". */
+export function formatAmount(quantity: number, code: string, units: Unit[]): string {
+  const amount = Number(quantity.toFixed(3))
+  const unit = units.find((u) => u.code === code)
+  const label = !unit ? code : amount === 1 ? unit.labelOne : unit.label
+  return `${amount} ${label}`
+}
