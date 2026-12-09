@@ -148,6 +148,31 @@ describe('InventoryScreen', () => {
     expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
   })
 
+  it('prefers a filled-in pack over the unit a product was last stocked in', async () => {
+    const { user } = await setup([{ ...rice, name: 'Tea', unit: 'count' }])
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('holds'), '50')
+    await user.type(within(form).getByLabelText('Name'), 'Tea')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
+  })
+
+  it("defaults to a saved product's pack unit", async () => {
+    const { store, user } = await setup()
+    await store.addProduct({
+      name: 'Coffee',
+      category: 'beverages',
+      brand: null,
+      pack: { unit: 'boxes', amount: 10, contentsUnit: 'pods' },
+    })
+    cleanup()
+    render(<InventoryScreen store={store} />)
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'Coffee')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
+  })
+
   it('saves, shows and changes what one package of a product holds', async () => {
     const { store, user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Add item' }))
@@ -211,6 +236,9 @@ describe('InventoryScreen', () => {
     await user.type(within(form).getByLabelText('holds'), '50')
     await user.type(within(form).getByLabelText('Name'), 'Tea')
     expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
+    // Clearing the pack goes back to the default.
+    await user.clear(within(form).getByLabelText('holds'))
+    expect(within(form).getByLabelText('Unit')).toHaveValue('count')
   })
 
   it('keeps a picked unit when a pack is filled in', async () => {

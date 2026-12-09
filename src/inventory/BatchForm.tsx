@@ -98,13 +98,13 @@ export function BatchForm({
     setName(next)
     const match = findProduct(products, next)
     if (match) applyCategory(match.category)
-    // Untouched, the unit follows the name: the product's last unit, its pack
-    // unit (a box of tea is stocked in boxes), or the default again.
-    // A pack the user already filled in keeps the batch in packs.
+    // Untouched, the unit follows the name. A pack the user already filled in
+    // keeps the batch in packs; otherwise the product's last unit, its pack unit
+    // (a box of tea is stocked in boxes), or the default again.
     const typedPackUnit = packTouched && pack.amount ? pack.unit : undefined
     if (!unitTouched)
       setUnit(
-        lastUnitFor(next) ?? match?.pack?.unit ?? typedPackUnit ?? scan?.pack?.unit ?? defaultUnit,
+        typedPackUnit ?? lastUnitFor(next) ?? match?.pack?.unit ?? scan?.pack?.unit ?? defaultUnit,
       )
     // A shared product's pack is read-only, so always show its own, and don't
     // let it carry over to whatever name comes next.
@@ -272,7 +272,8 @@ export function BatchForm({
           setPackTouched(true)
           setPack(next)
           // Filling in a pack means the batch is counted in packs, unless a unit was picked.
-          if (!unitTouched && next.amount) setUnit(next.unit)
+          // Clearing it goes back to what the unit would be without one.
+          if (!unitTouched) setUnit(next.amount ? next.unit : (lastUnitFor(name) ?? defaultUnit))
         }}
       />
 
