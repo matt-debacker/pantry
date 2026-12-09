@@ -21,6 +21,23 @@ export interface RecipeStore {
   subscribe?(onChange: () => void): () => void
 }
 
+/** Checks an amount and unit pair the way the database does. */
+function checkAmount(name: string, amount: number | null, unit: string | null) {
+  if (amount !== null && !(Number.isFinite(amount) && amount > 0)) {
+    throw new Error(`Enter an amount above 0 for ${name}`)
+  }
+  if (unit !== null && amount === null) {
+    throw new Error(`Enter an amount for ${name}, or clear its unit`)
+  }
+}
+
+/** Whether a YYYY-MM-DD string is a real calendar date. */
+function isISODate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value)
+}
+
 /**
  * Trims a recipe and checks it the way the database does, so both stores
  * accept and refuse the same input. Blank steps and ingredients are dropped.
@@ -32,12 +49,7 @@ export function cleanRecipe(input: RecipeInput): RecipeInput {
   const ingredients = input.ingredients.flatMap((item): Ingredient[] => {
     const name = item.name.trim()
     if (!name) return []
-    if (item.amount !== null && !(item.amount > 0)) {
-      throw new Error(`Enter an amount above 0 for ${name}`)
-    }
-    if (item.unit !== null && item.amount === null) {
-      throw new Error(`Enter an amount for ${name}, or clear its unit`)
-    }
+    checkAmount(name, item.amount, item.unit)
     return [{ name, amount: item.amount, unit: item.unit, note: item.note?.trim() || null }]
   })
   const steps = input.steps.map((step) => step.trim()).filter(Boolean)
@@ -46,7 +58,7 @@ export function cleanRecipe(input: RecipeInput): RecipeInput {
 
 /** Checks a cook the way the database does, and trims its notes. */
 export function cleanCook(input: CookInput): CookInput {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.cookedOn)) throw new Error('Pick the date you cooked it')
+  if (!isISODate(input.cookedOn)) throw new Error('Pick the date you cooked it')
   const { rating } = input
   if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) {
     throw new Error('Pick a rating from 1 to 5')
@@ -60,11 +72,7 @@ export function cleanCook(input: CookInput): CookInput {
 export function cleanShoppingItem(item: ShoppingItemInput): ShoppingItemInput {
   const name = item.name.trim()
   if (!name) throw new Error('Enter what to buy')
-  if (item.amount !== null && !(item.amount > 0))
-    throw new Error(`Enter an amount above 0 for ${name}`)
-  if (item.unit !== null && item.amount === null) {
-    throw new Error(`Enter an amount for ${name}, or clear its unit`)
-  }
+  checkAmount(name, item.amount, item.unit)
   return { ...item, name }
 }
 
@@ -84,7 +92,8 @@ export class LocalRecipeStore implements RecipeStore {
   private read<T>(name: string): T[] {
     try {
       const raw = this.storage.getItem(`${this.prefix}.${name}`)
-      return raw ? (JSON.parse(raw) as T[]) : []
+      const rows: unknown = raw ? JSON.parse(raw) : []
+      return Array.isArray(rows) ? (rows as T[]) : []
     } catch {
       return []
     }
@@ -128,6 +137,13 @@ export class LocalRecipeStore implements RecipeStore {
     this.write(
       'cooks',
       this.read<Cook>('cooks').filter((c) => c.recipeId !== id),
+    )
+    // Like the database, list items stay as one-offs.
+    this.write(
+      'shoppingList',
+      this.read<ShoppingItemInput>('shoppingList').map((item) =>
+        item.recipeId === id ? { ...item, recipeId: null } : item,
+      ),
     )
   }
 

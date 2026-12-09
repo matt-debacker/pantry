@@ -66,6 +66,12 @@ describe('cleanCook and cleanShoppingItem', () => {
 
   it.each([
     [() => cleanCook({ ...cook, cookedOn: '' }), 'Pick the date'],
+    [() => cleanCook({ ...cook, cookedOn: '2026-13-45' }), 'Pick the date'],
+    [() => cleanCook({ ...cook, cookedOn: '2026-02-30' }), 'Pick the date'],
+    [
+      () => cleanShoppingItem({ name: 'milk', amount: Infinity, unit: null, recipeId: null }),
+      'above 0',
+    ],
     [() => cleanCook({ ...cook, rating: 2.5 }), '1 to 5'],
     [() => cleanCook({ ...cook, notes: 'x'.repeat(2001) }), '2000 characters'],
     [
@@ -86,8 +92,10 @@ describe('LocalRecipeStore', () => {
   it('treats unreadable saved data as empty', async () => {
     window.localStorage.clear()
     window.localStorage.setItem('recipe-test.recipes', '{not json')
+    window.localStorage.setItem('recipe-test.cooks', '{}')
     const store = new LocalRecipeStore(window.localStorage, 'recipe-test')
     expect(await store.listRecipes()).toEqual([])
+    expect(await store.listCooks()).toEqual([])
   })
 
   it('saves, lists by title, and edits a recipe', async () => {
@@ -128,13 +136,16 @@ describe('LocalRecipeStore', () => {
     expect(await store.listCooks()).toHaveLength(1)
   })
 
-  it('removes a recipe with its cooks', async () => {
+  it('removes a recipe with its cooks, keeping its list items as one-offs', async () => {
     const store = freshStore()
     const recipe = await store.saveRecipe(null, pancakes)
     await store.logCook({ recipeId: recipe.id, cookedOn: '2026-12-01', rating: 5, notes: null })
+    await store.addToShoppingList([{ name: 'egg', amount: 1, unit: null, recipeId: recipe.id }])
     await store.removeRecipe(recipe.id)
     expect(await store.listRecipes()).toEqual([])
     expect(await store.listCooks()).toEqual([])
+    const list = JSON.parse(window.localStorage.getItem('recipe-test.shoppingList') ?? '[]')
+    expect(list).toMatchObject([{ name: 'egg', recipeId: null }])
   })
 
   it('adds items to the shopping list for a recipe that exists', async () => {
