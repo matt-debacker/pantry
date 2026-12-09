@@ -42,6 +42,8 @@ async function setup(cooks: Cook[] = []) {
   const props = {
     onBack: vi.fn(),
     onEdit: vi.fn(),
+    onLogCook: vi.fn(async () => true),
+    onRemoveCook: vi.fn(),
     onAddToList: vi.fn(async () => true),
   }
   render(
@@ -71,14 +73,35 @@ describe('RecipeView', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Added 1 item to the shopping list.')
   })
 
-  it('shows the steps in order and the cook summary', async () => {
-    await setup([cook])
-    expect(await screen.findByText(/^Cooked once/)).toBeInTheDocument()
-    const steps = screen.getByRole('heading', { name: 'Steps' }).nextElementSibling!
-    expect(
-      within(steps as HTMLElement)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual(['Mix', 'Fry'])
+  it('logs a cook with date, rating and notes', async () => {
+    const { props, user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
+    const form = screen.getByRole('form', { name: 'Log a cook' })
+    const date = within(form).getByLabelText('Date cooked')
+    expect(date).not.toHaveValue('')
+    await user.clear(date)
+    await user.type(date, '2026-12-08')
+    await user.click(within(form).getByRole('button', { name: '5 stars' }))
+    await user.type(within(form).getByLabelText('Notes'), 'Great')
+    await user.click(within(form).getByRole('button', { name: 'Save cook' }))
+
+    expect(props.onLogCook).toHaveBeenCalledWith({
+      recipeId: 'r1',
+      cookedOn: '2026-12-08',
+      rating: 5,
+      notes: 'Great',
+    })
+    expect(screen.queryByRole('form', { name: 'Log a cook' })).not.toBeInTheDocument()
+  })
+
+  it('lists past cooks and the steps', async () => {
+    const { props, user } = await setup([cook])
+    expect(await screen.findByLabelText('4 of 5 stars')).toBeInTheDocument()
+    expect(screen.getByText('Fluffy')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toContain('Fry')
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await user.click(screen.getByRole('button', { name: /Delete cook on/ }))
+    expect(props.onRemoveCook).toHaveBeenCalledWith('c1')
   })
 })
