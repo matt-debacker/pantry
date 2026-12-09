@@ -4,6 +4,7 @@ import {
   BUILT_IN_CATEGORIES,
   BUILT_IN_UNITS,
   convert,
+  unitFactor,
   formatAmount,
   unitLabel,
 } from '../../src/inventory/reference'
@@ -58,6 +59,30 @@ describe('convert', () => {
     expect(convert(2, unit('cans'), unit('count'))).toBeNull()
     expect(convert(1, unit('boxes'), unit('bags'))).toBeNull()
     expect(convert(2, unit('cans'), unit('cans'))).toBe(2)
+  })
+})
+
+describe('unitFactor', () => {
+  const box = { unit: 'boxes', amount: 20, contentsUnit: 'bags' }
+  const factor = (from: string, to: string, pack?: typeof box) =>
+    unitFactor(from, to, BUILT_IN_UNITS, pack)
+
+  it('converts within a dimension, and refuses otherwise without a pack', () => {
+    expect(factor('kg', 'g')).toBe(1000)
+    expect(factor('bags', 'bags')).toBe(1)
+    expect(factor('boxes', 'bags')).toBeNull()
+  })
+
+  it('converts between a pack and its contents', () => {
+    expect(factor('boxes', 'bags', box)).toBe(20)
+    expect(factor('bags', 'boxes', box)).toBe(0.05)
+    expect(factor('boxes', 'cans', box)).toBeNull()
+  })
+
+  it('converts a pack to units that convert to its contents', () => {
+    const bag = { unit: 'bags', amount: 500, contentsUnit: 'g' }
+    expect(factor('bags', 'kg', bag)).toBe(0.5)
+    expect(factor('kg', 'bags', bag)).toBe(2)
   })
 })
 

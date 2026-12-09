@@ -90,6 +90,7 @@ export class LocalInventoryStore implements InventoryStore {
       barcode: input.barcode ?? null,
       packageSize: input.packageSize ?? null,
       packageUnit: input.packageUnit ?? null,
+      pack: input.pack ?? null,
       id: crypto.randomUUID(),
       householdId: LOCAL_HOUSEHOLD,
     }

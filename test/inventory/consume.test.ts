@@ -104,4 +104,28 @@ describe('planConsumption', () => {
       ['b', 0],
     ])
   })
+
+  it("converts between a product's pack and its contents", () => {
+    const tea: Product = {
+      ...flour,
+      id: 'tea',
+      name: 'Tea',
+      pack: { unit: 'boxes', amount: 20, contentsUnit: 'bags' },
+    }
+    const loose = batch('loose', 5, 'bags', '2026-12-20', tea)
+    const box = batch('box', 2, 'boxes', '2027-01-01', tea)
+    // 8 bags: the 5 loose bags, then 3 bags (0.15 of a box) from the boxes.
+    expect(plan(loose, 8, [loose, box])).toEqual([
+      ['loose', 0],
+      ['box', 1.85],
+    ])
+    // Half a box is 10 bags.
+    expect(plan(box, 0.5, [box, loose])).toEqual([['box', 1.5]])
+  })
+
+  it('does not convert pack units for a product without a pack', () => {
+    const loose = batch('loose', 5, 'bags', '2026-12-20')
+    const box = batch('box', 2, 'boxes', '2027-01-01')
+    expect(plan(loose, 8, [loose, box])).toEqual([['loose', 0]])
+  })
 })

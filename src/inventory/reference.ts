@@ -1,4 +1,4 @@
-import type { Category, Reference, Unit } from './types'
+import type { Category, PackContents, Reference, Unit } from './types'
 
 /**
  * Built-in copy of the units and categories seeded by the migrations. Used only
@@ -67,6 +67,42 @@ export function convert(amount: number, from: Unit, to: Unit): number | null {
   if (from.code === to.code) return amount
   if (from.dimension !== to.dimension || from.toBase === null || to.toBase === null) return null
   return Math.round(((amount * from.toBase) / to.toBase) * 1000) / 1000
+}
+
+/**
+ * How many `to` units make one `from` unit, or null when they don't convert.
+ * Units of one dimension convert by their factors (kg to g). With a pack, the
+ * pack unit converts to its contents unit and to anything that converts to the
+ * contents unit (a 500 g box to kg). The unit_factor SQL function matches this.
+ */
+export function unitFactor(
+  from: string,
+  to: string,
+  units: Unit[],
+  pack?: PackContents | null,
+): number | null {
+  if (from === to) return 1
+  const unitOf = (code: string) => units.find((u) => u.code === code)
+  const direct = (a: string, b: string) => {
+    const ua = unitOf(a)
+    const ub = unitOf(b)
+    if (!ua || !ub || ua.dimension !== ub.dimension) return null
+    if (ua.toBase === null || ub.toBase === null) return null
+    return ua.toBase / ub.toBase
+  }
+  const plain = direct(from, to)
+  if (plain !== null || !pack) return plain
+
+  // Express both units in the contents unit, then divide.
+  const inContents = (code: string) =>
+    code === pack.unit
+      ? pack.amount
+      : code === pack.contentsUnit
+        ? 1
+        : direct(code, pack.contentsUnit)
+  const fromIn = inContents(from)
+  const toIn = inContents(to)
+  return fromIn === null || toIn === null ? null : fromIn / toIn
 }
 
 /** How the unit picker groups units, in order. */
