@@ -124,3 +124,16 @@ export function formatAmount(quantity: number, code: string, units: Unit[]): str
   const label = !unit ? code : amount === 1 ? unit.labelOne : unit.label
   return `${amount} ${label}`
 }
+
+/**
+ * A US equivalent for a metric package size, such as "14.1 oz" for 400 g or
+ * "33.8 fl oz" for 1 L, or null when the size is already US or doesn't convert.
+ */
+export function usEquivalent(size: number, code: string, units: Unit[]): string | null {
+  const unit = units.find((u) => u.code === code)
+  if (!unit || !['g', 'kg', 'ml', 'L'].includes(code)) return null
+  const target = unit.dimension === 'weight' ? 'oz' : 'fl_oz'
+  const factor = unitFactor(code, target, units)
+  if (factor === null) return null
+  return `${Math.round(size * factor * 10) / 10} ${unitLabel(target, units)}`
+}

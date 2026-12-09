@@ -201,6 +201,17 @@ select {
   flex: 1;
 }
 
+.item-form fieldset.pack {
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid rgb(0 0 0 / 20%);
+  border-radius: 0.5rem;
+}
+
+.item-form fieldset.pack legend {
+  font-weight: 500;
+}
+
 .app-header {
   display: flex;
   flex-wrap: wrap;

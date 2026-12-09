@@ -1,7 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { defaultExpiryDate } from './dates'
-import { UNIT_GROUPS } from './reference'
-import { LOCATION_LABELS, LOCATIONS, type Location, type Product, type Reference } from './types'
+import { PackField, type PackDraft } from './PackField'
+import { UNIT_GROUPS, unitFactor, usEquivalent } from './reference'
+import {
+  LOCATION_LABELS,
+  LOCATIONS,
+  type Location,
+  type PackContents,
+  type Product,
+  type Reference,
+} from './types'
 import { findProduct, type ScanDetails, type StockForm } from './useInventory'
 
 /** What a scan filled in. Every field can still be changed before saving. */
@@ -11,6 +19,8 @@ export interface ScanPrefill extends ScanDetails {
   category: string | null
   /** Says where the details came from, or that the code wasn't found. */
   note: string
+  /** What one package holds, read from the label or the saved item; prefills the pack field. */
+  pack: PackContents | null
   /** The saved item's name, when the code was already saved. */
   savedName?: string
 }
@@ -67,6 +77,15 @@ export function BatchForm({
   const [dateTouched, setDateTouched] = useState(Boolean(initial))
   const [error, setError] = useState<string | null>(null)
 
+  const draftOf = (pack: PackContents | null | undefined): PackDraft =>
+    pack
+      ? { unit: pack.unit, amount: String(pack.amount), contentsUnit: pack.contentsUnit }
+      : { unit: 'boxes', amount: '', contentsUnit: 'bags' }
+  const startProduct = findProduct(products, initial?.name ?? scan?.savedName ?? scan?.name ?? '')
+  const [pack, setPack] = useState(draftOf(startProduct?.pack ?? scan?.pack))
+  // Like the unit, the pack follows the name until the user changes it.
+  const [packTouched, setPackTouched] = useState(Boolean(initial || startProduct?.pack))
+
   const known = findProduct(products, name)
   const shared = known !== undefined && known.householdId === null
 
@@ -81,6 +100,11 @@ export function BatchForm({
     if (match) applyCategory(match.category)
     // Untouched, the unit follows the name: the product's last unit, or the default again.
     if (!unitTouched) setUnit(lastUnitFor(next) ?? defaultUnit)
+    // A shared product's pack is read-only, so always show its own, and don't
+    // let it carry over to whatever name comes next.
+    const sharedMatch = match?.householdId === null
+    if (!packTouched || sharedMatch) setPack(draftOf(match?.pack ?? scan?.pack))
+    if (sharedMatch) setPackTouched(false)
   }
 
   async function submit(event: FormEvent) {
@@ -88,6 +112,15 @@ export function BatchForm({
     const amount = Number(quantity)
     if (!name.trim()) return setError('Enter a name.')
     if (!Number.isFinite(amount) || amount <= 0) return setError('Enter a quantity above 0.')
+    const packAmount = Number(pack.amount)
+    // Shared products' packs can't be edited here, so there's nothing to check.
+    const checkPack = pack.amount && !shared
+    if (checkPack && (!Number.isFinite(packAmount) || packAmount <= 0))
+      return setError('Enter how many each package holds, above 0, or leave it empty.')
+    if (checkPack && pack.unit === pack.contentsUnit)
+      return setError('A package has to hold a different unit from itself.')
+    if (checkPack && unitFactor(pack.unit, pack.contentsUnit, reference.units) !== null)
+      return setError('Those units already convert, so the package size isn’t needed.')
     setError(null)
     await onSubmit({
       name: name.trim(),
@@ -96,6 +129,12 @@ export function BatchForm({
       unit,
       location,
       expiryDate: expiryDate || null,
+      // Shared products are read-only, so their pack is left alone.
+      ...(!shared && {
+        pack: pack.amount
+          ? { unit: pack.unit, amount: packAmount, contentsUnit: pack.contentsUnit }
+          : null,
+      }),
       ...(scan && {
         scan: {
           barcode: scan.barcode,
@@ -105,6 +144,11 @@ export function BatchForm({
         },
       }),
     })
+  }
+
+  const packageText = (size: number, code: string | null) => {
+    const us = code && usEquivalent(size, code, reference.units)
+    return `${size} ${code}${us ? ` (${us})` : ''}`
   }
 
   const heading = initial ? `Edit ${initial.name}` : 'Add item'
@@ -139,7 +183,8 @@ export function BatchForm({
         <p className="hint">
           {[
             scan.brand,
-            scan.packageSize && `each package is ${scan.packageSize} ${scan.packageUnit}`,
+            scan.packageSize &&
+              `each package is ${packageText(scan.packageSize, scan.packageUnit)}`,
           ]
             .filter(Boolean)
             .join(', ')}
@@ -212,6 +257,16 @@ export function BatchForm({
           </select>
         </label>
       </div>
+
+      <PackField
+        value={pack}
+        units={inventoryUnits}
+        disabled={shared}
+        onChange={(next) => {
+          setPackTouched(true)
+          setPack(next)
+        }}
+      />
 
       <label>
         Expiry date

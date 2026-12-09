@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { InventoryScreen } from '../../src/inventory/InventoryScreen'
 import { LocalInventoryStore } from '../../src/inventory/store'
@@ -146,6 +146,102 @@ describe('InventoryScreen', () => {
     await user.selectOptions(within(form).getByLabelText('Unit'), 'boxes')
     await user.type(within(form).getByLabelText('Name'), 'Tea')
     expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
+  })
+
+  it('saves, shows and changes what one package of a product holds', async () => {
+    const { store, user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    let form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'Tea')
+    await user.type(within(form).getByLabelText('holds'), '20')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    await screen.findByRole('heading', { name: 'Tea' })
+    expect((await store.listProducts())[0].pack).toEqual({
+      unit: 'boxes',
+      amount: 20,
+      contentsUnit: 'bags',
+    })
+
+    // Adding it again shows the saved pack; clearing the amount removes it.
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'tea')
+    expect(within(form).getByLabelText('holds')).toHaveValue(20)
+    await user.clear(within(form).getByLabelText('holds'))
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    expect(await screen.findByText(/2 batches/)).toBeInTheDocument()
+    expect((await store.listProducts())[0].pack).toBeNull()
+  })
+
+  it("shows the product's pack when editing a batch", async () => {
+    const { store, user } = await setup([{ ...rice, name: 'Tea', unit: 'bags' }])
+    const [tea] = await store.listProducts()
+    await store.updateProduct(tea.id, { pack: { unit: 'boxes', amount: 20, contentsUnit: 'bags' } })
+    // Reload so the screen reads the updated product.
+    cleanup()
+    render(<InventoryScreen store={store} />)
+
+    const batch = await screen.findByRole('listitem', { name: 'Tea, 2 bags' })
+    await user.click(within(batch).getByRole('button', { name: 'Edit' }))
+    const form = screen.getByRole('form', { name: 'Edit Tea' })
+    expect(within(form).getByLabelText('holds')).toHaveValue(20)
+    expect(within(form).getByLabelText('Each')).toHaveValue('boxes')
+  })
+
+  it('refuses a package that holds itself or nothing', async () => {
+    const { user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'Tea')
+    await user.type(within(form).getByLabelText('holds'), '0')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    expect(within(form).getByRole('alert')).toHaveTextContent(/how many each package holds/)
+
+    await user.clear(within(form).getByLabelText('holds'))
+    await user.type(within(form).getByLabelText('holds'), '20')
+    await user.selectOptions(within(form).getByLabelText('of'), 'boxes')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    expect(within(form).getByRole('alert')).toHaveTextContent(/different unit/)
+  })
+
+  it("shows a shared product's pack and doesn't check the draft it replaced", async () => {
+    window.localStorage.clear()
+    const store = new LocalInventoryStore(window.localStorage, 'test')
+    const shared = await store.addProduct({ name: 'Coffee', category: 'beverages', brand: null })
+    const pack = { unit: 'boxes', amount: 10, contentsUnit: 'pods' }
+    // The local store has no shared catalogue, so make this product look shared.
+    await store.updateProduct(shared.id, { householdId: null, pack } as never)
+    render(<InventoryScreen store={store} />)
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('holds'), '0')
+    await user.type(within(form).getByLabelText('Name'), 'Coffee')
+    expect(within(form).getByLabelText('holds')).toHaveValue(10)
+    expect(within(form).getByLabelText('holds')).toBeDisabled()
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    expect(await screen.findByText(/^Coffee$/)).toBeInTheDocument()
+    expect((await store.listProducts())[0].pack).toEqual(pack)
+
+    // Moving on from the shared name doesn't carry its pack to a new product.
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    const next = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(next).getByLabelText('Name'), 'Coffee')
+    await user.type(within(next).getByLabelText('Name'), ' beans')
+    expect(within(next).getByLabelText('holds')).toHaveValue(null)
+  })
+
+  it('refuses a package size for units that already convert', async () => {
+    const { user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'Flour')
+    await user.selectOptions(within(form).getByLabelText('Each'), 'kg')
+    await user.type(within(form).getByLabelText('holds'), '1000')
+    await user.selectOptions(within(form).getByLabelText('of'), 'g')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    expect(within(form).getByRole('alert')).toHaveTextContent(/already convert/)
   })
 
   it('filters by location and search', async () => {
