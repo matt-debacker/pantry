@@ -44,6 +44,14 @@ export function InventoryScreen({ store }: { store: InventoryStore }) {
     [reference],
   )
 
+  // The unit of each product's newest batch, so adding it again defaults to that unit.
+  const lastUnits = useMemo(() => {
+    const units: Record<string, string> = {}
+    const oldestFirst = [...batches].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    for (const b of oldestFirst) units[b.productId] = b.unit
+    return units
+  }, [batches])
+
   if (loading || !reference) {
     return (
       <>
@@ -79,6 +87,7 @@ export function InventoryScreen({ store }: { store: InventoryStore }) {
           key={view.scan?.barcode ?? 'manual'}
           reference={reference}
           products={products}
+          lastUnits={lastUnits}
           scan={view.scan}
           onSubmit={async (form) => {
             if (await inventory.addStock(form)) toList()
@@ -109,6 +118,7 @@ export function InventoryScreen({ store }: { store: InventoryStore }) {
       {view.name === 'list' && (
         <BatchList
           items={batches}
+          units={reference.units}
           categoryLabels={categoryLabels}
           onAdd={() => setView({ name: 'add' })}
           onScan={() => setView({ name: 'scan' })}

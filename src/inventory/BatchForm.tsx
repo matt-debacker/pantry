@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { defaultExpiryDate } from './dates'
+import { UNIT_GROUPS } from './reference'
 import { LOCATION_LABELS, LOCATIONS, type Location, type Product, type Reference } from './types'
 import { findProduct, type ScanDetails, type StockForm } from './useInventory'
 
@@ -17,6 +18,8 @@ export interface ScanPrefill extends ScanDetails {
 interface Props {
   reference: Reference
   products: Product[]
+  /** Each product's most recent unit, by product id, used as the default when adding it. */
+  lastUnits?: Record<string, string>
   /** The batch being edited; leave out to add a new one. */
   initial?: StockForm
   /** Details from a barcode scan, for a new batch. */
@@ -25,7 +28,15 @@ interface Props {
   onCancel: () => void
 }
 
-export function BatchForm({ reference, products, initial, scan, onSubmit, onCancel }: Props) {
+export function BatchForm({
+  reference,
+  products,
+  lastUnits = {},
+  initial,
+  scan,
+  onSubmit,
+  onCancel,
+}: Props) {
   const fallbackCategory =
     reference.categories.find((c) => c.code === 'other')?.code ?? reference.categories[0].code
   const shelfLife = (code: string) =>
@@ -35,7 +46,18 @@ export function BatchForm({ reference, products, initial, scan, onSubmit, onCanc
   const startCategory = initial?.category ?? scan?.category ?? fallbackCategory
   const [name, setName] = useState(initial?.name ?? scan?.name ?? '')
   const [quantity, setQuantity] = useState(initial ? String(initial.quantity) : '1')
-  const [unit, setUnit] = useState(initial?.unit ?? 'count')
+  const defaultUnit = 'count'
+  /** The unit a known product was last stocked in, if it's one the picker offers. */
+  const lastUnitFor = (productName: string) => {
+    const product = findProduct(products, productName)
+    const code = product && lastUnits[product.id]
+    return inventoryUnits.some((u) => u.code === code) ? code : undefined
+  }
+  const scannedUnit = scan && lastUnitFor(scan.savedName ?? scan.name)
+  const [unit, setUnit] = useState(initial?.unit ?? scannedUnit ?? defaultUnit)
+  // A new batch follows the product's last unit until the user picks one themselves.
+  // A unit a scan already settled counts as picked, so fixing the name keeps it.
+  const [unitTouched, setUnitTouched] = useState(Boolean(initial || scannedUnit))
   const [location, setLocation] = useState<Location>(initial?.location ?? 'pantry')
   const [category, setCategory] = useState(startCategory)
   const [expiryDate, setExpiryDate] = useState(
@@ -57,6 +79,8 @@ export function BatchForm({ reference, products, initial, scan, onSubmit, onCanc
     setName(next)
     const match = findProduct(products, next)
     if (match) applyCategory(match.category)
+    // Untouched, the unit follows the name: the product's last unit, or the default again.
+    if (!unitTouched) setUnit(lastUnitFor(next) ?? defaultUnit)
   }
 
   async function submit(event: FormEvent) {
@@ -140,11 +164,23 @@ export function BatchForm({ reference, products, initial, scan, onSubmit, onCanc
         </label>
         <label>
           Unit
-          <select value={unit} onChange={(e) => setUnit(e.target.value)}>
-            {inventoryUnits.map((u) => (
-              <option key={u.code} value={u.code}>
-                {u.label}
-              </option>
+          <select
+            value={unit}
+            onChange={(e) => {
+              setUnitTouched(true)
+              setUnit(e.target.value)
+            }}
+          >
+            {UNIT_GROUPS.map((g) => (
+              <optgroup key={g.dimension} label={g.label}>
+                {inventoryUnits
+                  .filter((u) => u.dimension === g.dimension)
+                  .map((u) => (
+                    <option key={u.code} value={u.code}>
+                      {u.label}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
         </label>
