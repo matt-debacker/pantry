@@ -57,14 +57,18 @@ export function BatchForm({
   const [name, setName] = useState(initial?.name ?? scan?.name ?? '')
   const [quantity, setQuantity] = useState(initial ? String(initial.quantity) : '1')
   const defaultUnit = 'count'
+  /** The code, if it's a unit the picker offers. */
+  const offered = (code: string | undefined) =>
+    inventoryUnits.some((u) => u.code === code) ? code : undefined
   /** The unit a known product was last stocked in, if it's one the picker offers. */
   const lastUnitFor = (productName: string) => {
     const product = findProduct(products, productName)
-    const code = product && lastUnits[product.id]
-    return inventoryUnits.some((u) => u.code === code) ? code : undefined
+    return offered(product && lastUnits[product.id])
   }
   const scannedUnit = scan && lastUnitFor(scan.savedName ?? scan.name)
-  const [unit, setUnit] = useState(initial?.unit ?? scannedUnit ?? scan?.pack?.unit ?? defaultUnit)
+  const [unit, setUnit] = useState(
+    initial?.unit ?? scannedUnit ?? offered(scan?.pack?.unit) ?? defaultUnit,
+  )
   // A new batch follows the product's last unit until the user picks one themselves.
   // A unit a scan already settled counts as picked, so fixing the name keeps it.
   const [unitTouched, setUnitTouched] = useState(Boolean(initial || scannedUnit))
@@ -97,8 +101,8 @@ export function BatchForm({
   /** The unit a name suggests without a typed pack: its last unit, its pack unit, or the default. */
   const unitForName = (productName: string) =>
     lastUnitFor(productName) ??
-    findProduct(products, productName)?.pack?.unit ??
-    scan?.pack?.unit ??
+    offered(findProduct(products, productName)?.pack?.unit) ??
+    offered(scan?.pack?.unit) ??
     defaultUnit
   const filledIn = (draft: PackDraft) => Number(draft.amount) > 0
 
