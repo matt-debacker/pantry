@@ -20,6 +20,13 @@ async function setup(seed: ItemInput[] = []) {
   return { store, user: userEvent.setup() }
 }
 
+/** Expands a product's row and returns the batch with this label. */
+async function openBatch(user: ReturnType<typeof userEvent.setup>, label: string) {
+  const toggle = await screen.findByRole('button', { name: label.split(',')[0], expanded: false })
+  await user.click(toggle)
+  return screen.findByRole('listitem', { name: label })
+}
+
 async function names(store: LocalInventoryStore) {
   const products = await store.listProducts()
   return (await store.listBatches()).map((b) => products.find((p) => p.id === b.productId)!.name)
@@ -63,6 +70,8 @@ describe('InventoryScreen', () => {
 
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     expect(await screen.findByRole('heading', { name: 'Yogurt' })).toBeInTheDocument()
+    expect(screen.getByText('7 days')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Yogurt' }))
     expect(screen.getByText('Expires in 7 days')).toBeInTheDocument()
 
     const [product] = await store.listProducts()
@@ -77,8 +86,10 @@ describe('InventoryScreen', () => {
   })
 
   it('shows separate batches of the same product together', async () => {
-    await setup([rice, { ...rice, quantity: 1, expiryDate: '2029-06-01' }])
-    expect(await screen.findByText(/2 batches, 3 kg/)).toBeInTheDocument()
+    const { user } = await setup([rice, { ...rice, quantity: 1, expiryDate: '2029-06-01' }])
+    expect(await screen.findByText('3 kg')).toBeInTheDocument()
+    expect(screen.getByText('2 batches')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Rice' }))
     const batches = screen.getAllByRole('listitem', { name: /^Rice,/ })
     expect(batches.map((b) => b.getAttribute('aria-label'))).toEqual(['Rice, 1 kg', 'Rice, 2 kg'])
   })
@@ -116,13 +127,13 @@ describe('InventoryScreen', () => {
 
   it('shows a singular unit for exactly one', async () => {
     const beans = { ...rice, name: 'Beans', unit: 'cans', category: 'canned' }
-    await setup([
+    const { user } = await setup([
       { ...beans, quantity: 1 },
       { ...beans, quantity: 2, expiryDate: '2031-01-01' },
     ])
-    expect(await screen.findByRole('listitem', { name: 'Beans, 1 can' })).toBeInTheDocument()
+    expect(await screen.findByText('3 cans')).toBeInTheDocument()
+    expect(await openBatch(user, 'Beans, 1 can')).toBeInTheDocument()
     expect(screen.getByRole('listitem', { name: 'Beans, 2 cans' })).toBeInTheDocument()
-    expect(screen.getByText(/2 batches, 3 cans/)).toBeInTheDocument()
   })
 
   it('defaults a known product to the unit of its newest batch', async () => {
@@ -206,7 +217,7 @@ describe('InventoryScreen', () => {
     cleanup()
     render(<InventoryScreen store={store} />)
 
-    const batch = await screen.findByRole('listitem', { name: 'Tea, 2 bags' })
+    const batch = await openBatch(user, 'Tea, 2 bags')
     await user.click(within(batch).getByRole('button', { name: 'Edit' }))
     const form = screen.getByRole('form', { name: 'Edit Tea' })
     expect(within(form).getByLabelText('holds')).toHaveValue(20)
@@ -227,9 +238,7 @@ describe('InventoryScreen', () => {
     expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
 
-    expect(
-      await screen.findByRole('listitem', { name: 'Tea, 1 box (50 bags)' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('1 box (50 bags)')).toBeInTheDocument()
     expect((await store.listBatches())[0].unit).toBe('boxes')
   })
 
@@ -330,11 +339,11 @@ describe('InventoryScreen', () => {
     const { user } = await setup([rice, milk])
     await screen.findByRole('heading', { name: 'Rice' })
 
-    await user.click(screen.getByRole('button', { name: 'Fridge' }))
+    await user.click(screen.getByRole('button', { name: /^Fridge/ }))
     expect(screen.queryByRole('heading', { name: 'Rice' })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Milk' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'All' }))
+    await user.click(screen.getByRole('button', { name: /^All/ }))
     await user.type(screen.getByLabelText('Search items'), 'ric')
     expect(screen.getByRole('heading', { name: 'Rice' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Milk' })).not.toBeInTheDocument()
@@ -342,7 +351,7 @@ describe('InventoryScreen', () => {
 
   it('subtracts an amount with "Used some"', async () => {
     const { store, user } = await setup([rice])
-    const batch = await screen.findByRole('listitem', { name: 'Rice, 2 kg' })
+    const batch = await openBatch(user, 'Rice, 2 kg')
     await user.click(within(batch).getByRole('button', { name: 'Used some' }))
     await user.type(within(batch).getByLabelText('Amount used (kg)'), '0.5')
     await user.click(within(batch).getByRole('button', { name: 'Save' }))
@@ -359,7 +368,7 @@ describe('InventoryScreen', () => {
     cleanup()
     render(<InventoryScreen store={store} />)
 
-    const batch = await screen.findByRole('listitem', { name: 'Tea, 1 box (50 bags)' })
+    const batch = await openBatch(user, 'Tea, 1 box (50 bags)')
     await user.click(within(batch).getByRole('button', { name: 'Used some' }))
     expect(within(batch).getByLabelText('Unit used')).toHaveValue('bags')
     await user.type(within(batch).getByLabelText('Amount used'), '1')
@@ -373,7 +382,7 @@ describe('InventoryScreen', () => {
 
   it('removes the batch when "Used some" uses all of it', async () => {
     const { store, user } = await setup([milk])
-    const batch = await screen.findByRole('listitem', { name: 'Milk, 1 L' })
+    const batch = await openBatch(user, 'Milk, 1 L')
     await user.click(within(batch).getByRole('button', { name: 'Used some' }))
     await user.type(within(batch).getByLabelText('Amount used (L)'), '1')
     await user.click(within(batch).getByRole('button', { name: 'Save' }))
@@ -387,7 +396,7 @@ describe('InventoryScreen', () => {
       { ...rice, quantity: 1, expiryDate: '2030-01-01' },
       { ...rice, quantity: 500, unit: 'g', expiryDate: '2031-01-01' },
     ])
-    const batch = await screen.findByRole('listitem', { name: 'Rice, 1 kg' })
+    const batch = await openBatch(user, 'Rice, 1 kg')
     await user.click(within(batch).getByRole('button', { name: 'Used some' }))
     await user.type(within(batch).getByLabelText('Amount used (kg)'), '1.2')
     await user.click(within(batch).getByRole('button', { name: 'Save' }))
@@ -400,7 +409,7 @@ describe('InventoryScreen', () => {
   it('shows the error and keeps the stock when "Used some" fails', async () => {
     const { store, user } = await setup([rice])
     vi.spyOn(store, 'useSome').mockRejectedValueOnce(new Error('Network down'))
-    const batch = await screen.findByRole('listitem', { name: 'Rice, 2 kg' })
+    const batch = await openBatch(user, 'Rice, 2 kg')
     await user.click(within(batch).getByRole('button', { name: 'Used some' }))
     await user.type(within(batch).getByLabelText('Amount used (kg)'), '0.5')
     await user.click(within(batch).getByRole('button', { name: 'Save' }))
@@ -412,7 +421,7 @@ describe('InventoryScreen', () => {
 
   it('removes the batch with "Used it up"', async () => {
     const { store, user } = await setup([rice, milk])
-    const batch = await screen.findByRole('listitem', { name: 'Milk, 1 L' })
+    const batch = await openBatch(user, 'Milk, 1 L')
     await user.click(within(batch).getByRole('button', { name: 'Used it up' }))
 
     expect(await screen.findByRole('heading', { name: 'Rice' })).toBeInTheDocument()
@@ -422,7 +431,7 @@ describe('InventoryScreen', () => {
 
   it('edits an item', async () => {
     const { store, user } = await setup([milk])
-    const batch = await screen.findByRole('listitem', { name: 'Milk, 1 L' })
+    const batch = await openBatch(user, 'Milk, 1 L')
     await user.click(within(batch).getByRole('button', { name: 'Edit' }))
 
     const form = screen.getByRole('form', { name: 'Edit Milk' })
@@ -440,7 +449,7 @@ describe('InventoryScreen', () => {
 
   it('deletes an item after confirming', async () => {
     const { store, user } = await setup([milk])
-    const batch = await screen.findByRole('listitem', { name: 'Milk, 1 L' })
+    const batch = await openBatch(user, 'Milk, 1 L')
     await user.click(within(batch).getByRole('button', { name: 'Delete' }))
     await user.click(within(batch).getByRole('button', { name: 'Yes, delete' }))
 
@@ -454,5 +463,85 @@ describe('InventoryScreen', () => {
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     expect(within(form).getByRole('alert')).toHaveTextContent('Enter a name.')
+  })
+})
+
+describe('InventoryScreen pantry view', () => {
+  const cheese: ItemInput = {
+    ...milk,
+    name: 'Cheddar',
+    location: 'freezer',
+    expiryDate: '2030-02-01',
+  }
+  const peas: ItemInput = { ...milk, name: 'Peas', category: 'frozen', location: 'freezer' }
+
+  it('shows one compact row per product, sectioned by category with counts', async () => {
+    await setup([rice, milk, cheese])
+    expect(await screen.findByRole('region', { name: 'Dairy' })).toHaveTextContent('Dairy · 2')
+    expect(screen.getByRole('region', { name: 'Dry goods' })).toHaveTextContent('Dry goods · 1')
+    // Compact rows hide the batch actions until opened.
+    expect(screen.queryByRole('button', { name: 'Used some' })).not.toBeInTheDocument()
+  })
+
+  it('opens one row at a time', async () => {
+    const { user } = await setup([rice, milk])
+    await user.click(await screen.findByRole('button', { name: 'Rice' }))
+    expect(screen.getByRole('listitem', { name: 'Rice, 2 kg' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Milk' }))
+    expect(screen.queryByRole('listitem', { name: 'Rice, 2 kg' })).not.toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Milk, 1 L' })).toBeInTheDocument()
+  })
+
+  it('counts products on the location tabs and lists categories for that location', async () => {
+    const { user } = await setup([rice, milk, cheese, peas])
+    expect(await screen.findByRole('button', { name: 'All 4' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Freezer 2' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Freezer/ }))
+    const chips = screen.getByRole('group', { name: 'Filter by category' })
+    expect(within(chips).getByRole('button', { name: 'Dairy' })).toBeInTheDocument()
+    expect(within(chips).getByRole('button', { name: 'Frozen' })).toBeInTheDocument()
+    expect(within(chips).queryByRole('button', { name: 'Dry goods' })).not.toBeInTheDocument()
+    // The pantry holds one category, so there is nothing to narrow.
+    await user.click(screen.getByRole('button', { name: /^Pantry/ }))
+    expect(screen.queryByRole('group', { name: 'Filter by category' })).not.toBeInTheDocument()
+  })
+
+  it('narrows to one category and offers to clear when nothing matches', async () => {
+    const { user } = await setup([rice, milk, cheese])
+    await screen.findByRole('heading', { name: 'Rice' })
+    const chips = screen.getByRole('group', { name: 'Filter by category' })
+    await user.click(within(chips).getByRole('button', { name: 'Dairy' }))
+    expect(screen.queryByRole('heading', { name: 'Rice' })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Search items'), 'zzz')
+    expect(screen.getByText('No items match.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getByRole('heading', { name: 'Rice' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Search items')).toHaveValue('')
+  })
+
+  it('sorts by name and remembers the filters on this device', async () => {
+    const { user } = await setup([rice, milk, cheese])
+    await user.click(await screen.findByRole('button', { name: /^Freezer/ }))
+    await user.selectOptions(screen.getByLabelText('Sort by'), 'name')
+    expect(JSON.parse(window.localStorage.getItem('pantry.inventoryFilters')!)).toEqual({
+      location: 'freezer',
+      category: 'all',
+      sort: 'name',
+    })
+    cleanup()
+    render(<InventoryScreen store={new LocalInventoryStore(window.localStorage, 'test')} />)
+    expect(await screen.findByRole('button', { name: /^Freezer/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByLabelText('Sort by')).toHaveValue('name')
+  })
+
+  it('shows a combined total for batches in convertible units', async () => {
+    await setup([
+      { ...rice, name: 'Flour', unit: 'lb', quantity: 1 },
+      { ...rice, name: 'Flour', unit: 'oz', quantity: 8 },
+    ])
+    expect(await screen.findByText('1.5 lb')).toBeInTheDocument()
   })
 })
