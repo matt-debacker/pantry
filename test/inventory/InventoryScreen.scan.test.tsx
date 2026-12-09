@@ -104,6 +104,19 @@ describe('InventoryScreen scanning', () => {
     expect(await store.listProducts()).toHaveLength(1)
   })
 
+  it('defaults a scanned saved item to the unit of its newest batch', async () => {
+    offRespond({ status: 0 })
+    const { user } = await setup()
+    let form = await scan(user, '96385074')
+    await user.type(within(form).getByLabelText('Name'), 'Grandma’s jam')
+    await user.selectOptions(within(form).getByLabelText('Unit'), 'jars')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+    await screen.findByRole('heading', { name: 'Grandma’s jam' })
+
+    form = await scan(user, '96385074')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('jars')
+  })
+
   it('renames a saved item when its scanned name is edited', async () => {
     offRespond({ status: 0 })
     const { store, user } = await setup()

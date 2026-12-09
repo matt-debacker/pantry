@@ -46,12 +46,15 @@ export function BatchForm({
   const startCategory = initial?.category ?? scan?.category ?? fallbackCategory
   const [name, setName] = useState(initial?.name ?? scan?.name ?? '')
   const [quantity, setQuantity] = useState(initial ? String(initial.quantity) : '1')
+  const defaultUnit = 'count'
+  /** The unit a known product was last stocked in, if it's one the picker offers. */
   const lastUnitFor = (productName: string) => {
     const product = findProduct(products, productName)
-    return product && lastUnits[product.id]
+    const code = product && lastUnits[product.id]
+    return inventoryUnits.some((u) => u.code === code) ? code : undefined
   }
   const [unit, setUnit] = useState(
-    initial?.unit ?? (scan && lastUnitFor(scan.savedName ?? scan.name)) ?? 'count',
+    initial?.unit ?? (scan && lastUnitFor(scan.savedName ?? scan.name)) ?? defaultUnit,
   )
   // A new batch follows the product's last unit until the user picks one themselves.
   const [unitTouched, setUnitTouched] = useState(Boolean(initial))
@@ -76,8 +79,8 @@ export function BatchForm({
     setName(next)
     const match = findProduct(products, next)
     if (match) applyCategory(match.category)
-    const last = lastUnitFor(next)
-    if (last && !unitTouched) setUnit(last)
+    // Untouched, the unit follows the name: the product's last unit, or the default again.
+    if (!unitTouched) setUnit(lastUnitFor(next) ?? defaultUnit)
   }
 
   async function submit(event: FormEvent) {

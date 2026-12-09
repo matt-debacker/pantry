@@ -133,6 +133,9 @@ describe('InventoryScreen', () => {
     expect(within(form).getByLabelText('Unit')).toHaveValue('count')
     await user.type(within(form).getByLabelText('Name'), 'tea')
     expect(within(form).getByLabelText('Unit')).toHaveValue('bags')
+    // Typing on past the match goes back to the default.
+    await user.type(within(form).getByLabelText('Name'), ' towels')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('count')
   })
 
   it('keeps a unit the user picked when the name matches a product', async () => {
