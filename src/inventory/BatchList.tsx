@@ -1,11 +1,13 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { compareByExpiry, describeExpiry, expiryStatus } from './dates'
-import { LOCATION_LABELS, LOCATIONS, type Location, type StockedBatch } from './types'
+import { formatAmount, unitLabel } from './reference'
+import { LOCATION_LABELS, LOCATIONS, type Location, type StockedBatch, type Unit } from './types'
 
 type Item = StockedBatch
 
 interface Props {
   items: Item[]
+  units: Unit[]
   categoryLabels: Record<string, string>
   onAdd: () => void
   onScan: () => void
@@ -33,18 +35,19 @@ function groupItems(items: Item[]): Group[] {
   return [...groups.values()]
 }
 
-function formatQuantity(item: Pick<Item, 'quantity' | 'unit'>) {
-  return `${Number(item.quantity.toFixed(3))} ${item.unit}`
-}
-
-function groupTotal(batches: Item[]) {
+function groupTotal(batches: Item[], units: Unit[]) {
   const unit = batches[0].unit
   if (batches.some((b) => b.unit !== unit)) return null
-  return formatQuantity({ unit, quantity: batches.reduce((sum, b) => sum + b.quantity, 0) })
+  return formatAmount(
+    batches.reduce((sum, b) => sum + b.quantity, 0),
+    unit,
+    units,
+  )
 }
 
 export function BatchList({
   items,
+  units,
   categoryLabels,
   onAdd,
   onScan,
@@ -105,7 +108,7 @@ export function BatchList({
       ) : (
         <ul className="groups">
           {groups.map((group) => {
-            const total = group.batches.length > 1 ? groupTotal(group.batches) : null
+            const total = group.batches.length > 1 ? groupTotal(group.batches, units) : null
             return (
               <li key={group.key} className="group">
                 <h3>
@@ -122,6 +125,7 @@ export function BatchList({
                     <BatchRow
                       key={item.id}
                       item={item}
+                      units={units}
                       categoryLabel={categoryLabels[item.product.category] ?? item.product.category}
                       onEdit={onEdit}
                       onUseSome={onUseSome}
@@ -139,12 +143,21 @@ export function BatchList({
   )
 }
 
-type BatchProps = Pick<Props, 'onEdit' | 'onUseSome' | 'onUseUp' | 'onDelete'> & {
+type BatchProps = Pick<Props, 'units' | 'onEdit' | 'onUseSome' | 'onUseUp' | 'onDelete'> & {
   item: Item
   categoryLabel: string
 }
 
-function BatchRow({ item, categoryLabel, onEdit, onUseSome, onUseUp, onDelete }: BatchProps) {
+function BatchRow({
+  item,
+  units,
+  categoryLabel,
+  onEdit,
+  onUseSome,
+  onUseUp,
+  onDelete,
+}: BatchProps) {
+  const amountText = formatAmount(item.quantity, item.unit, units)
   const [mode, setMode] = useState<'idle' | 'using' | 'confirmDelete'>('idle')
   const [amount, setAmount] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -161,9 +174,9 @@ function BatchRow({ item, categoryLabel, onEdit, onUseSome, onUseUp, onDelete }:
   }
 
   return (
-    <li className="batch" aria-label={`${item.product.name}, ${formatQuantity(item)}`}>
+    <li className="batch" aria-label={`${item.product.name}, ${amountText}`}>
       <div className="batch-info">
-        <span className="qty">{formatQuantity(item)}</span>
+        <span className="qty">{amountText}</span>
         <span className="meta">
           {LOCATION_LABELS[item.location]} · {categoryLabel}
         </span>
@@ -173,7 +186,7 @@ function BatchRow({ item, categoryLabel, onEdit, onUseSome, onUseUp, onDelete }:
       {mode === 'using' && (
         <form className="inline-form" onSubmit={submitUse} noValidate>
           <label>
-            Amount used ({item.unit})
+            Amount used ({unitLabel(item.unit, units)})
             <input
               type="number"
               inputMode="decimal"

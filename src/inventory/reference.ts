@@ -68,3 +68,23 @@ export function convert(amount: number, from: Unit, to: Unit): number | null {
   if (from.dimension !== to.dimension || from.toBase === null || to.toBase === null) return null
   return Math.round(((amount * from.toBase) / to.toBase) * 1000) / 1000
 }
+
+/** How the unit picker groups units, in order. */
+export const UNIT_GROUPS: { dimension: Unit['dimension']; label: string }[] = [
+  { dimension: 'each', label: 'Count' },
+  { dimension: 'weight', label: 'Weight' },
+  { dimension: 'volume', label: 'Volume' },
+]
+
+/** A unit's plural label ("cans"), or its code if the unit isn't known. */
+export function unitLabel(code: string, units: Unit[]): string {
+  return units.find((u) => u.code === code)?.label ?? code
+}
+
+/** An amount with its unit, singular for exactly 1: "1 can", "2 cans", "0.5 kg". */
+export function formatAmount(quantity: number, code: string, units: Unit[]): string {
+  const amount = Number(quantity.toFixed(3))
+  const unit = units.find((u) => u.code === code)
+  const label = !unit ? code : amount === 1 ? unit.labelOne : unit.label
+  return `${amount} ${label}`
+}

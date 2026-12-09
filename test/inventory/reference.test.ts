@@ -1,6 +1,12 @@
 import migration from '../../supabase/migrations/20261206000000_households_products_batches.sql?raw'
 import unitsMigration from '../../supabase/migrations/20261209000000_more_units.sql?raw'
-import { BUILT_IN_CATEGORIES, BUILT_IN_UNITS, convert } from '../../src/inventory/reference'
+import {
+  BUILT_IN_CATEGORIES,
+  BUILT_IN_UNITS,
+  convert,
+  formatAmount,
+  unitLabel,
+} from '../../src/inventory/reference'
 
 describe('built-in reference data', () => {
   it('matches the units listed by the latest units migration', () => {
@@ -52,5 +58,26 @@ describe('convert', () => {
     expect(convert(2, unit('cans'), unit('count'))).toBeNull()
     expect(convert(1, unit('boxes'), unit('bags'))).toBeNull()
     expect(convert(2, unit('cans'), unit('cans'))).toBe(2)
+  })
+})
+
+describe('formatAmount', () => {
+  it('uses the singular label for exactly 1 and the plural otherwise', () => {
+    expect(formatAmount(1, 'cans', BUILT_IN_UNITS)).toBe('1 can')
+    expect(formatAmount(2, 'cans', BUILT_IN_UNITS)).toBe('2 cans')
+    expect(formatAmount(0.5, 'loaves', BUILT_IN_UNITS)).toBe('0.5 loaves')
+    expect(formatAmount(1, 'fl_oz', BUILT_IN_UNITS)).toBe('1 fl oz')
+  })
+
+  it('rounds to 3 decimals and falls back to the code for an unknown unit', () => {
+    expect(formatAmount(1.00001, 'boxes', BUILT_IN_UNITS)).toBe('1 box')
+    expect(formatAmount(2, 'crates', BUILT_IN_UNITS)).toBe('2 crates')
+  })
+})
+
+describe('unitLabel', () => {
+  it('gives the plural label, or the code when unknown', () => {
+    expect(unitLabel('fl_oz', BUILT_IN_UNITS)).toBe('fl oz')
+    expect(unitLabel('crates', BUILT_IN_UNITS)).toBe('crates')
   })
 })

@@ -97,15 +97,52 @@ describe('InventoryScreen', () => {
     expect(await store.listBatches()).toHaveLength(2)
   })
 
-  it('only offers inventory units', async () => {
+  it('offers inventory units grouped by kind', async () => {
     const { user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Add item' }))
-    const options = within(screen.getByLabelText('Unit')).getAllByRole('option')
-    const labels = options.map((o) => o.textContent)
-    expect(labels).toContain('oz')
-    expect(labels).toContain('bags')
-    expect(labels).not.toContain('tsp')
-    expect(labels).not.toContain('tbsp')
+    const picker = screen.getByLabelText('Unit')
+    const groups = picker.querySelectorAll('optgroup')
+    expect([...groups].map((g) => g.label)).toEqual(['Count', 'Weight', 'Volume'])
+    const labelsIn = (i: number) =>
+      within(groups[i] as HTMLElement)
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+    expect(labelsIn(0)).toContain('bags')
+    expect(labelsIn(1).slice(0, 2)).toEqual(['oz', 'lb'])
+    expect(labelsIn(2)).toContain('fl oz')
+    expect(labelsIn(2)).not.toContain('tsp')
+    expect(labelsIn(2)).not.toContain('tbsp')
+  })
+
+  it('shows a singular unit for exactly one', async () => {
+    const beans = { ...rice, name: 'Beans', unit: 'cans', category: 'canned' }
+    await setup([
+      { ...beans, quantity: 1 },
+      { ...beans, quantity: 2, expiryDate: '2031-01-01' },
+    ])
+    expect(await screen.findByRole('listitem', { name: 'Beans, 1 can' })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'Beans, 2 cans' })).toBeInTheDocument()
+    expect(screen.getByText(/2 batches, 3 cans/)).toBeInTheDocument()
+  })
+
+  it('defaults a known product to the unit of its newest batch', async () => {
+    const tea = { ...rice, name: 'Tea', unit: 'bags', category: 'beverages' }
+    const { user } = await setup([tea])
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    expect(within(form).getByLabelText('Unit')).toHaveValue('count')
+    await user.type(within(form).getByLabelText('Name'), 'tea')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('bags')
+  })
+
+  it('keeps a unit the user picked when the name matches a product', async () => {
+    const tea = { ...rice, name: 'Tea', unit: 'bags', category: 'beverages' }
+    const { user } = await setup([tea])
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.selectOptions(within(form).getByLabelText('Unit'), 'boxes')
+    await user.type(within(form).getByLabelText('Name'), 'Tea')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
   })
 
   it('filters by location and search', async () => {
