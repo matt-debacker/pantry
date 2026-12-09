@@ -269,6 +269,26 @@ describe('InventoryScreen', () => {
     expect((await store.listBatches())[0].quantity).toBe(1.5)
   })
 
+  it('lets "Used some" take bags off a box of bags', async () => {
+    const { store, user } = await setup([{ ...rice, name: 'Tea', quantity: 1, unit: 'boxes' }])
+    const [tea] = await store.listProducts()
+    await store.updateProduct(tea.id, { pack: { unit: 'boxes', amount: 50, contentsUnit: 'bags' } })
+    // Reload so the screen reads the updated product.
+    cleanup()
+    render(<InventoryScreen store={store} />)
+
+    const batch = await screen.findByRole('listitem', { name: 'Tea, 1 box (50 bags)' })
+    await user.click(within(batch).getByRole('button', { name: 'Used some' }))
+    expect(within(batch).getByLabelText('Unit used')).toHaveValue('bags')
+    await user.type(within(batch).getByLabelText('Amount used'), '1')
+    await user.click(within(batch).getByRole('button', { name: 'Save' }))
+
+    expect(
+      await screen.findByRole('listitem', { name: 'Tea, 0.98 boxes (49 bags)' }),
+    ).toBeInTheDocument()
+    expect((await store.listBatches())[0].quantity).toBe(0.98)
+  })
+
   it('removes the batch when "Used some" uses all of it', async () => {
     const { store, user } = await setup([milk])
     const batch = await screen.findByRole('listitem', { name: 'Milk, 1 L' })
