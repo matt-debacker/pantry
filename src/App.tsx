@@ -13,8 +13,40 @@ import { InventoryScreen } from './inventory/InventoryScreen'
 import { LocalInventoryStore, type InventoryStore } from './inventory/store'
 import { SupabaseInventoryStore } from './inventory/supabaseStore'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import { RecipesScreen } from './recipes/RecipesScreen'
+import { LocalRecipeStore, type RecipeStore } from './recipes/store'
+import { SupabaseRecipeStore } from './recipes/supabaseStore'
 
-export default function App({ store }: { store?: InventoryStore }) {
+type Tab = 'pantry' | 'recipes'
+
+/** The Pantry | Recipes switch and the screen it picks. */
+function MainScreens({ store, recipes }: { store: InventoryStore; recipes: RecipeStore }) {
+  const [tab, setTab] = useState<Tab>('pantry')
+  return (
+    <>
+      <nav className="tabs" aria-label="Sections">
+        {(['pantry', 'recipes'] as const).map((name) => (
+          <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}>
+            {name === 'pantry' ? 'Pantry' : 'Recipes'}
+          </button>
+        ))}
+      </nav>
+      {tab === 'pantry' ? (
+        <InventoryScreen store={store} />
+      ) : (
+        <RecipesScreen store={recipes} inventory={store} />
+      )}
+    </>
+  )
+}
+
+export default function App({
+  store,
+  recipeStore,
+}: {
+  store?: InventoryStore
+  recipeStore?: RecipeStore
+}) {
   const [session, setSession] = useState<Session | null>(null)
   const [checkedSession, setCheckedSession] = useState(false)
   // The household whose settings are open, so a different household starts on its items.
@@ -63,6 +95,12 @@ export default function App({ store }: { store?: InventoryStore }) {
     if (!supabase) return new LocalInventoryStore()
     return userId ? new SupabaseInventoryStore(supabase) : null
   }, [store, userId])
+
+  const activeRecipes = useMemo<RecipeStore | null>(() => {
+    if (recipeStore) return recipeStore
+    if (store || !supabase) return new LocalRecipeStore()
+    return userId ? new SupabaseRecipeStore(supabase) : null
+  }, [recipeStore, store, userId])
 
   return (
     <main className="app">
@@ -121,14 +159,14 @@ export default function App({ store }: { store?: InventoryStore }) {
                   }}
                   onRenamed={refresh}
                 />
-              ) : (
-                <InventoryScreen store={activeStore} />
-              )}
+              ) : activeRecipes ? (
+                <MainScreens store={activeStore} recipes={activeRecipes} />
+              ) : null}
             </>
           )}
         </HouseholdGate>
-      ) : activeStore ? (
-        <InventoryScreen store={activeStore} />
+      ) : activeStore && activeRecipes ? (
+        <MainScreens store={activeStore} recipes={activeRecipes} />
       ) : auth && checkedSession ? (
         <>
           <p>Your household pantry, fridge and freezer in one place.</p>
