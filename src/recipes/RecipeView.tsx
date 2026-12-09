@@ -3,9 +3,10 @@ import { formatAmount } from '../inventory/reference'
 import type { InventoryStore } from '../inventory/store'
 import type { Unit } from '../inventory/types'
 import { useInventory } from '../inventory/useInventory'
-import { cookSummary } from './format'
+import { CookForm } from './CookForm'
+import { cookSummary, formatDate } from './format'
 import { checkRecipe, missingItems, type StockStatus } from './stock'
-import type { Cook, Ingredient, Recipe, ShoppingItemInput } from './types'
+import type { Cook, CookInput, Ingredient, Recipe, ShoppingItemInput } from './types'
 
 interface Props {
   recipe: Recipe
@@ -15,6 +16,8 @@ interface Props {
   inventory: InventoryStore
   onBack: () => void
   onEdit: () => void
+  onLogCook: (input: CookInput) => Promise<boolean>
+  onRemoveCook: (id: string) => void
   onAddToList: (items: ShoppingItemInput[]) => Promise<boolean>
 }
 
@@ -34,6 +37,7 @@ function ingredientText(i: Ingredient, units: Unit[]) {
 export function RecipeView(props: Props) {
   const { recipe, cooks, units } = props
   const { batches, loading } = useInventory(props.inventory)
+  const [logging, setLogging] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
 
   const stock = useMemo(() => checkRecipe(recipe, batches, units), [recipe, batches, units])
@@ -78,8 +82,24 @@ export function RecipeView(props: Props) {
         <button type="button" disabled={loading || toBuy.length === 0} onClick={addMissing}>
           Add missing to shopping list
         </button>
+        <button type="button" className="primary" onClick={() => setLogging(true)}>
+          Mark as cooked
+        </button>
       </div>
       {status && <p role="status">{status}</p>}
+
+      {logging && (
+        <CookForm
+          recipeId={recipe.id}
+          onSubmit={async (input) => {
+            if (await props.onLogCook(input)) {
+              setLogging(false)
+              setStatus('Cook logged.')
+            }
+          }}
+          onCancel={() => setLogging(false)}
+        />
+      )}
 
       {recipe.steps.length > 0 && (
         <>
@@ -90,6 +110,35 @@ export function RecipeView(props: Props) {
             ))}
           </ol>
         </>
+      )}
+
+      <h3>Cook log</h3>
+      {cooks.length === 0 ? (
+        <p className="empty">Not cooked yet.</p>
+      ) : (
+        <ul className="cook-log">
+          {cooks.map((cook) => (
+            <li key={cook.id}>
+              <span>
+                <strong>{formatDate(cook.cookedOn)}</strong>
+                {cook.rating !== null && (
+                  <span aria-label={`${cook.rating} of 5 stars`}> {'★'.repeat(cook.rating)}</span>
+                )}
+              </span>
+              {cook.notes && <p>{cook.notes}</p>}
+              <button
+                type="button"
+                className="danger"
+                aria-label={`Delete cook on ${formatDate(cook.cookedOn)}`}
+                onClick={() => {
+                  if (window.confirm('Delete this cook from the log?')) props.onRemoveCook(cook.id)
+                }}
+              >
+                Delete
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </article>
   )
