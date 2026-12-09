@@ -56,7 +56,8 @@ export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Pro
     if (unnamed !== -1) return setError(`Enter a name for ingredient ${unnamed + 1}, or remove it.`)
     const filled = ingredients.filter((row) => !blank(row))
     for (const row of filled) {
-      const amount = parseAmount(row.amount)
+      // Checked as saved: rounded to 3 decimals, like the database column.
+      const amount = Math.round(parseAmount(row.amount) * 1000) / 1000
       if (row.amount.trim() && !(Number.isFinite(amount) && amount > 0))
         return setError(`Enter an amount above 0 for ${row.name.trim()}, or leave it empty.`)
       if (row.unit && !row.amount.trim())

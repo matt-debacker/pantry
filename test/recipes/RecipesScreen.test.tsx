@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LocalInventoryStore } from '../../src/inventory/store'
 import { RecipesScreen } from '../../src/recipes/RecipesScreen'
-import { LocalRecipeStore } from '../../src/recipes/store'
+import { LocalRecipeStore, type RecipeStore } from '../../src/recipes/store'
 
 function setup() {
   window.localStorage.clear()
@@ -49,6 +49,18 @@ describe('RecipesScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent('Enter a name for ingredient 2')
+    expect(await store.listRecipes()).toEqual([])
+  })
+
+  it.each(['0', '0.0004', 'lots'])('refuses an amount of %s', async (amount) => {
+    const { store, user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Soup')
+    await user.type(screen.getByLabelText('Amount 1'), amount)
+    await user.type(screen.getByLabelText('Ingredient 1', { exact: true }), 'salt')
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount above 0 for salt')
     expect(await store.listRecipes()).toEqual([])
   })
 
@@ -114,11 +126,29 @@ describe('RecipesScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Recipe not found')
     expect(screen.getByLabelText('Title')).toHaveValue('Stew')
+    expect(await store.listRecipes()).toEqual([])
 
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
     await user.click(await screen.findByRole('button', { name: /Stew/ }))
     vi.spyOn(window, 'confirm').mockReturnValue(false)
     await user.click(screen.getByRole('button', { name: 'Delete recipe' }))
     expect(await store.listRecipes()).toHaveLength(1)
+  })
+
+  it('reloads when another device changes recipes', async () => {
+    window.localStorage.clear()
+    const store: RecipeStore = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    let notify = () => {}
+    store.subscribe = (onChange: () => void) => {
+      notify = onChange
+      return () => {}
+    }
+    render(<RecipesScreen store={store} inventory={inventory} />)
+    expect(await screen.findByText(/No recipes yet/)).toBeInTheDocument()
+
+    await store.saveRecipe(null, { title: 'Chili', steps: [], ingredients: [] })
+    notify()
+    expect(await screen.findByRole('button', { name: /Chili/ })).toBeInTheDocument()
   })
 })
