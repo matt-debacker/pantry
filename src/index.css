@@ -115,17 +115,89 @@ select {
 }
 
 .group {
-  margin-bottom: 1rem;
+  position: relative;
+  margin-bottom: 0.4rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #e1e7e2;
+  border-radius: 0.75rem;
 }
 
-.group h3 {
-  margin: 0 0 0.4rem;
+.category h3 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #5b6b5e;
+}
+
+.row-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+}
+
+.row-head h4 {
+  margin: 0;
+  flex: 1 1 8rem;
   font-size: 1.05rem;
 }
 
-.group h3 .meta {
-  font-weight: normal;
-  font-size: 0.9rem;
+/* The whole row is the tap target for the name button. */
+.row-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+}
+
+.row-toggle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.row-toggle[aria-expanded='true'] {
+  background: none;
+}
+
+.group .batches {
+  position: relative;
+  z-index: 1;
+  margin-top: 0.5rem;
+}
+
+.count {
+  color: #5b6b5e;
+  font-size: 0.85em;
+}
+
+.chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.chips button {
+  flex-shrink: 0;
+}
+
+.sort {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  color: #5b6b5e;
+}
+
+.sort select {
+  width: auto;
+  padding-right: 2.25rem;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%235b6b5e' stroke-width='2'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
 }
 
 .batch {
@@ -287,4 +359,37 @@ select {
   margin: 0;
   text-align: center;
   color: #fff;
+}
+
+.use-soon {
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #f0d9a8;
+  border-radius: 0.75rem;
+  background: #fff8e8;
+}
+
+.use-soon h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.use-soon .row-toggle::after {
+  content: none;
+}
+
+.use-soon ul {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.use-soon li button {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  margin-bottom: 0.3rem;
+  text-align: left;
 }

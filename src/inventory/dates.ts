@@ -59,3 +59,13 @@ export function compareByExpiry(a: StockedBatch, b: StockedBatch): number {
 export function subtractQuantity(quantity: number, used: number): number {
   return Math.max(0, Math.round((quantity - used) * 1000) / 1000)
 }
+
+/** A short label for a row's expiry pill: "Expired", "Today", "Tomorrow", "12 days". */
+export function shortExpiry(expiryDate: string | null, today: Date = new Date()): string {
+  if (!expiryDate) return ''
+  const days = daysUntil(expiryDate, today)
+  if (days < 0) return 'Expired'
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Tomorrow'
+  return `${days} days`
+}

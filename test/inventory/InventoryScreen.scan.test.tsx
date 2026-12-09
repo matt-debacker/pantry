@@ -184,7 +184,8 @@ describe('InventoryScreen scanning', () => {
     expect(within(form).queryByText(/Saving renames/)).not.toBeInTheDocument()
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
 
-    expect(await screen.findByRole('heading', { name: /^Honey/ })).toHaveTextContent('2 batches')
+    await screen.findByRole('heading', { name: 'Honey' })
+    expect(screen.getByText('2 batches')).toBeInTheDocument()
     expect((await store.listProducts()).map((p) => [p.name, p.barcode])).toEqual([
       ['Honey', null],
       ['Jam', '96385074'],
