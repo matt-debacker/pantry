@@ -36,12 +36,15 @@ export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Pro
   )
   const [steps, setSteps] = useState(initial?.steps.join('\n') ?? '')
   const [error, setError] = useState<string | null>(null)
+  // Stops a double tap from saving a new recipe twice.
+  const [saving, setSaving] = useState(false)
 
   const change = (key: number, patch: Partial<IngredientDraft>) =>
     setIngredients((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)))
 
   async function submit(event: FormEvent) {
     event.preventDefault()
+    if (saving) return
     if (!title.trim()) return setError('Enter a title.')
     const filled = ingredients.filter((row) => row.name.trim())
     for (const row of filled) {
@@ -52,16 +55,21 @@ export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Pro
         return setError(`Enter an amount for ${row.name.trim()}, or clear its unit.`)
     }
     setError(null)
-    await onSubmit({
-      title,
-      steps: steps.split('\n'),
-      ingredients: filled.map((row) => ({
-        name: row.name,
-        amount: row.amount.trim() ? Number(row.amount) : null,
-        unit: row.unit || null,
-        note: row.note || null,
-      })),
-    })
+    setSaving(true)
+    try {
+      await onSubmit({
+        title,
+        steps: steps.split('\n'),
+        ingredients: filled.map((row) => ({
+          name: row.name,
+          amount: row.amount.trim() ? Number(row.amount) : null,
+          unit: row.unit || null,
+          note: row.note || null,
+        })),
+      })
+    } finally {
+      setSaving(false)
+    }
   }
 
   const heading = initial ? `Edit ${initial.title}` : 'New recipe'
@@ -140,7 +148,7 @@ export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Pro
         </p>
       )}
       <div className="actions">
-        <button type="submit" className="primary">
+        <button type="submit" className="primary" disabled={saving}>
           Save recipe
         </button>
         <button type="button" onClick={onCancel}>

@@ -54,7 +54,6 @@ describe('RecipesScreen', () => {
   })
 
   it('edits and deletes a recipe', async () => {
-    window.localStorage.clear()
     const { user } = setup()
     await user.click(await screen.findByRole('button', { name: 'New recipe' }))
     await user.type(screen.getByLabelText('Title'), 'Toast')
@@ -72,5 +71,43 @@ describe('RecipesScreen', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await user.click(screen.getByRole('button', { name: 'Delete recipe' }))
     expect(await screen.findByText(/No recipes yet/)).toBeInTheDocument()
+  })
+
+  it('saves a new recipe once, even when Save is tapped twice', async () => {
+    const { store, user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Soup')
+    await user.dblClick(screen.getByRole('button', { name: 'Save recipe' }))
+    expect(await screen.findByRole('heading', { name: 'Recipes' })).toBeInTheDocument()
+    expect(await store.listRecipes()).toHaveLength(1)
+  })
+
+  it('offers to try again when loading fails', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    vi.spyOn(store, 'listRecipes').mockRejectedValueOnce(new Error('Offline'))
+    render(<RecipesScreen store={store} inventory={inventory} />)
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText(/No recipes yet/)).toBeInTheDocument()
+  })
+
+  it('keeps the form open with the error when saving fails, and keeps a recipe when delete is cancelled', async () => {
+    const { store, user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Stew')
+    vi.spyOn(store, 'saveRecipe').mockRejectedValueOnce(new Error('Recipe not found'))
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Recipe not found')
+    expect(screen.getByLabelText('Title')).toHaveValue('Stew')
+
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+    await user.click(await screen.findByRole('button', { name: /Stew/ }))
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await user.click(screen.getByRole('button', { name: 'Delete recipe' }))
+    expect(await store.listRecipes()).toHaveLength(1)
   })
 })

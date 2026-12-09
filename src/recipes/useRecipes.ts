@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { InventoryStore } from '../inventory/store'
 import type { Reference } from '../inventory/types'
 import type { RecipeStore } from './store'
@@ -18,21 +18,24 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const reload = useCallback(
-    () =>
-      Promise.all([inventory.loadReference(), store.listRecipes(), store.listCooks()]).then(
-        ([reference, recipes, cooks]) => {
-          setState({ reference, recipes, cooks })
-          setError(null)
-          setLoading(false)
-        },
-        (err: unknown) => {
-          setError(message(err))
-          setLoading(false)
-        },
-      ),
-    [store, inventory],
-  )
+  // Only the newest load may update state, so a slow older one can't overwrite it.
+  const latest = useRef(0)
+  const reload = useCallback(() => {
+    const request = ++latest.current
+    return Promise.all([inventory.loadReference(), store.listRecipes(), store.listCooks()]).then(
+      ([reference, recipes, cooks]) => {
+        if (request !== latest.current) return
+        setState({ reference, recipes, cooks })
+        setError(null)
+        setLoading(false)
+      },
+      (err: unknown) => {
+        if (request !== latest.current) return
+        setError(message(err))
+        setLoading(false)
+      },
+    )
+  }, [store, inventory])
 
   useEffect(() => {
     void reload()
@@ -59,6 +62,10 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
     loading,
     error,
     clearError: () => setError(null),
+    retry: () => {
+      setLoading(true)
+      void reload()
+    },
     saveRecipe: async (id: string | null, input: RecipeInput) => {
       let saved: Recipe | null = null
       const ok = await run(async () => {

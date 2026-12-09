@@ -38,7 +38,13 @@ export function RecipesScreen({
     return (
       <>
         {error}
-        {recipes.loading && <p role="status">Loading…</p>}
+        {recipes.loading ? (
+          <p role="status">Loading…</p>
+        ) : (
+          <button type="button" onClick={recipes.retry}>
+            Try again
+          </button>
+        )}
       </>
     )
   }
