@@ -2,11 +2,16 @@ import { useMemo, useState } from 'react'
 import type { InventoryStore } from '../inventory/store'
 import { cookSummary } from './format'
 import { RecipeForm } from './RecipeForm'
+import { RecipeView } from './RecipeView'
 import type { RecipeStore } from './store'
 import type { Cook, Recipe } from './types'
 import { useRecipes } from './useRecipes'
 
-type View = { name: 'list' } | { name: 'add' } | { name: 'edit'; recipe: Recipe }
+type View =
+  | { name: 'list' }
+  | { name: 'add' }
+  | { name: 'show'; id: string }
+  | { name: 'edit'; recipe: Recipe }
 
 export function RecipesScreen({
   store,
@@ -50,7 +55,26 @@ export function RecipesScreen({
   }
   const { units } = recipes.reference
 
-  if (view.name !== 'list') {
+  // A recipe deleted on another phone drops back to the list.
+  const recipe = view.name === 'show' ? recipes.recipes.find((r) => r.id === view.id) : undefined
+  if (recipe) {
+    return (
+      <>
+        {error}
+        <RecipeView
+          recipe={recipe}
+          cooks={cooksByRecipe.get(recipe.id) ?? []}
+          units={units}
+          inventory={inventory}
+          onBack={toList}
+          onEdit={() => setView({ name: 'edit', recipe })}
+          onAddToList={recipes.addToShoppingList}
+        />
+      </>
+    )
+  }
+
+  if (view.name === 'add' || view.name === 'edit') {
     const editing = view.name === 'edit' ? view.recipe : undefined
     return (
       <>
@@ -60,11 +84,12 @@ export function RecipesScreen({
           units={units}
           initial={editing}
           onSubmit={async (input) => {
-            if (await recipes.saveRecipe(editing?.id ?? null, input)) toList()
+            const saved = await recipes.saveRecipe(editing?.id ?? null, input)
+            if (saved) setView({ name: 'show', id: saved.id })
           }}
           onCancel={() => {
             recipes.clearError()
-            toList()
+            setView(editing ? { name: 'show', id: editing.id } : { name: 'list' })
           }}
           onDelete={
             editing &&
@@ -96,7 +121,7 @@ export function RecipesScreen({
               <button
                 type="button"
                 className="recipe-link"
-                onClick={() => setView({ name: 'edit', recipe })}
+                onClick={() => setView({ name: 'show', id: recipe.id })}
               >
                 <span className="recipe-title">{recipe.title}</span>
                 <span className="meta">{cookSummary(cooksByRecipe.get(recipe.id) ?? [])}</span>
