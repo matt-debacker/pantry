@@ -64,7 +64,7 @@ export function BatchForm({
     return inventoryUnits.some((u) => u.code === code) ? code : undefined
   }
   const scannedUnit = scan && lastUnitFor(scan.savedName ?? scan.name)
-  const [unit, setUnit] = useState(initial?.unit ?? scannedUnit ?? defaultUnit)
+  const [unit, setUnit] = useState(initial?.unit ?? scannedUnit ?? scan?.pack?.unit ?? defaultUnit)
   // A new batch follows the product's last unit until the user picks one themselves.
   // A unit a scan already settled counts as picked, so fixing the name keeps it.
   const [unitTouched, setUnitTouched] = useState(Boolean(initial || scannedUnit))
@@ -98,8 +98,14 @@ export function BatchForm({
     setName(next)
     const match = findProduct(products, next)
     if (match) applyCategory(match.category)
-    // Untouched, the unit follows the name: the product's last unit, or the default again.
-    if (!unitTouched) setUnit(lastUnitFor(next) ?? defaultUnit)
+    // Untouched, the unit follows the name: the product's last unit, its pack
+    // unit (a box of tea is stocked in boxes), or the default again.
+    // A pack the user already filled in keeps the batch in packs.
+    const typedPackUnit = packTouched && pack.amount ? pack.unit : undefined
+    if (!unitTouched)
+      setUnit(
+        lastUnitFor(next) ?? match?.pack?.unit ?? typedPackUnit ?? scan?.pack?.unit ?? defaultUnit,
+      )
     // A shared product's pack is read-only, so always show its own, and don't
     // let it carry over to whatever name comes next.
     const sharedMatch = match?.householdId === null
@@ -265,6 +271,8 @@ export function BatchForm({
         onChange={(next) => {
           setPackTouched(true)
           setPack(next)
+          // Filling in a pack means the batch is counted in packs, unless a unit was picked.
+          if (!unitTouched && next.amount) setUnit(next.unit)
         }}
       />
 

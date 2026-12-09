@@ -188,6 +188,40 @@ describe('InventoryScreen', () => {
     expect(within(form).getByLabelText('Each')).toHaveValue('boxes')
   })
 
+  it('counts the batch in packs once a pack is filled in', async () => {
+    const { store, user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'Tea')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('count')
+    await user.type(within(form).getByLabelText('holds'), '50')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+
+    expect(
+      await screen.findByRole('listitem', { name: 'Tea, 1 box (50 bags)' }),
+    ).toBeInTheDocument()
+    expect((await store.listBatches())[0].unit).toBe('boxes')
+  })
+
+  it('keeps packs as the unit when the pack is filled in before the name', async () => {
+    const { user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('holds'), '50')
+    await user.type(within(form).getByLabelText('Name'), 'Tea')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
+  })
+
+  it('keeps a picked unit when a pack is filled in', async () => {
+    const { user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.selectOptions(within(form).getByLabelText('Unit'), 'bags')
+    await user.type(within(form).getByLabelText('holds'), '50')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('bags')
+  })
+
   it('refuses a package that holds itself or nothing', async () => {
     const { user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Add item' }))
