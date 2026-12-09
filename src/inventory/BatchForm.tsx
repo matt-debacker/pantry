@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { defaultExpiryDate } from './dates'
 import { PackField, type PackDraft } from './PackField'
-import { UNIT_GROUPS, usEquivalent } from './reference'
+import { UNIT_GROUPS, unitFactor, usEquivalent } from './reference'
 import {
   LOCATION_LABELS,
   LOCATIONS,
@@ -19,6 +19,8 @@ export interface ScanPrefill extends ScanDetails {
   category: string | null
   /** Says where the details came from, or that the code wasn't found. */
   note: string
+  /** What one package holds, read from the label or the saved item; prefills the pack field. */
+  pack: PackContents | null
   /** The saved item's name, when the code was already saved. */
   savedName?: string
 }
@@ -98,7 +100,8 @@ export function BatchForm({
     if (match) applyCategory(match.category)
     // Untouched, the unit follows the name: the product's last unit, or the default again.
     if (!unitTouched) setUnit(lastUnitFor(next) ?? defaultUnit)
-    if (!packTouched) setPack(draftOf(match?.pack ?? scan?.pack))
+    // A shared product's pack is read-only, so always show its own.
+    if (!packTouched || match?.householdId === null) setPack(draftOf(match?.pack ?? scan?.pack))
   }
 
   async function submit(event: FormEvent) {
@@ -107,10 +110,14 @@ export function BatchForm({
     if (!name.trim()) return setError('Enter a name.')
     if (!Number.isFinite(amount) || amount <= 0) return setError('Enter a quantity above 0.')
     const packAmount = Number(pack.amount)
-    if (pack.amount && (!Number.isFinite(packAmount) || packAmount <= 0))
+    // Shared products' packs can't be edited here, so there's nothing to check.
+    const checkPack = pack.amount && !shared
+    if (checkPack && (!Number.isFinite(packAmount) || packAmount <= 0))
       return setError('Enter how many each package holds, above 0, or leave it empty.')
-    if (pack.amount && pack.unit === pack.contentsUnit)
+    if (checkPack && pack.unit === pack.contentsUnit)
       return setError('A package has to hold a different unit from itself.')
+    if (checkPack && unitFactor(pack.unit, pack.contentsUnit, reference.units) !== null)
+      return setError('Those units already convert, so the package size isn’t needed.')
     setError(null)
     await onSubmit({
       name: name.trim(),
@@ -131,7 +138,6 @@ export function BatchForm({
           brand: scan.brand,
           packageSize: scan.packageSize,
           packageUnit: scan.packageUnit,
-          pack: scan.pack,
         },
       }),
     })

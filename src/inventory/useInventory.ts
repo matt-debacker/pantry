@@ -29,7 +29,6 @@ export interface ScanDetails {
   brand: string | null
   packageSize: number | null
   packageUnit: string | null
-  pack: PackContents | null
 }
 
 const key = (name: string) => name.trim().toLowerCase()

@@ -155,6 +155,7 @@ describe('parsePack', () => {
       contentsUnit: 'pods',
     })
     expect(parsePack('6 cans')).toEqual({ unit: 'packs', amount: 6, contentsUnit: 'cans' })
+    expect(parsePack('2 bags')).toEqual({ unit: 'boxes', amount: 2, contentsUnit: 'bags' })
   })
 
   it('reads "N x size" as N items', () => {
@@ -163,7 +164,17 @@ describe('parsePack', () => {
   })
 
   it('returns null for plain sizes, single items and unknown words', () => {
-    for (const text of ['500 g', '1 L', '1 bag', '12 oz', '3 apples', '', undefined]) {
+    for (const text of [
+      '500 g',
+      '1 L',
+      '1 bag',
+      '1 x 330 ml',
+      '3 x',
+      '12 oz',
+      '3 apples',
+      '',
+      undefined,
+    ]) {
       expect(parsePack(text), String(text)).toBeNull()
     }
   })
