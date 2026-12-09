@@ -1,0 +1,96 @@
+import { unitFactor } from '../inventory/reference'
+import type { StockedBatch, Unit } from '../inventory/types'
+import type { Ingredient, Recipe, ShoppingItemInput } from './types'
+
+/**
+ * How an ingredient stands against the inventory:
+ * - enough: in stock, at least the amount needed
+ * - some: in stock, but less than needed
+ * - unknown: in stock, but the amount can't be compared (no amount, or units that don't convert)
+ * - missing: nothing in stock
+ */
+export type StockStatus = 'enough' | 'some' | 'unknown' | 'missing'
+
+export interface IngredientStock {
+  ingredient: Ingredient
+  status: StockStatus
+  /** Names of the inventory items it matched. */
+  matches: string[]
+  /** How much is in stock in the ingredient's unit, when it could be added up. */
+  have: number | null
+}
+
+/** Lower case, single spaces, and a simple plural trimmed ("Eggs" → "egg"). */
+function words(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
+}
+
+/**
+ * Whether an inventory item's name covers an ingredient: every word of the
+ * ingredient appears in the item's name, so "flour" finds "All-purpose flour"
+ * and "eggs" finds "Large egg". Issue #12 replaces this with remembered matches.
+ */
+export function nameMatches(ingredientName: string, productName: string): boolean {
+  const wanted = words(ingredientName)
+  const have = new Set(words(productName))
+  return wanted.length > 0 && wanted.every((w) => have.has(w))
+}
+
+export function checkIngredient(
+  ingredient: Ingredient,
+  stocked: StockedBatch[],
+  units: Unit[],
+): IngredientStock {
+  const batches = stocked.filter(
+    (b) => b.quantity > 0 && nameMatches(ingredient.name, b.product.name),
+  )
+  const matches = [...new Set(batches.map((b) => b.product.name))]
+  if (batches.length === 0) return { ingredient, status: 'missing', matches, have: null }
+  if (ingredient.amount === null) return { ingredient, status: 'unknown', matches, have: null }
+
+  // No unit means a plain count ("2 eggs").
+  const unit = ingredient.unit ?? 'count'
+  let have = 0
+  let converted = false
+  for (const batch of batches) {
+    const factor = unitFactor(batch.unit, unit, units, batch.product.pack)
+    if (factor === null) continue
+    have += batch.quantity * factor
+    converted = true
+  }
+  if (!converted) return { ingredient, status: 'unknown', matches, have: null }
+  have = Math.round(have * 1000) / 1000
+  return { ingredient, status: have >= ingredient.amount ? 'enough' : 'some', matches, have }
+}
+
+export function checkRecipe(recipe: Recipe, stocked: StockedBatch[], units: Unit[]) {
+  return recipe.ingredients.map((i) => checkIngredient(i, stocked, units))
+}
+
+/**
+ * What to put on the shopping list: missing ingredients in full, and the
+ * shortfall of ones there's not enough of.
+ */
+export function missingItems(recipe: Recipe, stock: IngredientStock[]): ShoppingItemInput[] {
+  return stock.flatMap(({ ingredient, status, have }): ShoppingItemInput[] => {
+    if (status === 'missing') {
+      return [
+        {
+          name: ingredient.name,
+          amount: ingredient.amount,
+          unit: ingredient.unit,
+          recipeId: recipe.id,
+        },
+      ]
+    }
+    if (status === 'some' && ingredient.amount !== null && have !== null) {
+      const short = Math.round((ingredient.amount - have) * 1000) / 1000
+      return [{ name: ingredient.name, amount: short, unit: ingredient.unit, recipeId: recipe.id }]
+    }
+    return []
+  })
+}
