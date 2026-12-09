@@ -154,4 +154,29 @@ describe('RecipesScreen', () => {
     notify()
     expect(await screen.findByRole('button', { name: /Chili/ })).toBeInTheDocument()
   })
+
+  it('logs a cook and shows it in the log and the list summary', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    await store.saveRecipe(null, { title: 'Chili', steps: [], ingredients: [] })
+    render(
+      <RecipesScreen
+        store={store}
+        inventory={new LocalInventoryStore(window.localStorage, 'test')}
+      />,
+    )
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /Chili/ }))
+    await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
+    await user.click(screen.getByRole('button', { name: '4 stars' }))
+    await user.type(screen.getByLabelText('Notes'), 'Spicy')
+    await user.click(screen.getByRole('button', { name: 'Save cook' }))
+
+    expect(await screen.findByText('Spicy')).toBeInTheDocument()
+    expect(screen.getByLabelText('4 of 5 stars')).toBeInTheDocument()
+    expect(await store.listCooks()).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: '← Recipes' }))
+    expect(await screen.findByText(/Cooked once, last on .* · 4★/)).toBeInTheDocument()
+  })
 })

@@ -454,7 +454,8 @@ select {
   grid-column: 1 / 4;
 }
 
-.recipe-form textarea {
+.recipe-form textarea,
+.cook-form textarea {
   font: inherit;
 }
 
@@ -471,7 +472,8 @@ select {
   align-items: center;
 }
 
-.ingredient-stock {
+.ingredient-stock,
+.cook-log {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -507,4 +509,50 @@ select {
 
 .steps li + li {
   margin-top: 0.4rem;
+}
+
+.cook-log li {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgb(0 0 0 / 15%);
+  border-radius: 0.5rem;
+}
+
+.cook-log p {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.cook-form {
+  margin-top: 1rem;
+}
+
+.cook-form h3 {
+  margin: 0;
+}
+
+.rating {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rating legend {
+  margin-bottom: 0.25rem;
+  font-weight: 500;
+}
+
+.star {
+  padding: 0.25rem 0.5rem;
+  color: #b8b8b8;
+  font-size: 1.25rem;
+}
+
+.star.on {
+  color: #d99a00;
+}
+
+.star[aria-pressed='true'] {
+  border-color: #d99a00;
+  background: none;
 }
