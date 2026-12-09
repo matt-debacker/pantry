@@ -1,0 +1,133 @@
+import { useState, type FormEvent } from 'react'
+import { describeExpiry, expiryStatus } from './dates'
+import { describeAmount } from './pantryView'
+import { unitFactor, unitLabel } from './reference'
+import { LOCATION_LABELS, type StockedBatch, type Unit } from './types'
+
+type Item = StockedBatch
+
+export interface BatchRowProps {
+  item: Item
+  units: Unit[]
+  categoryLabel: string
+  onEdit: (item: Item) => void
+  onUseSome: (item: Item, amount: number) => void
+  onUseUp: (item: Item) => void
+  onDelete: (item: Item) => void
+}
+
+export function BatchRow({
+  item,
+  units,
+  categoryLabel,
+  onEdit,
+  onUseSome,
+  onUseUp,
+  onDelete,
+}: BatchRowProps) {
+  const pack = item.product.pack
+  // A batch in packs also says how much that is in the contents: "0.98 boxes (49 bags)".
+  const amountText = describeAmount(item.quantity, item.unit, pack, units)
+  // "Used some" can be entered in the batch's unit or the other unit of the product's pack.
+  const useUnits = [
+    ...new Set([pack?.contentsUnit, pack?.unit, item.unit].filter((u) => u !== undefined)),
+  ].filter((u) => unitFactor(u, item.unit, units, pack) !== null)
+  const [mode, setMode] = useState<'idle' | 'using' | 'confirmDelete'>('idle')
+  const [amount, setAmount] = useState('')
+  const [useUnit, setUseUnit] = useState(useUnits[0])
+  const [error, setError] = useState<string | null>(null)
+  const status = expiryStatus(item.expiryDate)
+
+  function submitUse(event: FormEvent) {
+    event.preventDefault()
+    const value = Number(amount)
+    if (!Number.isFinite(value) || value <= 0) return setError('Enter an amount above 0.')
+    // onUseSome takes the amount in the batch's own unit.
+    const factor = unitFactor(useUnit, item.unit, units, pack) ?? 1
+    setError(null)
+    setMode('idle')
+    setAmount('')
+    onUseSome(item, value * factor)
+  }
+
+  return (
+    <li className="batch" aria-label={`${item.product.name}, ${amountText}`}>
+      <div className="batch-info">
+        <span className="qty">{amountText}</span>
+        <span className="meta">
+          {LOCATION_LABELS[item.location]} · {categoryLabel}
+        </span>
+        <span className={`expiry expiry-${status}`}>{describeExpiry(item.expiryDate)}</span>
+      </div>
+
+      {mode === 'using' && (
+        <form className="inline-form" onSubmit={submitUse} noValidate>
+          <label>
+            {useUnits.length > 1 ? 'Amount used' : `Amount used (${unitLabel(item.unit, units)})`}
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              autoFocus
+            />
+          </label>
+          {useUnits.length > 1 && (
+            <label>
+              Unit used
+              <select value={useUnit} onChange={(e) => setUseUnit(e.target.value)}>
+                {useUnits.map((code) => (
+                  <option key={code} value={code}>
+                    {unitLabel(code, units)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button type="submit" className="primary">
+            Save
+          </button>
+          <button type="button" onClick={() => setMode('idle')}>
+            Cancel
+          </button>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+        </form>
+      )}
+
+      {mode === 'confirmDelete' && (
+        <div className="inline-form" role="group" aria-label="Confirm delete">
+          <span>Delete this batch?</span>
+          <button type="button" className="danger" onClick={() => onDelete(item)}>
+            Yes, delete
+          </button>
+          <button type="button" onClick={() => setMode('idle')}>
+            Keep
+          </button>
+        </div>
+      )}
+
+      {mode === 'idle' && (
+        <div className="batch-actions">
+          <button type="button" onClick={() => setMode('using')}>
+            Used some
+          </button>
+          <button type="button" onClick={() => onUseUp(item)}>
+            Used it up
+          </button>
+          <button type="button" onClick={() => onEdit(item)}>
+            Edit
+          </button>
+          <button type="button" onClick={() => setMode('confirmDelete')}>
+            Delete
+          </button>
+        </div>
+      )}
+    </li>
+  )
+}

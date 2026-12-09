@@ -1,13 +1,28 @@
-import { useMemo, useState, type FormEvent } from 'react'
-import { compareByExpiry, describeExpiry, expiryStatus } from './dates'
-import { formatAmount, unitFactor, unitLabel } from './reference'
-import { LOCATION_LABELS, LOCATIONS, type Location, type StockedBatch, type Unit } from './types'
+import { useEffect, useMemo, useState } from 'react'
+import { expiryStatus, shortExpiry } from './dates'
+import { BatchRow } from './BatchRow'
+import {
+  availableCategories,
+  DEFAULT_FILTERS,
+  groupByProduct,
+  loadFilters,
+  locationCounts,
+  matchesQuery,
+  rowAmount,
+  saveFilters,
+  sortRows,
+  toSections,
+  type Filters,
+  type SortKey,
+} from './pantryView'
+import { LOCATION_LABELS, LOCATIONS, type StockedBatch, type Unit } from './types'
 
 type Item = StockedBatch
 
 interface Props {
   items: Item[]
   units: Unit[]
+  /** Category code to label, in the seeded order. */
   categoryLabels: Record<string, string>
   onAdd: () => void
   onScan: () => void
@@ -15,34 +30,6 @@ interface Props {
   onUseSome: (item: Item, amount: number) => void
   onUseUp: (item: Item) => void
   onDelete: (item: Item) => void
-}
-
-interface Group {
-  key: string
-  name: string
-  batches: Item[]
-}
-
-/** Batches of the same product are shown together, soonest expiry first. */
-function groupItems(items: Item[]): Group[] {
-  const groups = new Map<string, Group>()
-  for (const item of [...items].sort(compareByExpiry)) {
-    const key = item.productId
-    const group = groups.get(key) ?? { key, name: item.product.name, batches: [] }
-    group.batches.push(item)
-    groups.set(key, group)
-  }
-  return [...groups.values()]
-}
-
-function groupTotal(batches: Item[], units: Unit[]) {
-  const unit = batches[0].unit
-  if (batches.some((b) => b.unit !== unit)) return null
-  return formatAmount(
-    batches.reduce((sum, b) => sum + b.quantity, 0),
-    unit,
-    units,
-  )
 }
 
 export function BatchList({
@@ -57,18 +44,36 @@ export function BatchList({
   onDelete,
 }: Props) {
   const [query, setQuery] = useState('')
-  const [location, setLocation] = useState<Location | 'all'>('all')
+  const [filters, setFilters] = useState<Filters>(loadFilters)
+  const [expanded, setExpanded] = useState<string | null>(null)
+  useEffect(() => saveFilters(filters), [filters])
 
-  const groups = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return groupItems(
-      items.filter(
-        (item) =>
-          (location === 'all' || item.location === location) &&
-          (!q || item.product.name.toLowerCase().includes(q)),
-      ),
+  const labelOf = (code: string) => categoryLabels[code] ?? code
+  const counts = useMemo(() => locationCounts(items), [items])
+  const categories = useMemo(() => {
+    const present = new Set(availableCategories(items, filters.location))
+    const order = Object.keys(categoryLabels)
+    return [
+      ...order.filter((c) => present.has(c)),
+      ...[...present].filter((c) => !order.includes(c)),
+    ]
+  }, [items, filters.location, categoryLabels])
+  // A saved category may not exist in this location; then nothing is narrowed.
+  const category = categories.includes(filters.category) ? filters.category : 'all'
+
+  const sections = useMemo(() => {
+    const shown = items.filter(
+      (item) =>
+        (filters.location === 'all' || item.location === filters.location) &&
+        (category === 'all' || item.product.category === category) &&
+        matchesQuery(item, query),
     )
-  }, [items, query, location])
+    return toSections(sortRows(groupByProduct(shown), filters.sort), Object.keys(categoryLabels))
+  }, [items, filters.location, filters.sort, category, query, categoryLabels])
+
+  const update = (change: Partial<Filters>) =>
+    setFilters((prev) => ({ ...prev, category, ...change }))
+  const filtered = filters.location !== 'all' || category !== 'all' || query.trim() !== ''
 
   return (
     <section aria-label="Inventory">
@@ -93,177 +98,117 @@ export function BatchList({
           <button
             key={l}
             type="button"
-            aria-pressed={location === l}
-            onClick={() => setLocation(l)}
+            aria-pressed={filters.location === l}
+            onClick={() => update({ location: l })}
           >
-            {l === 'all' ? 'All' : LOCATION_LABELS[l]}
+            {l === 'all' ? 'All' : LOCATION_LABELS[l]} <span className="count">{counts[l]}</span>
           </button>
         ))}
       </div>
 
-      {groups.length === 0 ? (
-        <p className="empty">
-          {items.length === 0 ? 'Nothing here yet. Add your first item.' : 'No items match.'}
-        </p>
+      {categories.length > 1 && (
+        <div className="filters chips" role="group" aria-label="Filter by category">
+          {['all', ...categories].map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={category === c}
+              onClick={() => update({ category: c })}
+            >
+              {c === 'all' ? 'All' : labelOf(c)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <label className="sort">
+        Sort by
+        <select value={filters.sort} onChange={(e) => update({ sort: e.target.value as SortKey })}>
+          <option value="expiry">Soonest expiry</option>
+          <option value="name">Name</option>
+        </select>
+      </label>
+
+      {sections.length === 0 ? (
+        <div className="empty">
+          <p>{items.length === 0 ? 'Nothing here yet. Add your first item.' : 'No items match.'}</p>
+          {items.length > 0 && filtered && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('')
+                setFilters({ ...DEFAULT_FILTERS, sort: filters.sort })
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
       ) : (
-        <ul className="groups">
-          {groups.map((group) => {
-            const total = group.batches.length > 1 ? groupTotal(group.batches, units) : null
-            return (
-              <li key={group.key} className="group">
-                <h3>
-                  {group.name}
-                  {group.batches.length > 1 && (
-                    <span className="meta">
-                      {' '}
-                      · {group.batches.length} batches{total ? `, ${total}` : ''}
-                    </span>
-                  )}
-                </h3>
-                <ul className="batches">
-                  {group.batches.map((item) => (
-                    <BatchRow
-                      key={item.id}
-                      item={item}
-                      units={units}
-                      categoryLabel={categoryLabels[item.product.category] ?? item.product.category}
-                      onEdit={onEdit}
-                      onUseSome={onUseSome}
-                      onUseUp={onUseUp}
-                      onDelete={onDelete}
-                    />
-                  ))}
-                </ul>
-              </li>
-            )
-          })}
-        </ul>
+        sections.map((section) => (
+          <section
+            key={section.category}
+            className="category"
+            aria-label={labelOf(section.category)}
+          >
+            <h3>
+              {labelOf(section.category)} · {section.rows.length}
+            </h3>
+            <ul className="groups">
+              {section.rows.map((row) => {
+                const open = expanded === row.productId
+                const status = expiryStatus(row.soonest)
+                return (
+                  <li key={row.productId} className="group">
+                    <div className="row-head">
+                      <h4>
+                        <button
+                          type="button"
+                          className="row-toggle"
+                          aria-expanded={open}
+                          onClick={() => setExpanded(open ? null : row.productId)}
+                        >
+                          {row.name}
+                        </button>
+                      </h4>
+                      <span className="qty">{rowAmount(row, units)}</span>
+                      {row.batches.length > 1 && (
+                        <span className="meta">{row.batches.length} batches</span>
+                      )}
+                      {(filters.location === 'all' || row.locations.length > 1) && (
+                        <span className="meta">
+                          {row.locations.map((l) => LOCATION_LABELS[l]).join(', ')}
+                        </span>
+                      )}
+                      {row.soonest && (
+                        <span className={`expiry expiry-${status}`}>
+                          {shortExpiry(row.soonest)}
+                        </span>
+                      )}
+                    </div>
+                    {open && (
+                      <ul className="batches">
+                        {row.batches.map((item) => (
+                          <BatchRow
+                            key={item.id}
+                            item={item}
+                            units={units}
+                            categoryLabel={labelOf(item.product.category)}
+                            onEdit={onEdit}
+                            onUseSome={onUseSome}
+                            onUseUp={onUseUp}
+                            onDelete={onDelete}
+                          />
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))
       )}
     </section>
-  )
-}
-
-type BatchProps = Pick<Props, 'units' | 'onEdit' | 'onUseSome' | 'onUseUp' | 'onDelete'> & {
-  item: Item
-  categoryLabel: string
-}
-
-function BatchRow({
-  item,
-  units,
-  categoryLabel,
-  onEdit,
-  onUseSome,
-  onUseUp,
-  onDelete,
-}: BatchProps) {
-  const pack = item.product.pack
-  // A batch in packs also says how much that is in the contents: "0.98 boxes (49 bags)".
-  const inContents =
-    pack && item.unit === pack.unit
-      ? ` (${formatAmount(item.quantity * pack.amount, pack.contentsUnit, units)})`
-      : ''
-  const amountText = formatAmount(item.quantity, item.unit, units) + inContents
-  // "Used some" can be entered in the batch's unit or the other unit of the product's pack.
-  const useUnits = [
-    ...new Set([pack?.contentsUnit, pack?.unit, item.unit].filter((u) => u !== undefined)),
-  ].filter((u) => unitFactor(u, item.unit, units, pack) !== null)
-  const [mode, setMode] = useState<'idle' | 'using' | 'confirmDelete'>('idle')
-  const [amount, setAmount] = useState('')
-  const [useUnit, setUseUnit] = useState(useUnits[0])
-  const [error, setError] = useState<string | null>(null)
-  const status = expiryStatus(item.expiryDate)
-
-  function submitUse(event: FormEvent) {
-    event.preventDefault()
-    const value = Number(amount)
-    if (!Number.isFinite(value) || value <= 0) return setError('Enter an amount above 0.')
-    // onUseSome takes the amount in the batch's own unit.
-    const factor = unitFactor(useUnit, item.unit, units, pack) ?? 1
-    setError(null)
-    setMode('idle')
-    setAmount('')
-    onUseSome(item, value * factor)
-  }
-
-  return (
-    <li className="batch" aria-label={`${item.product.name}, ${amountText}`}>
-      <div className="batch-info">
-        <span className="qty">{amountText}</span>
-        <span className="meta">
-          {LOCATION_LABELS[item.location]} · {categoryLabel}
-        </span>
-        <span className={`expiry expiry-${status}`}>{describeExpiry(item.expiryDate)}</span>
-      </div>
-
-      {mode === 'using' && (
-        <form className="inline-form" onSubmit={submitUse} noValidate>
-          <label>
-            {useUnits.length > 1 ? 'Amount used' : `Amount used (${unitLabel(item.unit, units)})`}
-            <input
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="any"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              autoFocus
-            />
-          </label>
-          {useUnits.length > 1 && (
-            <label>
-              Unit used
-              <select value={useUnit} onChange={(e) => setUseUnit(e.target.value)}>
-                {useUnits.map((code) => (
-                  <option key={code} value={code}>
-                    {unitLabel(code, units)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <button type="submit" className="primary">
-            Save
-          </button>
-          <button type="button" onClick={() => setMode('idle')}>
-            Cancel
-          </button>
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
-        </form>
-      )}
-
-      {mode === 'confirmDelete' && (
-        <div className="inline-form" role="group" aria-label="Confirm delete">
-          <span>Delete this batch?</span>
-          <button type="button" className="danger" onClick={() => onDelete(item)}>
-            Yes, delete
-          </button>
-          <button type="button" onClick={() => setMode('idle')}>
-            Keep
-          </button>
-        </div>
-      )}
-
-      {mode === 'idle' && (
-        <div className="batch-actions">
-          <button type="button" onClick={() => setMode('using')}>
-            Used some
-          </button>
-          <button type="button" onClick={() => onUseUp(item)}>
-            Used it up
-          </button>
-          <button type="button" onClick={() => onEdit(item)}>
-            Edit
-          </button>
-          <button type="button" onClick={() => setMode('confirmDelete')}>
-            Delete
-          </button>
-        </div>
-      )}
-    </li>
   )
 }
