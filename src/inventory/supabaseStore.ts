@@ -27,6 +27,9 @@ interface ProductRow {
   barcode: string | null
   package_size: number | string | null
   package_unit: string | null
+  pack_unit: string | null
+  pack_contents_amount: number | string | null
+  pack_contents_unit: string | null
 }
 
 interface BatchRow {
@@ -40,7 +43,7 @@ interface BatchRow {
 }
 
 const PRODUCT_COLUMNS =
-  'id, household_id, name, brand, category, barcode, package_size, package_unit'
+  'id, household_id, name, brand, category, barcode, package_size, package_unit, pack_unit, pack_contents_amount, pack_contents_unit'
 const BATCH_COLUMNS = 'id, product_id, quantity, unit, location, expiry_date, created_at'
 
 const toProduct = (row: ProductRow): Product => ({
@@ -52,6 +55,14 @@ const toProduct = (row: ProductRow): Product => ({
   barcode: row.barcode,
   packageSize: row.package_size === null ? null : Number(row.package_size),
   packageUnit: row.package_unit,
+  pack:
+    row.pack_unit === null || row.pack_contents_unit === null
+      ? null
+      : {
+          unit: row.pack_unit,
+          amount: Number(row.pack_contents_amount),
+          contentsUnit: row.pack_contents_unit,
+        },
 })
 
 const toBatch = (row: BatchRow): Batch => ({
@@ -72,6 +83,11 @@ function productRow(input: Partial<ProductInput>) {
   if (input.barcode !== undefined) row.barcode = input.barcode
   if (input.packageSize !== undefined) row.package_size = input.packageSize
   if (input.packageUnit !== undefined) row.package_unit = input.packageUnit
+  if (input.pack !== undefined) {
+    row.pack_unit = input.pack?.unit ?? null
+    row.pack_contents_amount = input.pack?.amount ?? null
+    row.pack_contents_unit = input.pack?.contentsUnit ?? null
+  }
   return row
 }
 

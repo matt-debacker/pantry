@@ -4,7 +4,7 @@ import { SupabaseInventoryStore } from '../../src/inventory/supabaseStore'
 /** A chainable stand-in for the query builder that resolves to `result`. */
 function query(result: { data: unknown; error: unknown }) {
   const builder: Record<string, unknown> = {}
-  for (const method of ['select', 'eq', 'insert', 'single']) {
+  for (const method of ['select', 'eq', 'insert', 'update', 'single']) {
     builder[method] = vi.fn(() => builder)
   }
   builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve)
@@ -20,6 +20,9 @@ const row = {
   barcode: '7394376616228',
   package_size: '1.000',
   package_unit: 'L',
+  pack_unit: null,
+  pack_contents_amount: null,
+  pack_contents_unit: null,
 }
 
 describe('SupabaseInventoryStore products', () => {
@@ -41,6 +44,7 @@ describe('SupabaseInventoryStore products', () => {
       barcode: '7394376616228',
       packageSize: 1,
       packageUnit: 'L',
+      pack: null,
     })
     expect(builder.eq).toHaveBeenCalledWith('barcode', '7394376616228')
   })
@@ -76,6 +80,38 @@ describe('SupabaseInventoryStore products', () => {
       barcode: '7394376616228',
       package_size: 1,
       package_unit: 'L',
+    })
+  })
+
+  it('reads and saves what one package holds', async () => {
+    const builder = query({
+      data: {
+        ...row,
+        pack_unit: 'boxes',
+        pack_contents_amount: '20.000',
+        pack_contents_unit: 'bags',
+      },
+      error: null,
+    })
+    const store = new SupabaseInventoryStore({
+      from: vi.fn(() => builder),
+    } as unknown as SupabaseClient)
+
+    const product = await store.updateProduct('p1', {
+      pack: { unit: 'boxes', amount: 20, contentsUnit: 'bags' },
+    })
+    expect(builder.update).toHaveBeenCalledWith({
+      pack_unit: 'boxes',
+      pack_contents_amount: 20,
+      pack_contents_unit: 'bags',
+    })
+    expect(product.pack).toEqual({ unit: 'boxes', amount: 20, contentsUnit: 'bags' })
+
+    await store.updateProduct('p1', { pack: null })
+    expect(builder.update).toHaveBeenLastCalledWith({
+      pack_unit: null,
+      pack_contents_amount: null,
+      pack_contents_unit: null,
     })
   })
 })

@@ -51,10 +51,19 @@ export interface Product {
   /** Size of one package, such as 500 g, when known (filled from barcode lookups). */
   packageSize: number | null
   packageUnit: string | null
+  /** What one package holds, such as 1 box = 20 bags. Missing or null when not set. */
+  pack?: PackContents | null
+}
+
+/** One `unit` (a box) holds `amount` of `contentsUnit` (20 bags), for one product. */
+export interface PackContents {
+  unit: string
+  amount: number
+  contentsUnit: string
 }
 
 export type ProductInput = Pick<Product, 'name' | 'brand' | 'category'> &
-  Partial<Pick<Product, 'barcode' | 'packageSize' | 'packageUnit'>>
+  Partial<Pick<Product, 'barcode' | 'packageSize' | 'packageUnit' | 'pack'>>
 
 /**
  * A household's stock of one product from one purchase, with its own
