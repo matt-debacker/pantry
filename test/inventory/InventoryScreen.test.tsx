@@ -544,4 +544,42 @@ describe('InventoryScreen pantry view', () => {
     ])
     expect(await screen.findByText('1.5 lb')).toBeInTheDocument()
   })
+
+  function daysFromNow(days: number) {
+    const d = new Date()
+    d.setDate(d.getDate() + days)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+
+  it('lists expired and soon-to-expire items in a Use soon strip', async () => {
+    const { user } = await setup([
+      { ...milk, expiryDate: daysFromNow(1) },
+      { ...peas, expiryDate: daysFromNow(-2) },
+      rice,
+    ])
+    const strip = await screen.findByRole('region', { name: 'Use soon' })
+    expect(strip).toHaveTextContent('Use soon (2)')
+    const entries = within(strip).getAllByRole('listitem')
+    expect(entries[0]).toHaveTextContent('Peas')
+    expect(entries[0]).toHaveTextContent('Expired 2 days ago')
+    expect(entries[1]).toHaveTextContent('Milk')
+    expect(within(strip).queryByText('Rice')).not.toBeInTheDocument()
+
+    await user.click(within(strip).getByRole('button', { name: /^Use soon/ }))
+    expect(within(strip).queryAllByRole('listitem')).toHaveLength(0)
+  })
+
+  it('opens the product in the list when a Use soon entry is tapped', async () => {
+    const { user } = await setup([{ ...milk, expiryDate: daysFromNow(1) }, cheese])
+    await user.click(await screen.findByRole('button', { name: /^Pantry/ }))
+    await user.click(screen.getByRole('button', { name: /^Milk/ }))
+    expect(screen.getByRole('listitem', { name: 'Milk, 1 L' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('hides the Use soon strip when nothing is urgent', async () => {
+    await setup([rice])
+    await screen.findByRole('heading', { name: 'Rice' })
+    expect(screen.queryByRole('region', { name: 'Use soon' })).not.toBeInTheDocument()
+  })
 })
