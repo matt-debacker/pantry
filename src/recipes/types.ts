@@ -1,0 +1,48 @@
+/** One line of a recipe's ingredient list, such as "2 cups flour, sifted". */
+export interface Ingredient {
+  name: string
+  /** Null for ingredients without an amount, such as "salt to taste". */
+  amount: number | null
+  /** A unit code from the units table; null for a plain count ("2 eggs") or no amount. */
+  unit: string | null
+  note: string | null
+}
+
+export interface Recipe {
+  id: string
+  title: string
+  /** In order, one step per entry. */
+  steps: string[]
+  /** In the order they are listed. */
+  ingredients: Ingredient[]
+  /** Where an imported recipe came from (#14). */
+  sourceUrl: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type RecipeInput = Pick<Recipe, 'title' | 'steps' | 'ingredients'>
+
+/** One time the household cooked a recipe. */
+export interface Cook {
+  id: string
+  recipeId: string
+  /** Local calendar date as YYYY-MM-DD. */
+  cookedOn: string
+  /** 1 to 5 stars, or null when not rated. */
+  rating: number | null
+  notes: string | null
+  /** The member who logged it; null in the browser-only store or once they leave. */
+  cookedBy: string | null
+  createdAt: string
+}
+
+export type CookInput = Pick<Cook, 'recipeId' | 'cookedOn' | 'rating' | 'notes'>
+
+/** Something to buy, for a recipe or (recipeId null) a one-off. */
+export interface ShoppingItemInput {
+  name: string
+  amount: number | null
+  unit: string | null
+  recipeId: string | null
+}

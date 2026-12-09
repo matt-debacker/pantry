@@ -1,0 +1,151 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { unwrap } from '../lib/supabaseError'
+import { cleanRecipe, compareCooks, type RecipeStore } from './store'
+import type { Cook, CookInput, Recipe, RecipeInput, ShoppingItemInput } from './types'
+
+interface IngredientRow {
+  position: number
+  name: string
+  amount: number | string | null
+  unit: string | null
+  note: string | null
+}
+
+interface RecipeRow {
+  id: string
+  title: string
+  steps: string[]
+  source_url: string | null
+  created_at: string
+  updated_at: string
+  recipe_ingredients: IngredientRow[]
+}
+
+interface CookRow {
+  id: string
+  recipe_id: string
+  cooked_on: string
+  rating: number | null
+  notes: string | null
+  cooked_by: string | null
+  created_at: string
+}
+
+const RECIPE_COLUMNS =
+  'id, title, steps, source_url, created_at, updated_at, recipe_ingredients (position, name, amount, unit, note)'
+const COOK_COLUMNS = 'id, recipe_id, cooked_on, rating, notes, cooked_by, created_at'
+
+const toRecipe = (row: RecipeRow): Recipe => ({
+  id: row.id,
+  title: row.title,
+  steps: row.steps,
+  ingredients: [...row.recipe_ingredients]
+    .sort((a, b) => a.position - b.position)
+    .map((i) => ({
+      name: i.name,
+      amount: i.amount === null ? null : Number(i.amount),
+      unit: i.unit,
+      note: i.note,
+    })),
+  sourceUrl: row.source_url,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+})
+
+const toCook = (row: CookRow): Cook => ({
+  id: row.id,
+  recipeId: row.recipe_id,
+  cookedOn: row.cooked_on,
+  rating: row.rating,
+  notes: row.notes,
+  cookedBy: row.cooked_by,
+  createdAt: row.created_at,
+})
+
+/**
+ * Reads and writes the recipe tables. Row-level security limits rows to the
+ * signed-in user's household, and the database fills in household_id.
+ */
+export class SupabaseRecipeStore implements RecipeStore {
+  private readonly client: SupabaseClient
+
+  constructor(client: SupabaseClient) {
+    this.client = client
+  }
+
+  async listRecipes() {
+    const result = await this.client.from('recipes').select(RECIPE_COLUMNS).order('title')
+    return unwrap<RecipeRow[]>(result).map(toRecipe)
+  }
+
+  async saveRecipe(id: string | null, input: RecipeInput) {
+    const clean = cleanRecipe(input)
+    // One call, so the recipe and its ingredients are saved together or not at all.
+    const savedId = unwrap<string>(
+      await this.client.rpc('save_recipe', {
+        recipe_id: id,
+        title: clean.title,
+        steps: clean.steps,
+        ingredients: clean.ingredients,
+      }),
+    )
+    const result = await this.client
+      .from('recipes')
+      .select(RECIPE_COLUMNS)
+      .eq('id', savedId)
+      .single()
+    return toRecipe(unwrap<RecipeRow>(result))
+  }
+
+  async removeRecipe(id: string) {
+    unwrap(await this.client.from('recipes').delete().eq('id', id))
+  }
+
+  async listCooks() {
+    const result = await this.client.from('cook_log').select(COOK_COLUMNS)
+    return unwrap<CookRow[]>(result).map(toCook).sort(compareCooks)
+  }
+
+  async logCook(input: CookInput) {
+    const result = await this.client
+      .from('cook_log')
+      .insert({
+        recipe_id: input.recipeId,
+        cooked_on: input.cookedOn,
+        rating: input.rating,
+        notes: input.notes?.trim() || null,
+      })
+      .select(COOK_COLUMNS)
+      .single()
+    return toCook(unwrap<CookRow>(result))
+  }
+
+  async removeCook(id: string) {
+    unwrap(await this.client.from('cook_log').delete().eq('id', id))
+  }
+
+  async addToShoppingList(items: ShoppingItemInput[]) {
+    if (items.length === 0) return
+    unwrap(
+      await this.client.from('shopping_list_items').insert(
+        items.map((item) => ({
+          name: item.name,
+          amount: item.amount,
+          unit: item.unit,
+          recipe_id: item.recipeId,
+        })),
+      ),
+    )
+  }
+
+  subscribe(onChange: () => void) {
+    const channel = this.client.channel('recipe-changes')
+    for (const table of ['recipes', 'recipe_ingredients', 'cook_log']) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, onChange)
+    }
+    channel.subscribe()
+    return () => {
+      void this.client.removeChannel(channel)
+    }
+  }
+}
