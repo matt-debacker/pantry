@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { expiryStatus, shortExpiry } from './dates'
+import { describeExpiry, expiryStatus, shortExpiry } from './dates'
 import { BatchRow } from './BatchRow'
 import {
   availableCategories,
@@ -12,6 +12,7 @@ import {
   saveFilters,
   sortRows,
   toSections,
+  urgentRows,
   type Filters,
   type SortKey,
 } from './pantryView'
@@ -46,8 +47,16 @@ export function BatchList({
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState<Filters>(loadFilters)
   const [expanded, setExpanded] = useState<string | null>(null)
+  const [soonOpen, setSoonOpen] = useState(true)
+  // Bumped by the Use soon strip so tapping an already-open product still scrolls to it.
+  const [scrollTick, setScrollTick] = useState(0)
   useEffect(() => saveFilters(filters), [filters])
+  // Bring a newly opened row into view, e.g. after tapping a Use soon entry far above it.
+  useEffect(() => {
+    if (expanded) document.getElementById(`row-${expanded}`)?.scrollIntoView?.({ block: 'nearest' })
+  }, [expanded, scrollTick])
 
+  const soon = useMemo(() => urgentRows(items), [items])
   const labelOf = (code: string) => categoryLabels[code] ?? code
   const counts = useMemo(() => locationCounts(items), [items])
   const categories = useMemo(() => {
@@ -92,6 +101,47 @@ export function BatchList({
           Add item
         </button>
       </div>
+
+      {soon.length > 0 && (
+        <section className="use-soon" aria-label="Use soon">
+          <h3>
+            <button
+              type="button"
+              className="row-toggle"
+              aria-expanded={soonOpen}
+              onClick={() => setSoonOpen(!soonOpen)}
+            >
+              Use soon ({soon.length}) {soonOpen ? '▾' : '▸'}
+            </button>
+          </h3>
+          {soonOpen && (
+            <ul>
+              {soon.map((row) => (
+                <li key={row.productId}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // Show the product even when a filter or search would hide it.
+                      setQuery('')
+                      setFilters((prev) => ({ ...prev, location: 'all', category: 'all' }))
+                      setExpanded(row.productId)
+                      setScrollTick((t) => t + 1)
+                    }}
+                  >
+                    <span className="qty">{row.name}</span>
+                    <span className="meta">
+                      {row.locations.map((l) => LOCATION_LABELS[l]).join(', ')}
+                    </span>
+                    <span className={`expiry expiry-${expiryStatus(row.soonest)}`}>
+                      {describeExpiry(row.soonest)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <div className="filters" role="group" aria-label="Filter by location">
         {(['all', ...LOCATIONS] as const).map((l) => (
@@ -159,7 +209,7 @@ export function BatchList({
                 const open = expanded === row.productId
                 const status = expiryStatus(row.soonest)
                 return (
-                  <li key={row.productId} className="group">
+                  <li key={row.productId} id={`row-${row.productId}`} className="group">
                     <div className="row-head">
                       <h4>
                         <button

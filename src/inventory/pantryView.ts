@@ -1,4 +1,4 @@
-import { compareByExpiry } from './dates'
+import { compareByExpiry, expiryStatus } from './dates'
 import { formatAmount, unitFactor } from './reference'
 import type { Location, PackContents, StockedBatch, Unit } from './types'
 
@@ -65,6 +65,15 @@ export function sortRows(rows: ProductRow[], sort: SortKey): ProductRow[] {
     if (!b.soonest) return -1
     return a.soonest < b.soonest ? -1 : 1
   })
+}
+
+/** Products with a batch that is expired or expires within 3 days, soonest first, in any location. */
+export function urgentRows(items: StockedBatch[], today: Date = new Date()): ProductRow[] {
+  const urgent = items.filter((i) => {
+    const status = expiryStatus(i.expiryDate, today)
+    return status === 'expired' || status === 'soon'
+  })
+  return sortRows(groupByProduct(urgent), 'expiry')
 }
 
 /** How many products each location tab holds (ignoring search and category). */

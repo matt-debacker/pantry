@@ -360,3 +360,36 @@ select {
   text-align: center;
   color: #fff;
 }
+
+.use-soon {
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #f0d9a8;
+  border-radius: 0.75rem;
+  background: #fff8e8;
+}
+
+.use-soon h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.use-soon .row-toggle::after {
+  content: none;
+}
+
+.use-soon ul {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.use-soon li button {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  margin-bottom: 0.3rem;
+  text-align: left;
+}

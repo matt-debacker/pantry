@@ -13,6 +13,7 @@ import {
   saveFilters,
   sortRows,
   toSections,
+  urgentRows,
 } from '../../src/inventory/pantryView'
 import type { Location, PackContents, StockedBatch } from '../../src/inventory/types'
 
@@ -190,5 +191,25 @@ describe('blocked storage', () => {
     expect(loadFilters()).toEqual(DEFAULT_FILTERS)
     expect(() => saveFilters(DEFAULT_FILTERS)).not.toThrow()
     vi.restoreAllMocks()
+  })
+})
+
+describe('urgentRows', () => {
+  const today = new Date(2026, 11, 6)
+  it('includes expired and the next 3 days, but not day 4 or undated', () => {
+    const rows = urgentRows(
+      [
+        batch('Old', 1, 'count', { expiryDate: '2026-12-01' }),
+        batch('Edge', 1, 'count', { expiryDate: '2026-12-09' }),
+        batch('Later', 1, 'count', { expiryDate: '2026-12-10' }),
+        batch('Never', 1, 'count'),
+        batch('Milk', 1, 'L', { location: 'fridge', expiryDate: '2026-12-08' }),
+        batch('Milk', 1, 'L', { location: 'freezer', expiryDate: '2027-01-01' }),
+      ],
+      today,
+    )
+    expect(rows.map((r) => r.name)).toEqual(['Old', 'Milk', 'Edge'])
+    // Only the urgent batch of a product that is stored in two places counts.
+    expect(rows[1].locations).toEqual(['fridge'])
   })
 })
