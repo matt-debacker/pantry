@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { InventoryStore } from '../inventory/store'
 import type { Reference } from '../inventory/types'
 import type { RecipeStore } from './store'
-import type { Cook, CookInput, Recipe, RecipeInput } from './types'
+import type { Cook, CookInput, Recipe, RecipeInput, ShoppingItemInput } from './types'
 
 interface State {
   reference: Reference | null
@@ -59,15 +59,14 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
     loading,
     error,
     clearError: () => setError(null),
-    saveRecipe: async (id: string | null, input: RecipeInput) => {
-      let saved: Recipe | null = null
-      const ok = await run(async () => {
-        saved = await store.saveRecipe(id, input)
-      })
-      return ok ? saved : null
+    saveRecipe: async (id: string | null, input: RecipeInput): Promise<Recipe | null> => {
+      const saved: Recipe[] = []
+      const ok = await run(async () => saved.push(await store.saveRecipe(id, input)))
+      return ok ? saved[0] : null
     },
     removeRecipe: (id: string) => run(() => store.removeRecipe(id)),
     logCook: (input: CookInput) => run(() => store.logCook(input)),
+    addToShoppingList: (items: ShoppingItemInput[]) => run(() => store.addToShoppingList(items)),
     removeCook: (id: string) => run(() => store.removeCook(id)),
   }
 }
