@@ -1,0 +1,164 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { SupabaseRecipeStore } from '../../src/recipes/supabaseStore'
+
+/** A chainable stand-in for the query builder that resolves to `result`. */
+function query(result: { data: unknown; error: unknown }) {
+  const builder: Record<string, unknown> = {}
+  for (const method of ['select', 'eq', 'insert', 'delete', 'order', 'single']) {
+    builder[method] = vi.fn(() => builder)
+  }
+  builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve)
+  return builder
+}
+
+const recipeRow = {
+  id: 'r1',
+  title: 'Pancakes',
+  steps: ['Mix', 'Fry'],
+  source_url: null,
+  created_at: '2026-12-01T00:00:00Z',
+  updated_at: '2026-12-01T00:00:00Z',
+  recipe_ingredients: [
+    { position: 2, name: 'salt', amount: null, unit: null, note: 'to taste' },
+    { position: 1, name: 'flour', amount: '2.000', unit: 'cups', note: null },
+  ],
+}
+
+describe('SupabaseRecipeStore', () => {
+  it('lists recipes with ingredients in order and amounts as numbers', async () => {
+    const store = new SupabaseRecipeStore({
+      from: vi.fn(() => query({ data: [recipeRow], error: null })),
+    } as unknown as SupabaseClient)
+
+    const [recipe] = await store.listRecipes()
+    expect(recipe.ingredients).toEqual([
+      { name: 'flour', amount: 2, unit: 'cups', note: null },
+      { name: 'salt', amount: null, unit: null, note: 'to taste' },
+    ])
+    expect(recipe).toMatchObject({ id: 'r1', title: 'Pancakes', steps: ['Mix', 'Fry'] })
+  })
+
+  it('saves through save_recipe with the cleaned recipe, then reads it back', async () => {
+    const rpc = vi.fn(async () => ({ data: 'r1', error: null }))
+    const read = query({ data: recipeRow, error: null })
+    const store = new SupabaseRecipeStore({
+      rpc,
+      from: vi.fn(() => read),
+    } as unknown as SupabaseClient)
+
+    const saved = await store.saveRecipe(null, {
+      title: ' Pancakes ',
+      steps: ['Mix', ''],
+      ingredients: [{ name: 'flour', amount: 2, unit: 'cups', note: null }],
+    })
+    expect(rpc).toHaveBeenCalledWith('save_recipe', {
+      recipe_id: null,
+      title: 'Pancakes',
+      steps: ['Mix'],
+      ingredients: [{ name: 'flour', amount: 2, unit: 'cups', note: null }],
+    })
+    expect(read.eq).toHaveBeenCalledWith('id', 'r1')
+    expect(saved.id).toBe('r1')
+  })
+
+  it('throws the database message when saving fails', async () => {
+    const store = new SupabaseRecipeStore({
+      rpc: vi.fn(async () => ({ data: null, error: { message: 'Recipe not found' } })),
+    } as unknown as SupabaseClient)
+    await expect(
+      store.saveRecipe('gone', { title: 'X', steps: [], ingredients: [] }),
+    ).rejects.toThrow('Recipe not found')
+  })
+
+  it('logs a cook and lists cooks newest first', async () => {
+    const cookRow = {
+      id: 'c1',
+      recipe_id: 'r1',
+      cooked_on: '2026-12-01',
+      rating: 5,
+      notes: 'Fluffy',
+      cooked_by: 'u1',
+      created_at: '2026-12-01T10:00:00Z',
+    }
+    const insert = query({ data: cookRow, error: null })
+    const list = query({
+      data: [cookRow, { ...cookRow, id: 'c2', cooked_on: '2026-12-03' }],
+      error: null,
+    })
+    const from = vi.fn().mockReturnValueOnce(insert).mockReturnValueOnce(list)
+    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+
+    const cook = await store.logCook({
+      recipeId: 'r1',
+      cookedOn: '2026-12-01',
+      rating: 5,
+      notes: ' Fluffy ',
+    })
+    expect(insert.insert).toHaveBeenCalledWith({
+      recipe_id: 'r1',
+      cooked_on: '2026-12-01',
+      rating: 5,
+      notes: 'Fluffy',
+    })
+    expect(cook).toMatchObject({ id: 'c1', recipeId: 'r1', cookedBy: 'u1' })
+    expect((await store.listCooks()).map((c) => c.id)).toEqual(['c2', 'c1'])
+  })
+
+  it('adds shopping list items with their recipe, and skips an empty list', async () => {
+    const builder = query({ data: null, error: null })
+    const from = vi.fn(() => builder)
+    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+
+    await store.addToShoppingList([])
+    expect(from).not.toHaveBeenCalled()
+
+    await store.addToShoppingList([{ name: 'flour', amount: 2, unit: 'cups', recipeId: 'r1' }])
+    expect(from).toHaveBeenCalledWith('shopping_list_items')
+    expect(builder.insert).toHaveBeenCalledWith([
+      { name: 'flour', amount: 2, unit: 'cups', recipe_id: 'r1' },
+    ])
+  })
+
+  it('deletes recipes and cooks by id', async () => {
+    const builder = query({ data: null, error: null })
+    const from = vi.fn(() => builder)
+    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+
+    await store.removeRecipe('r1')
+    await store.removeCook('c1')
+    expect(from.mock.calls).toEqual([['recipes'], ['cook_log']])
+    expect(builder.eq).toHaveBeenNthCalledWith(1, 'id', 'r1')
+    expect(builder.eq).toHaveBeenNthCalledWith(2, 'id', 'c1')
+  })
+
+  it('refuses a bad cook before calling the database', async () => {
+    const from = vi.fn()
+    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+    await expect(
+      store.logCook({ recipeId: 'r1', cookedOn: '2026-12-01', rating: 9, notes: null }),
+    ).rejects.toThrow('1 to 5')
+    expect(from).not.toHaveBeenCalled()
+  })
+
+  it('subscribes on its own channel to recipe, ingredient and cook changes', () => {
+    const channel = { on: vi.fn(), subscribe: vi.fn() }
+    channel.on.mockReturnValue(channel)
+    const client = { channel: vi.fn(() => channel), removeChannel: vi.fn() }
+    const store = new SupabaseRecipeStore(client as unknown as SupabaseClient)
+
+    const stop = store.subscribe(() => {})
+    store.subscribe(() => {})
+    const [first, second] = client.channel.mock.calls.map((call: unknown[]) => call[0])
+    expect(first).not.toBe(second)
+    expect(channel.on.mock.calls.map((call) => call[1].table)).toEqual([
+      'recipes',
+      'recipe_ingredients',
+      'cook_log',
+      'recipes',
+      'recipe_ingredients',
+      'cook_log',
+    ])
+    stop()
+    expect(client.removeChannel).toHaveBeenCalledWith(channel)
+  })
+})
