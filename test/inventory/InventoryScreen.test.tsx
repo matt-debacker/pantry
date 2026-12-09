@@ -219,6 +219,10 @@ describe('InventoryScreen', () => {
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'Tea')
     expect(within(form).getByLabelText('Unit')).toHaveValue('count')
+    // An amount that isn't above 0 yet doesn't count as a pack.
+    await user.type(within(form).getByLabelText('holds'), '0')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('count')
+    await user.clear(within(form).getByLabelText('holds'))
     await user.type(within(form).getByLabelText('holds'), '50')
     expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
     await user.click(within(form).getByRole('button', { name: 'Add item' }))

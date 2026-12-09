@@ -94,6 +94,14 @@ export function BatchForm({
     if (!dateTouched) setExpiryDate(defaultExpiryDate(shelfLife(next)))
   }
 
+  /** The unit a name suggests without a typed pack: its last unit, its pack unit, or the default. */
+  const unitForName = (productName: string) =>
+    lastUnitFor(productName) ??
+    findProduct(products, productName)?.pack?.unit ??
+    scan?.pack?.unit ??
+    defaultUnit
+  const filledIn = (draft: PackDraft) => Number(draft.amount) > 0
+
   function changeName(next: string) {
     setName(next)
     const match = findProduct(products, next)
@@ -103,11 +111,8 @@ export function BatchForm({
     // (a box of tea is stocked in boxes), or the default again.
     // A shared product's pack replaces the typed one below, so it doesn't count.
     const sharedMatch = match?.householdId === null
-    const typedPackUnit = packTouched && pack.amount && !sharedMatch ? pack.unit : undefined
-    if (!unitTouched)
-      setUnit(
-        typedPackUnit ?? lastUnitFor(next) ?? match?.pack?.unit ?? scan?.pack?.unit ?? defaultUnit,
-      )
+    const typedPackUnit = packTouched && filledIn(pack) && !sharedMatch ? pack.unit : undefined
+    if (!unitTouched) setUnit(typedPackUnit ?? unitForName(next))
     // A shared product's pack is read-only, so always show its own, and don't
     // let it carry over to whatever name comes next.
     if (!packTouched || sharedMatch) setPack(draftOf(match?.pack ?? scan?.pack))
@@ -274,7 +279,7 @@ export function BatchForm({
           setPack(next)
           // Filling in a pack means the batch is counted in packs, unless a unit was picked.
           // Clearing it goes back to what the unit would be without one.
-          if (!unitTouched) setUnit(next.amount ? next.unit : (lastUnitFor(name) ?? defaultUnit))
+          if (!unitTouched) setUnit(filledIn(next) ? next.unit : unitForName(name))
         }}
       />
 
