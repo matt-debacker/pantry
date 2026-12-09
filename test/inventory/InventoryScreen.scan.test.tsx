@@ -115,6 +115,9 @@ describe('InventoryScreen scanning', () => {
 
     form = await scan(user, '96385074')
     expect(within(form).getByLabelText('Unit')).toHaveValue('jars')
+    // Fixing the scanned name keeps the unit the scan chose.
+    await user.type(within(form).getByLabelText('Name'), ' (plum)')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('jars')
   })
 
   it('renames a saved item when its scanned name is edited', async () => {

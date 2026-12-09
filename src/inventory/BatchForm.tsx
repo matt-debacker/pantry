@@ -53,11 +53,11 @@ export function BatchForm({
     const code = product && lastUnits[product.id]
     return inventoryUnits.some((u) => u.code === code) ? code : undefined
   }
-  const [unit, setUnit] = useState(
-    initial?.unit ?? (scan && lastUnitFor(scan.savedName ?? scan.name)) ?? defaultUnit,
-  )
+  const scannedUnit = scan && lastUnitFor(scan.savedName ?? scan.name)
+  const [unit, setUnit] = useState(initial?.unit ?? scannedUnit ?? defaultUnit)
   // A new batch follows the product's last unit until the user picks one themselves.
-  const [unitTouched, setUnitTouched] = useState(Boolean(initial))
+  // A unit a scan already settled counts as picked, so fixing the name keeps it.
+  const [unitTouched, setUnitTouched] = useState(Boolean(initial || scannedUnit))
   const [location, setLocation] = useState<Location>(initial?.location ?? 'pantry')
   const [category, setCategory] = useState(startCategory)
   const [expiryDate, setExpiryDate] = useState(
