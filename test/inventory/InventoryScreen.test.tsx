@@ -101,15 +101,11 @@ describe('InventoryScreen', () => {
     const { user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Add item' }))
     const options = within(screen.getByLabelText('Unit')).getAllByRole('option')
-    expect(options.map((o) => o.textContent)).toEqual([
-      'g',
-      'kg',
-      'ml',
-      'L',
-      'cups',
-      'cans',
-      'count',
-    ])
+    const labels = options.map((o) => o.textContent)
+    expect(labels).toContain('oz')
+    expect(labels).toContain('bags')
+    expect(labels).not.toContain('tsp')
+    expect(labels).not.toContain('tbsp')
   })
 
   it('filters by location and search', async () => {

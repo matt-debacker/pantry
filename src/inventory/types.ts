@@ -1,10 +1,13 @@
 /** A unit of measure (mirrors the units table). */
 export interface Unit {
   code: string
+  /** Plural label, used for any amount but 1 ("2 cans"). */
   label: string
+  /** Singular label, used for an amount of exactly 1 ("1 can"). */
+  labelOne: string
   /** Units convert only within the same dimension. */
   dimension: 'weight' | 'volume' | 'each'
-  /** Factor to the dimension's base unit (g or ml); null when it doesn't convert. */
+  /** Factor to the dimension's base unit (g, ml or count); null when it doesn't convert. */
   toBase: number | null
   /** One of the spec's inventory units, as opposed to recipe-only units like tbsp. */
   forInventory: boolean

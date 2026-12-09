@@ -30,7 +30,7 @@ Six features ship in v1, listed in build order.
 
 | Feature | What it does | Notes |
 | --- | --- | --- |
-| Inventory | Items with name, quantity and unit (g, kg, ml, L, cups, cans, count), location (pantry, fridge, freezer), expiry date and category | Manual add always available; search and filter by location |
+| Inventory | Items with name, quantity and unit (US and metric weights and volumes, plus count-style units like cans, bags and jars; see `public.units`), location (pantry, fridge, freezer), expiry date and category | Manual add always available; search and filter by location |
 | Barcode scan | Scan a product barcode to fill in name, brand and size | Lookup from an open product database such as Open Food Facts; unknown codes fall back to manual entry and are remembered for the household |
 | Expiry alerts | One daily digest of items expiring in the next 3 days, plus a list of anything already expired | Web push with email fallback; each member picks the time and channel |
 | Shopping list | Shared list filled per recipe: pick a recipe you want to cook and its missing ingredients are added. Anyone can also add one-off items (bread, yogurt) | No automatic low-stock suggestions. Checking off a bought item can add it to inventory; each item shows which recipe it is for |

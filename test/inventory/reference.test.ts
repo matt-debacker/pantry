@@ -1,16 +1,29 @@
 import migration from '../../supabase/migrations/20261206000000_households_products_batches.sql?raw'
+import unitsMigration from '../../supabase/migrations/20261209000000_more_units.sql?raw'
 import { BUILT_IN_CATEGORIES, BUILT_IN_UNITS, convert } from '../../src/inventory/reference'
 
 describe('built-in reference data', () => {
-  it('matches the units seeded by the migration', () => {
+  it('matches the units listed by the latest units migration', () => {
+    const rows = unitsMigration.split('\n').filter((l) => /^\s*\('/.test(l))
+    expect(rows).toHaveLength(BUILT_IN_UNITS.length)
     for (const u of BUILT_IN_UNITS) {
-      const line = migration.split('\n').find((l) => l.trim().startsWith(`('${u.code}',`))
+      const line = rows.find((l) => l.trim().startsWith(`('${u.code}',`))
       expect(line, u.code).toBeDefined()
-      const values = line!.replace(/[(),]/g, ' ').split(/\s+/).filter(Boolean)
-      expect(values[2]).toBe(`'${u.dimension}'`)
-      expect(values[3]).toBe(u.toBase === null ? 'null' : String(u.toBase))
-      expect(values[4]).toBe(String(u.forInventory))
+      const values = line!.match(/'[^']*'|[^\s,()]+/g)!
+      expect(values.slice(1, 6)).toEqual([
+        `'${u.label}'`,
+        `'${u.labelOne}'`,
+        `'${u.dimension}'`,
+        u.toBase === null ? 'null' : String(u.toBase),
+        String(u.forInventory),
+      ])
     }
+  })
+
+  it('lists US units ahead of metric ones', () => {
+    const codes = BUILT_IN_UNITS.map((u) => u.code)
+    expect(codes.indexOf('oz')).toBeLessThan(codes.indexOf('g'))
+    expect(codes.indexOf('fl_oz')).toBeLessThan(codes.indexOf('ml'))
   })
 
   it('matches the categories seeded by the migration', () => {
@@ -29,11 +42,15 @@ describe('convert', () => {
     expect(convert(1.5, unit('kg'), unit('g'))).toBe(1500)
     expect(convert(2, unit('cups'), unit('ml'))).toBe(473.176)
     expect(convert(3, unit('tsp'), unit('tbsp'))).toBe(1)
+    expect(convert(1, unit('lb'), unit('oz'))).toBe(16)
+    expect(convert(1, unit('gallons'), unit('quarts'))).toBe(4)
+    expect(convert(2, unit('dozen'), unit('count'))).toBe(24)
   })
 
   it('refuses across dimensions and for units without a factor', () => {
     expect(convert(1, unit('cups'), unit('g'))).toBeNull()
     expect(convert(2, unit('cans'), unit('count'))).toBeNull()
+    expect(convert(1, unit('boxes'), unit('bags'))).toBeNull()
     expect(convert(2, unit('cans'), unit('cans'))).toBe(2)
   })
 })
