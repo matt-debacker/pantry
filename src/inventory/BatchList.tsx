@@ -48,11 +48,13 @@ export function BatchList({
   const [filters, setFilters] = useState<Filters>(loadFilters)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [soonOpen, setSoonOpen] = useState(true)
+  // Bumped by the Use soon strip so tapping an already-open product still scrolls to it.
+  const [scrollTick, setScrollTick] = useState(0)
   useEffect(() => saveFilters(filters), [filters])
   // Bring a newly opened row into view, e.g. after tapping a Use soon entry far above it.
   useEffect(() => {
     if (expanded) document.getElementById(`row-${expanded}`)?.scrollIntoView?.({ block: 'nearest' })
-  }, [expanded])
+  }, [expanded, scrollTick])
 
   const soon = useMemo(() => urgentRows(items), [items])
   const labelOf = (code: string) => categoryLabels[code] ?? code
@@ -123,6 +125,7 @@ export function BatchList({
                       setQuery('')
                       setFilters((prev) => ({ ...prev, location: 'all', category: 'all' }))
                       setExpanded(row.productId)
+                      setScrollTick((t) => t + 1)
                     }}
                   >
                     <span className="qty">{row.name}</span>
