@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { BUILT_IN_UNITS } from '../../src/inventory/reference'
 import {
   availableCategories,
   combinedTotal,
   DEFAULT_FILTERS,
   groupByProduct,
+  describeAmount,
   loadFilters,
+  matchesQuery,
   locationCounts,
   rowAmount,
   saveFilters,
@@ -159,5 +161,34 @@ describe('remembered filters', () => {
         },
       }),
     ).not.toThrow()
+  })
+})
+
+describe('matchesQuery', () => {
+  it('ignores case and surrounding spaces, and matches everything when empty', () => {
+    const rice = batch('Basmati Rice', 1, 'kg')
+    expect(matchesQuery(rice, ' RICE ')).toBe(true)
+    expect(matchesQuery(rice, '   ')).toBe(true)
+    expect(matchesQuery(rice, 'beans')).toBe(false)
+  })
+})
+
+describe('describeAmount', () => {
+  const pack: PackContents = { unit: 'boxes', amount: 50, contentsUnit: 'bags' }
+  it('adds the contents when the unit is the pack', () => {
+    expect(describeAmount(1, 'boxes', pack, units)).toBe('1 box (50 bags)')
+    expect(describeAmount(2, 'bags', pack, units)).toBe('2 bags')
+    expect(describeAmount(2, 'kg', null, units)).toBe('2 kg')
+  })
+})
+
+describe('blocked storage', () => {
+  it('falls back when localStorage itself throws', () => {
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+    expect(loadFilters()).toEqual(DEFAULT_FILTERS)
+    expect(() => saveFilters(DEFAULT_FILTERS)).not.toThrow()
+    vi.restoreAllMocks()
   })
 })
