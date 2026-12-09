@@ -81,6 +81,7 @@ describe('InventoryScreen scanning', () => {
     expect(within(pack).getByLabelText('Each')).toHaveValue('boxes')
     expect(within(pack).getByLabelText('holds')).toHaveValue(20)
     expect(within(pack).getByLabelText('of')).toHaveValue('bags')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
 
     await screen.findByRole('heading', { name: 'English breakfast' })

@@ -148,6 +148,31 @@ describe('InventoryScreen', () => {
     expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
   })
 
+  it('prefers a filled-in pack over the unit a product was last stocked in', async () => {
+    const { user } = await setup([{ ...rice, name: 'Tea', unit: 'count' }])
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('holds'), '50')
+    await user.type(within(form).getByLabelText('Name'), 'Tea')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
+  })
+
+  it("defaults to a saved product's pack unit", async () => {
+    const { store, user } = await setup()
+    await store.addProduct({
+      name: 'Coffee',
+      category: 'beverages',
+      brand: null,
+      pack: { unit: 'boxes', amount: 10, contentsUnit: 'pods' },
+    })
+    cleanup()
+    render(<InventoryScreen store={store} />)
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'Coffee')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
+  })
+
   it('saves, shows and changes what one package of a product holds', async () => {
     const { store, user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Add item' }))
@@ -186,6 +211,47 @@ describe('InventoryScreen', () => {
     const form = screen.getByRole('form', { name: 'Edit Tea' })
     expect(within(form).getByLabelText('holds')).toHaveValue(20)
     expect(within(form).getByLabelText('Each')).toHaveValue('boxes')
+  })
+
+  it('counts the batch in packs once a pack is filled in', async () => {
+    const { store, user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('Name'), 'Tea')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('count')
+    // An amount that isn't above 0 yet doesn't count as a pack.
+    await user.type(within(form).getByLabelText('holds'), '0')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('count')
+    await user.clear(within(form).getByLabelText('holds'))
+    await user.type(within(form).getByLabelText('holds'), '50')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
+    await user.click(within(form).getByRole('button', { name: 'Add item' }))
+
+    expect(
+      await screen.findByRole('listitem', { name: 'Tea, 1 box (50 bags)' }),
+    ).toBeInTheDocument()
+    expect((await store.listBatches())[0].unit).toBe('boxes')
+  })
+
+  it('keeps packs as the unit when the pack is filled in before the name', async () => {
+    const { user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('holds'), '50')
+    await user.type(within(form).getByLabelText('Name'), 'Tea')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
+    // Clearing the pack goes back to the default.
+    await user.clear(within(form).getByLabelText('holds'))
+    expect(within(form).getByLabelText('Unit')).toHaveValue('count')
+  })
+
+  it('keeps a picked unit when a pack is filled in', async () => {
+    const { user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.selectOptions(within(form).getByLabelText('Unit'), 'bags')
+    await user.type(within(form).getByLabelText('holds'), '50')
+    expect(within(form).getByLabelText('Unit')).toHaveValue('bags')
   })
 
   it('refuses a package that holds itself or nothing', async () => {
@@ -230,6 +296,22 @@ describe('InventoryScreen', () => {
     await user.type(within(next).getByLabelText('Name'), 'Coffee')
     await user.type(within(next).getByLabelText('Name'), ' beans')
     expect(within(next).getByLabelText('holds')).toHaveValue(null)
+  })
+
+  it("doesn't keep a typed pack's unit for a shared product without a pack", async () => {
+    window.localStorage.clear()
+    const store = new LocalInventoryStore(window.localStorage, 'test')
+    const shared = await store.addProduct({ name: 'Salt', category: 'dry_goods', brand: null })
+    await store.updateProduct(shared.id, { householdId: null } as never)
+    render(<InventoryScreen store={store} />)
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('holds'), '50')
+    await user.type(within(form).getByLabelText('Name'), 'Salt')
+    expect(within(form).getByLabelText('holds')).toHaveValue(null)
+    expect(within(form).getByLabelText('Unit')).toHaveValue('count')
   })
 
   it('refuses a package size for units that already convert', async () => {
