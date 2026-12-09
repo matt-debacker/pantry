@@ -294,6 +294,22 @@ describe('InventoryScreen', () => {
     expect(within(next).getByLabelText('holds')).toHaveValue(null)
   })
 
+  it("doesn't keep a typed pack's unit for a shared product without a pack", async () => {
+    window.localStorage.clear()
+    const store = new LocalInventoryStore(window.localStorage, 'test')
+    const shared = await store.addProduct({ name: 'Salt', category: 'dry_goods', brand: null })
+    await store.updateProduct(shared.id, { householdId: null } as never)
+    render(<InventoryScreen store={store} />)
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(form).getByLabelText('holds'), '50')
+    await user.type(within(form).getByLabelText('Name'), 'Salt')
+    expect(within(form).getByLabelText('holds')).toHaveValue(null)
+    expect(within(form).getByLabelText('Unit')).toHaveValue('count')
+  })
+
   it('refuses a package size for units that already convert', async () => {
     const { user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Add item' }))

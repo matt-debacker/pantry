@@ -101,14 +101,15 @@ export function BatchForm({
     // Untouched, the unit follows the name. A pack the user already filled in
     // keeps the batch in packs; otherwise the product's last unit, its pack unit
     // (a box of tea is stocked in boxes), or the default again.
-    const typedPackUnit = packTouched && pack.amount ? pack.unit : undefined
+    // A shared product's pack replaces the typed one below, so it doesn't count.
+    const sharedMatch = match?.householdId === null
+    const typedPackUnit = packTouched && pack.amount && !sharedMatch ? pack.unit : undefined
     if (!unitTouched)
       setUnit(
         typedPackUnit ?? lastUnitFor(next) ?? match?.pack?.unit ?? scan?.pack?.unit ?? defaultUnit,
       )
     // A shared product's pack is read-only, so always show its own, and don't
     // let it carry over to whatever name comes next.
-    const sharedMatch = match?.householdId === null
     if (!packTouched || sharedMatch) setPack(draftOf(match?.pack ?? scan?.pack))
     if (sharedMatch) setPackTouched(false)
   }
