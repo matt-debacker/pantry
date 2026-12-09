@@ -223,6 +223,13 @@ describe('InventoryScreen', () => {
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     expect(await screen.findByText(/^Coffee$/)).toBeInTheDocument()
     expect((await store.listProducts())[0].pack).toEqual(pack)
+
+    // Moving on from the shared name doesn't carry its pack to a new product.
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    const next = screen.getByRole('form', { name: 'Add item' })
+    await user.type(within(next).getByLabelText('Name'), 'Coffee')
+    await user.type(within(next).getByLabelText('Name'), ' beans')
+    expect(within(next).getByLabelText('holds')).toHaveValue(null)
   })
 
   it('refuses a package size for units that already convert', async () => {

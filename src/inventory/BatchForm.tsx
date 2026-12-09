@@ -100,8 +100,11 @@ export function BatchForm({
     if (match) applyCategory(match.category)
     // Untouched, the unit follows the name: the product's last unit, or the default again.
     if (!unitTouched) setUnit(lastUnitFor(next) ?? defaultUnit)
-    // A shared product's pack is read-only, so always show its own.
-    if (!packTouched || match?.householdId === null) setPack(draftOf(match?.pack ?? scan?.pack))
+    // A shared product's pack is read-only, so always show its own, and don't
+    // let it carry over to whatever name comes next.
+    const sharedMatch = match?.householdId === null
+    if (!packTouched || sharedMatch) setPack(draftOf(match?.pack ?? scan?.pack))
+    if (sharedMatch) setPackTouched(false)
   }
 
   async function submit(event: FormEvent) {

@@ -120,11 +120,11 @@ function packageSize(
 /** Count words on labels, singular or plural, mapped to our unit codes. */
 const COUNT_WORDS: [RegExp, string][] = [
   [/^(tea ?)?bags?$/, 'bags'],
-  [/^(sachets?|pods?|capsules?|tablets?)$/, 'pods'],
+  [/^(pods?|capsules?)$/, 'pods'],
   [/^(cans?|tins?)$/, 'cans'],
   [/^bottles?$/, 'bottles'],
   [/^jars?$/, 'jars'],
-  [/^(packs?|packets?)$/, 'packs'],
+  [/^(packs?|packets?|sachets?)$/, 'packs'],
   [/^slices?$/, 'slices'],
   [/^rolls?$/, 'rolls'],
   [/^sticks?$/, 'sticks'],
