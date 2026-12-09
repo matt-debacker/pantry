@@ -44,6 +44,30 @@ export function cleanRecipe(input: RecipeInput): RecipeInput {
   return { title, steps, ingredients }
 }
 
+/** Checks a cook the way the database does, and trims its notes. */
+export function cleanCook(input: CookInput): CookInput {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.cookedOn)) throw new Error('Pick the date you cooked it')
+  const { rating } = input
+  if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) {
+    throw new Error('Pick a rating from 1 to 5')
+  }
+  const notes = input.notes?.trim() || null
+  if (notes && notes.length > 2000) throw new Error('Keep the notes to 2000 characters')
+  return { ...input, notes }
+}
+
+/** Checks a shopping list item the way the database does, and trims its name. */
+export function cleanShoppingItem(item: ShoppingItemInput): ShoppingItemInput {
+  const name = item.name.trim()
+  if (!name) throw new Error('Enter what to buy')
+  if (item.amount !== null && !(item.amount > 0))
+    throw new Error(`Enter an amount above 0 for ${name}`)
+  if (item.unit !== null && item.amount === null) {
+    throw new Error(`Enter an amount for ${name}, or clear its unit`)
+  }
+  return { ...item, name }
+}
+
 /** Newest cook first; same-day cooks by when they were logged. */
 export const compareCooks = (a: Cook, b: Cook) =>
   b.cookedOn.localeCompare(a.cookedOn) || b.createdAt.localeCompare(a.createdAt)
@@ -112,18 +136,12 @@ export class LocalRecipeStore implements RecipeStore {
   }
 
   async logCook(input: CookInput) {
-    if (!this.read<Recipe>('recipes').some((r) => r.id === input.recipeId)) {
+    const clean = cleanCook(input)
+    if (!this.read<Recipe>('recipes').some((r) => r.id === clean.recipeId)) {
       throw new Error('Recipe not found')
     }
-    if (
-      input.rating !== null &&
-      !(Number.isInteger(input.rating) && input.rating >= 1 && input.rating <= 5)
-    ) {
-      throw new Error('Pick a rating from 1 to 5')
-    }
     const cook: Cook = {
-      ...input,
-      notes: input.notes?.trim() || null,
+      ...clean,
       id: crypto.randomUUID(),
       cookedBy: null,
       createdAt: new Date().toISOString(),
@@ -140,7 +158,13 @@ export class LocalRecipeStore implements RecipeStore {
   }
 
   async addToShoppingList(items: ShoppingItemInput[]) {
-    const added = items.map((item) => ({
+    const clean = items.map(cleanShoppingItem)
+    const recipes = new Set(this.read<Recipe>('recipes').map((r) => r.id))
+    if (clean.some((item) => item.recipeId !== null && !recipes.has(item.recipeId))) {
+      throw new Error('Recipe not found')
+    }
+    // Kept for the shopping list screen (#13).
+    const added = clean.map((item) => ({
       ...item,
       id: crypto.randomUUID(),
       checkedAt: null,

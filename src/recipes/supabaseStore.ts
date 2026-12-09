@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { unwrap } from '../lib/supabaseError'
-import { cleanRecipe, compareCooks, type RecipeStore } from './store'
+import { cleanCook, cleanRecipe, cleanShoppingItem, compareCooks, type RecipeStore } from './store'
 import type { Cook, CookInput, Recipe, RecipeInput, ShoppingItemInput } from './types'
 
 interface IngredientRow {
@@ -107,13 +107,14 @@ export class SupabaseRecipeStore implements RecipeStore {
   }
 
   async logCook(input: CookInput) {
+    const clean = cleanCook(input)
     const result = await this.client
       .from('cook_log')
       .insert({
-        recipe_id: input.recipeId,
-        cooked_on: input.cookedOn,
-        rating: input.rating,
-        notes: input.notes?.trim() || null,
+        recipe_id: clean.recipeId,
+        cooked_on: clean.cookedOn,
+        rating: clean.rating,
+        notes: clean.notes,
       })
       .select(COOK_COLUMNS)
       .single()
@@ -126,9 +127,10 @@ export class SupabaseRecipeStore implements RecipeStore {
 
   async addToShoppingList(items: ShoppingItemInput[]) {
     if (items.length === 0) return
+    const clean = items.map(cleanShoppingItem)
     unwrap(
       await this.client.from('shopping_list_items').insert(
-        items.map((item) => ({
+        clean.map((item) => ({
           name: item.name,
           amount: item.amount,
           unit: item.unit,
@@ -139,7 +141,8 @@ export class SupabaseRecipeStore implements RecipeStore {
   }
 
   subscribe(onChange: () => void) {
-    const channel = this.client.channel('recipe-changes')
+    // A unique name, so a second subscription (StrictMode, two screens) gets its own channel.
+    const channel = this.client.channel(`recipe-changes-${crypto.randomUUID()}`)
     for (const table of ['recipes', 'recipe_ingredients', 'cook_log']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, onChange)
     }

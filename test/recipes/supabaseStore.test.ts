@@ -118,4 +118,47 @@ describe('SupabaseRecipeStore', () => {
       { name: 'flour', amount: 2, unit: 'cups', recipe_id: 'r1' },
     ])
   })
+
+  it('deletes recipes and cooks by id', async () => {
+    const builder = query({ data: null, error: null })
+    const from = vi.fn(() => builder)
+    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+
+    await store.removeRecipe('r1')
+    await store.removeCook('c1')
+    expect(from.mock.calls).toEqual([['recipes'], ['cook_log']])
+    expect(builder.eq).toHaveBeenNthCalledWith(1, 'id', 'r1')
+    expect(builder.eq).toHaveBeenNthCalledWith(2, 'id', 'c1')
+  })
+
+  it('refuses a bad cook before calling the database', async () => {
+    const from = vi.fn()
+    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+    await expect(
+      store.logCook({ recipeId: 'r1', cookedOn: '2026-12-01', rating: 9, notes: null }),
+    ).rejects.toThrow('1 to 5')
+    expect(from).not.toHaveBeenCalled()
+  })
+
+  it('subscribes on its own channel to recipe, ingredient and cook changes', () => {
+    const channel = { on: vi.fn(), subscribe: vi.fn() }
+    channel.on.mockReturnValue(channel)
+    const client = { channel: vi.fn(() => channel), removeChannel: vi.fn() }
+    const store = new SupabaseRecipeStore(client as unknown as SupabaseClient)
+
+    const stop = store.subscribe(() => {})
+    store.subscribe(() => {})
+    const [first, second] = client.channel.mock.calls.map((call: unknown[]) => call[0])
+    expect(first).not.toBe(second)
+    expect(channel.on.mock.calls.map((call) => call[1].table)).toEqual([
+      'recipes',
+      'recipe_ingredients',
+      'cook_log',
+      'recipes',
+      'recipe_ingredients',
+      'cook_log',
+    ])
+    stop()
+    expect(client.removeChannel).toHaveBeenCalledWith(channel)
+  })
 })

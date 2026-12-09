@@ -1,4 +1,9 @@
-import { cleanRecipe, LocalRecipeStore } from '../../src/recipes/store'
+import {
+  cleanCook,
+  cleanRecipe,
+  cleanShoppingItem,
+  LocalRecipeStore,
+} from '../../src/recipes/store'
 import type { RecipeInput } from '../../src/recipes/types'
 
 const pancakes: RecipeInput = {
@@ -46,7 +51,45 @@ describe('cleanRecipe', () => {
   })
 })
 
+describe('cleanCook and cleanShoppingItem', () => {
+  const cook = { recipeId: 'r1', cookedOn: '2026-12-01', rating: 3, notes: ' ok ' }
+
+  it('trims and passes good input', () => {
+    expect(cleanCook(cook)).toEqual({ ...cook, notes: 'ok' })
+    expect(cleanShoppingItem({ name: ' milk ', amount: 1, unit: 'L', recipeId: null })).toEqual({
+      name: 'milk',
+      amount: 1,
+      unit: 'L',
+      recipeId: null,
+    })
+  })
+
+  it.each([
+    [() => cleanCook({ ...cook, cookedOn: '' }), 'Pick the date'],
+    [() => cleanCook({ ...cook, rating: 2.5 }), '1 to 5'],
+    [() => cleanCook({ ...cook, notes: 'x'.repeat(2001) }), '2000 characters'],
+    [
+      () => cleanShoppingItem({ name: ' ', amount: null, unit: null, recipeId: null }),
+      'what to buy',
+    ],
+    [() => cleanShoppingItem({ name: 'milk', amount: -1, unit: null, recipeId: null }), 'above 0'],
+    [
+      () => cleanShoppingItem({ name: 'milk', amount: null, unit: 'L', recipeId: null }),
+      'clear its unit',
+    ],
+  ])('refuses bad input (%#)', (run, message) => {
+    expect(run).toThrow(message)
+  })
+})
+
 describe('LocalRecipeStore', () => {
+  it('treats unreadable saved data as empty', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem('recipe-test.recipes', '{not json')
+    const store = new LocalRecipeStore(window.localStorage, 'recipe-test')
+    expect(await store.listRecipes()).toEqual([])
+  })
+
   it('saves, lists by title, and edits a recipe', async () => {
     const store = freshStore()
     const saved = await store.saveRecipe(null, pancakes)
@@ -94,10 +137,14 @@ describe('LocalRecipeStore', () => {
     expect(await store.listCooks()).toEqual([])
   })
 
-  it('adds items to the shopping list', async () => {
+  it('adds items to the shopping list for a recipe that exists', async () => {
     const store = freshStore()
-    await store.addToShoppingList([{ name: 'flour', amount: 2, unit: 'cups', recipeId: 'r1' }])
+    const recipe = await store.saveRecipe(null, pancakes)
+    await store.addToShoppingList([{ name: 'flour', amount: 2, unit: 'cups', recipeId: recipe.id }])
     const saved = JSON.parse(window.localStorage.getItem('recipe-test.shoppingList') ?? '[]')
-    expect(saved).toMatchObject([{ name: 'flour', amount: 2, unit: 'cups', recipeId: 'r1' }])
+    expect(saved).toMatchObject([{ name: 'flour', amount: 2, unit: 'cups', recipeId: recipe.id }])
+    await expect(
+      store.addToShoppingList([{ name: 'egg', amount: 1, unit: null, recipeId: 'missing' }]),
+    ).rejects.toThrow('Recipe not found')
   })
 })
