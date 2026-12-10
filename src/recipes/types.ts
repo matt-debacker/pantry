@@ -46,3 +46,21 @@ export interface ShoppingItemInput {
   unit: string | null
   recipeId: string | null
 }
+
+/** A remembered choice: this ingredient name is this inventory product. */
+export interface IngredientMatch {
+  /** The ingredient's name, normalized by ingredientKey. */
+  ingredientKey: string
+  productId: string
+  updatedAt: string
+}
+
+/** One ingredient taken out of stock when a recipe is cooked. */
+export interface CookUse {
+  ingredientKey: string
+  productId: string
+  /** Null only remembers the match. */
+  amount: number | null
+  /** A unit code; null means a plain count. */
+  unit: string | null
+}
