@@ -393,3 +393,72 @@ select {
   margin-bottom: 0.3rem;
   text-align: left;
 }
+
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.tabs button {
+  flex: 1;
+}
+
+.toolbar h2 {
+  flex: 1;
+  margin: 0;
+}
+
+.recipes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recipe-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: left;
+}
+
+.recipe-title {
+  font-weight: 600;
+}
+
+.recipe-form fieldset.ingredients {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border: 1px solid rgb(0 0 0 / 20%);
+  border-radius: 0.5rem;
+}
+
+.recipe-form legend {
+  font-weight: 500;
+}
+
+.ingredient-row {
+  display: grid;
+  grid-template-columns: 4rem 6rem 1fr auto;
+  gap: 0.4rem;
+}
+
+.ingredient-row input[aria-label^='Note'] {
+  grid-column: 1 / 4;
+}
+
+.recipe-form textarea {
+  font: inherit;
+}
+
+.ingredient-row + .ingredient-row {
+  padding-top: 0.5rem;
+  border-top: 1px dashed rgb(0 0 0 / 15%);
+}

@@ -1,0 +1,154 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { LocalInventoryStore } from '../../src/inventory/store'
+import { RecipesScreen } from '../../src/recipes/RecipesScreen'
+import { LocalRecipeStore, type RecipeStore } from '../../src/recipes/store'
+
+function setup() {
+  window.localStorage.clear()
+  const store = new LocalRecipeStore(window.localStorage, 'test')
+  const inventory = new LocalInventoryStore(window.localStorage, 'test')
+  render(<RecipesScreen store={store} inventory={inventory} />)
+  return { store, user: userEvent.setup() }
+}
+
+describe('RecipesScreen', () => {
+  it('adds a recipe with ingredients and steps', async () => {
+    const { store, user } = setup()
+    expect(await screen.findByText(/No recipes yet/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Pancakes')
+    await user.type(screen.getByLabelText('Amount 1'), '2')
+    await user.selectOptions(screen.getByLabelText('Unit 1'), 'cups')
+    await user.type(screen.getByLabelText('Ingredient 1'), 'flour')
+    await user.type(screen.getByLabelText('Note 1'), 'sifted')
+    await user.type(screen.getByLabelText('Ingredient 2'), 'salt')
+    await user.click(screen.getByRole('button', { name: 'Add ingredient' }))
+    await user.type(screen.getByLabelText('Amount 3'), '1 1/2')
+    await user.type(screen.getByLabelText('Ingredient 3'), 'egg')
+    await user.type(screen.getByLabelText('Steps, one per line'), 'Mix{Enter}{Enter}Fry')
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+
+    const item = await screen.findByRole('button', { name: /Pancakes/ })
+    expect(within(item).getByText('Not cooked yet')).toBeInTheDocument()
+    const [saved] = await store.listRecipes()
+    expect(saved.steps).toEqual(['Mix', 'Fry'])
+    expect(saved.ingredients).toEqual([
+      { name: 'flour', amount: 2, unit: 'cups', note: 'sifted' },
+      { name: 'salt', amount: null, unit: null, note: null },
+      { name: 'egg', amount: 1.5, unit: null, note: null },
+    ])
+  })
+
+  it('asks for a name when an ingredient row has only an amount', async () => {
+    const { store, user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Soup')
+    await user.type(screen.getByLabelText('Amount 2'), '3')
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a name for ingredient 2')
+    expect(await store.listRecipes()).toEqual([])
+  })
+
+  it.each(['0', '0.0004', 'lots'])('refuses an amount of %s', async (amount) => {
+    const { store, user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Soup')
+    await user.type(screen.getByLabelText('Amount 1'), amount)
+    await user.type(screen.getByLabelText('Ingredient 1', { exact: true }), 'salt')
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount above 0 for salt')
+    expect(await store.listRecipes()).toEqual([])
+  })
+
+  it('refuses a unit without an amount and keeps the form open', async () => {
+    const { store, user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Soup')
+    await user.selectOptions(screen.getByLabelText('Unit 1'), 'cups')
+    await user.type(screen.getByLabelText('Ingredient 1'), 'stock')
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount for stock')
+    expect(await store.listRecipes()).toEqual([])
+  })
+
+  it('edits and deletes a recipe', async () => {
+    const { user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Toast')
+    await user.type(screen.getByLabelText('Ingredient 1'), 'bread')
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+
+    await user.click(await screen.findByRole('button', { name: /Toast/ }))
+    expect(screen.getByLabelText('Ingredient 1')).toHaveValue('bread')
+    await user.click(screen.getByRole('button', { name: 'Remove ingredient 1' }))
+    await user.clear(screen.getByLabelText('Title'))
+    await user.type(screen.getByLabelText('Title'), 'Dry toast')
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+    await user.click(await screen.findByRole('button', { name: /Dry toast/ }))
+
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await user.click(screen.getByRole('button', { name: 'Delete recipe' }))
+    expect(await screen.findByText(/No recipes yet/)).toBeInTheDocument()
+  })
+
+  it('saves a new recipe once, even when Save is tapped twice', async () => {
+    const { store, user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Soup')
+    await user.dblClick(screen.getByRole('button', { name: 'Save recipe' }))
+    expect(await screen.findByRole('heading', { name: 'Recipes' })).toBeInTheDocument()
+    expect(await store.listRecipes()).toHaveLength(1)
+  })
+
+  it('offers to try again when loading fails', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    vi.spyOn(store, 'listRecipes').mockRejectedValueOnce(new Error('Offline'))
+    render(<RecipesScreen store={store} inventory={inventory} />)
+    const user = userEvent.setup()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText(/No recipes yet/)).toBeInTheDocument()
+  })
+
+  it('keeps the form open with the error when saving fails, and keeps a recipe when delete is cancelled', async () => {
+    const { store, user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Stew')
+    vi.spyOn(store, 'saveRecipe').mockRejectedValueOnce(new Error('Recipe not found'))
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Recipe not found')
+    expect(screen.getByLabelText('Title')).toHaveValue('Stew')
+    expect(await store.listRecipes()).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+    await user.click(await screen.findByRole('button', { name: /Stew/ }))
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await user.click(screen.getByRole('button', { name: 'Delete recipe' }))
+    expect(await store.listRecipes()).toHaveLength(1)
+  })
+
+  it('reloads when another device changes recipes', async () => {
+    window.localStorage.clear()
+    const store: RecipeStore = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    let notify = () => {}
+    store.subscribe = (onChange: () => void) => {
+      notify = onChange
+      return () => {}
+    }
+    render(<RecipesScreen store={store} inventory={inventory} />)
+    expect(await screen.findByText(/No recipes yet/)).toBeInTheDocument()
+
+    await store.saveRecipe(null, { title: 'Chili', steps: [], ingredients: [] })
+    notify()
+    expect(await screen.findByRole('button', { name: /Chili/ })).toBeInTheDocument()
+  })
+})
