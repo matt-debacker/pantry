@@ -1,4 +1,4 @@
-import { cookSummary, parseAmount } from '../../src/recipes/format'
+import { cookSummary, formatDate, parseAmount } from '../../src/recipes/format'
 import type { Cook } from '../../src/recipes/types'
 
 const cook = (cookedOn: string, rating: number | null): Cook => ({
@@ -44,5 +44,13 @@ describe('parseAmount', () => {
 
   it.each(['abc', '1/0', '1-2', '2 eggs'])('refuses %s', (text) => {
     expect(parseAmount(text)).toBeNaN()
+  })
+})
+
+describe('formatDate', () => {
+  it('reads the date as a local calendar day, not UTC', () => {
+    expect(formatDate('2026-12-01')).toBe(
+      new Date(2026, 11, 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+    )
   })
 })

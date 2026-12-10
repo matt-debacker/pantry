@@ -1,0 +1,133 @@
+import { BUILT_IN_UNITS } from '../../src/inventory/reference'
+import type { StockedBatch } from '../../src/inventory/types'
+import { checkRecipe, missingItems, nameMatches } from '../../src/recipes/stock'
+import type { Ingredient, Recipe } from '../../src/recipes/types'
+
+const batch = (name: string, quantity: number, unit: string): StockedBatch => ({
+  id: `${name}-${unit}`,
+  productId: name,
+  quantity,
+  unit,
+  location: 'pantry',
+  expiryDate: null,
+  createdAt: '2026-12-01T00:00:00Z',
+  product: {
+    id: name,
+    householdId: 'h1',
+    name,
+    brand: null,
+    category: 'other',
+    barcode: null,
+    packageSize: null,
+    packageUnit: null,
+    pack: null,
+  },
+})
+
+const item = (name: string, amount: number | null, unit: string | null = null): Ingredient => ({
+  name,
+  amount,
+  unit,
+  note: null,
+})
+
+const recipe = (ingredients: Ingredient[]): Recipe => ({
+  id: 'r1',
+  title: 'Test',
+  steps: [],
+  ingredients,
+  sourceUrl: null,
+  createdAt: '',
+  updatedAt: '',
+})
+
+describe('nameMatches', () => {
+  it.each([
+    ['flour', 'All-purpose flour', true],
+    ['eggs', 'Large egg', true],
+    ['olive oil', 'Extra virgin olive oil', true],
+    ['brown sugar', 'Sugar', false],
+    ['milk', 'Oat milk', true],
+    ['rice', 'Rice noodles', false],
+    ['egg', 'Egg noodles', false],
+    ['flour', 'Flour tortillas', false],
+    // A known limit until #12: the last word matching isn't enough here.
+    ['butter', 'Peanut butter', true],
+    ['flour', 'Flower pot', false],
+  ])('%s in %s: %s', (ingredient, product, expected) => {
+    expect(nameMatches(ingredient, product)).toBe(expected)
+  })
+})
+
+describe('checkRecipe', () => {
+  const stock = [
+    batch('All-purpose flour', 1, 'kg'),
+    batch('All-purpose flour', 200, 'g'),
+    batch('Egg', 3, 'count'),
+    batch('Tomato', 2, 'cans'),
+    batch('Salt', 0, 'g'),
+  ]
+  const units = BUILT_IN_UNITS
+
+  it('adds up batches across units and compares with the amount', () => {
+    const [flour, eggs, moreFlour] = checkRecipe(
+      recipe([item('flour', 500, 'g'), item('eggs', 4), item('flour', 2, 'kg')]),
+      stock,
+      units,
+    )
+    expect(flour).toMatchObject({ status: 'enough', have: 1200, matches: ['All-purpose flour'] })
+    expect(eggs).toMatchObject({ status: 'some', have: 3 })
+    // The first line already set aside 500 g of the 1200 g.
+    expect(moreFlour).toMatchObject({ status: 'some', have: 0.7 })
+  })
+
+  it('is not sure when short and some batches cannot be compared', () => {
+    const mixed = [batch('Flour', 100, 'g'), batch('Flour', 1, 'bags')]
+    const [short, enough] = checkRecipe(
+      recipe([item('flour', 500, 'g'), item('flour', 50, 'g')]),
+      mixed,
+      units,
+    )
+    expect(short).toMatchObject({ status: 'unknown', have: null })
+    expect(enough).toMatchObject({ status: 'enough', have: 100 })
+  })
+
+  it('checks a repeated ingredient against what earlier lines left', () => {
+    const [dough, dusting, more] = checkRecipe(
+      recipe([item('flour', 1000, 'g'), item('flour', 150, 'g'), item('flour', 100, 'g')]),
+      stock,
+      units,
+    )
+    expect(dough).toMatchObject({ status: 'enough', have: 1200 })
+    expect(dusting).toMatchObject({ status: 'enough', have: 200 })
+    expect(more).toMatchObject({ status: 'some', have: 50 })
+  })
+
+  it('marks missing, empty, unmeasured and unconvertible ingredients', () => {
+    const statuses = checkRecipe(
+      recipe([
+        item('basil', 1),
+        item('salt', 1, 'tsp'),
+        item('egg', null),
+        item('tomato', 400, 'g'),
+      ]),
+      stock,
+      units,
+    ).map((s) => s.status)
+    expect(statuses).toEqual(['missing', 'missing', 'unknown', 'unknown'])
+  })
+
+  it('lists missing ingredients in full and the shortfall of the rest', () => {
+    const r = recipe([
+      item('flour', 2, 'kg'),
+      item('basil', null),
+      item('egg', 1),
+      item('salt', 1, 'tsp'),
+    ])
+    expect(missingItems(r, checkRecipe(r, stock, units))).toEqual([
+      { name: 'flour', amount: 0.8, unit: 'kg', recipeId: 'r1' },
+      { name: 'basil', amount: null, unit: null, recipeId: 'r1' },
+      { name: 'salt', amount: 1, unit: 'tsp', recipeId: 'r1' },
+    ])
+  })
+})

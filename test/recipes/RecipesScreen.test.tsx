@@ -30,6 +30,8 @@ describe('RecipesScreen', () => {
     await user.type(screen.getByLabelText('Steps, one per line'), 'Mix{Enter}{Enter}Fry')
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
 
+    // Saving opens the recipe; going back lists it.
+    await user.click(await screen.findByRole('button', { name: '← Recipes' }))
     const item = await screen.findByRole('button', { name: /Pancakes/ })
     expect(within(item).getByText('Not cooked yet')).toBeInTheDocument()
     const [saved] = await store.listRecipes()
@@ -83,13 +85,14 @@ describe('RecipesScreen', () => {
     await user.type(screen.getByLabelText('Ingredient 1'), 'bread')
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
 
-    await user.click(await screen.findByRole('button', { name: /Toast/ }))
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
     expect(screen.getByLabelText('Ingredient 1')).toHaveValue('bread')
     await user.click(screen.getByRole('button', { name: 'Remove ingredient 1' }))
     await user.clear(screen.getByLabelText('Title'))
     await user.type(screen.getByLabelText('Title'), 'Dry toast')
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
-    await user.click(await screen.findByRole('button', { name: /Dry toast/ }))
+    expect(await screen.findByRole('heading', { name: 'Dry toast' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
 
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await user.click(screen.getByRole('button', { name: 'Delete recipe' }))
@@ -101,7 +104,7 @@ describe('RecipesScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'New recipe' }))
     await user.type(screen.getByLabelText('Title'), 'Soup')
     await user.dblClick(screen.getByRole('button', { name: 'Save recipe' }))
-    expect(await screen.findByRole('heading', { name: 'Recipes' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Soup' })).toBeInTheDocument()
     expect(await store.listRecipes()).toHaveLength(1)
   })
 
@@ -129,7 +132,7 @@ describe('RecipesScreen', () => {
     expect(await store.listRecipes()).toEqual([])
 
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
-    await user.click(await screen.findByRole('button', { name: /Stew/ }))
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
     vi.spyOn(window, 'confirm').mockReturnValue(false)
     await user.click(screen.getByRole('button', { name: 'Delete recipe' }))
     expect(await store.listRecipes()).toHaveLength(1)
