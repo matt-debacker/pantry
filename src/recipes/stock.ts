@@ -64,14 +64,22 @@ export function checkIngredient(
   const unit = ingredient.unit ?? 'count'
   let have = 0
   let converted = false
+  let skipped = false
   for (const batch of batches) {
     const factor = unitFactor(batch.unit, unit, units, batch.product.pack)
-    if (factor === null) continue
+    if (factor === null) {
+      skipped = true
+      continue
+    }
     have += batch.quantity * factor
     converted = true
   }
   if (!converted) return { ingredient, status: 'unknown', matches, have: null }
   have = Math.round(have * 1000) / 1000
+  // Enough from the batches that convert is enough. Short, with other batches
+  // that can't be compared (a bag in cups against grams), may still be enough.
+  if (skipped && have < ingredient.amount)
+    return { ingredient, status: 'unknown', matches, have: null }
   return { ingredient, status: have >= ingredient.amount ? 'enough' : 'some', matches, have }
 }
 

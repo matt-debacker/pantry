@@ -81,6 +81,17 @@ describe('checkRecipe', () => {
     expect(moreFlour).toMatchObject({ status: 'some', have: 0.7 })
   })
 
+  it('is not sure when short and some batches cannot be compared', () => {
+    const mixed = [batch('Flour', 100, 'g'), batch('Flour', 1, 'bags')]
+    const [short, enough] = checkRecipe(
+      recipe([item('flour', 500, 'g'), item('flour', 50, 'g')]),
+      mixed,
+      units,
+    )
+    expect(short).toMatchObject({ status: 'unknown', have: null })
+    expect(enough).toMatchObject({ status: 'enough', have: 100 })
+  })
+
   it('checks a repeated ingredient against what earlier lines left', () => {
     const [dough, dusting, more] = checkRecipe(
       recipe([item('flour', 1000, 'g'), item('flour', 150, 'g'), item('flour', 100, 'g')]),
