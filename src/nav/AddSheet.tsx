@@ -31,7 +31,16 @@ export function AddSheet({
     // Remember what had focus (the Add button) and give it back on close.
     const opener = document.activeElement as HTMLElement | null
     sheet.current?.querySelector('button')?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onClose()
+      if (e.key !== 'Tab') return
+      // Keep focus inside the sheet while it is open.
+      const buttons = [...(sheet.current?.querySelectorAll('button') ?? [])]
+      const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
+      const next = (at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length
+      e.preventDefault()
+      buttons[next]?.focus()
+    }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)

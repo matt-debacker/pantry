@@ -28,11 +28,11 @@ export function RecipesScreen({
   const [view, setView] = useState<View>(() =>
     request?.action === 'recipe' ? { name: 'add' } : { name: 'list' },
   )
-  // A new pick while this screen is already open.
+  // A new pick while this screen is already open; a half-filled new recipe is kept.
   const [handled, setHandled] = useState(request?.id)
   if (request && request.id !== handled) {
     setHandled(request.id)
-    if (request.action === 'recipe') setView({ name: 'add' })
+    if (request.action === 'recipe' && view.name !== 'add') setView({ name: 'add' })
   }
   const toList = () => setView({ name: 'list' })
 
