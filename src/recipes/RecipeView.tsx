@@ -3,8 +3,11 @@ import { formatAmount } from '../inventory/reference'
 import type { InventoryStore } from '../inventory/store'
 import type { Unit } from '../inventory/types'
 import { useInventory } from '../inventory/useInventory'
+import { Icon, type IconName } from '../ui/icons'
+import { Sheet } from '../ui/Sheet'
 import { CookForm } from './CookForm'
 import { cookSummary, formatDate } from './format'
+import { stockSummary, tintFor } from './look'
 import { checkRecipe, missingItems, type StockStatus } from './stock'
 import type { Cook, CookInput, Ingredient, Recipe, ShoppingItemInput } from './types'
 
@@ -19,6 +22,13 @@ interface Props {
   onLogCook: (input: CookInput) => Promise<boolean>
   onRemoveCook: (id: string) => void
   onAddToList: (items: ShoppingItemInput[]) => Promise<boolean>
+}
+
+const STATUS_ICONS: Record<StockStatus, IconName> = {
+  enough: 'check',
+  some: 'half',
+  unknown: 'half',
+  missing: 'cross',
 }
 
 const STATUS_TEXT: Record<StockStatus, string> = {
@@ -43,6 +53,7 @@ export function RecipeView(props: Props) {
 
   const stock = useMemo(() => checkRecipe(recipe, batches, units), [recipe, batches, units])
   const toBuy = useMemo(() => missingItems(recipe, stock), [recipe, stock])
+  const summary = loading ? null : stockSummary(stock)
 
   // What was last added, so the same items can't be added twice by a double tap
   // or a second press. A change in stock (or the recipe) allows adding again.
@@ -70,16 +81,30 @@ export function RecipeView(props: Props) {
 
   return (
     <article className="recipe-view" aria-label={recipe.title}>
-      <div className="toolbar">
-        <button type="button" onClick={props.onBack}>
-          ← Recipes
+      <div className={`recipe-band tint-${tintFor(recipe.id)}`} aria-hidden="true" />
+      <div className="detail-bar">
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Back to recipes"
+          onClick={props.onBack}
+        >
+          <Icon name="back" size={20} />
         </button>
-        <h2>{recipe.title}</h2>
-        <button type="button" onClick={props.onEdit}>
-          Edit
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Edit recipe"
+          onClick={props.onEdit}
+        >
+          <Icon name="edit" size={20} />
         </button>
       </div>
-      <p className="meta">{cookSummary(cooks)}</p>
+      <h2 className="recipe-name">{recipe.title}</h2>
+      <p className="recipe-meta">
+        {summary && <span className={`badge tone-${summary.tone}`}>{summary.text}</span>}
+        <span className="meta">{cookSummary(cooks)}</span>
+      </p>
 
       <h3>Ingredients</h3>
       {recipe.ingredients.length === 0 ? (
@@ -87,8 +112,13 @@ export function RecipeView(props: Props) {
       ) : (
         <ul className="ingredient-stock">
           {stock.map((s, index) => (
-            <li key={index} className={`stock-${s.status}`}>
-              <span>{ingredientText(s.ingredient, units)}</span>
+            <li key={index} className={loading ? 'stock-loading' : `stock-${s.status}`}>
+              {!loading && (
+                <span className="stock-icon">
+                  <Icon name={STATUS_ICONS[s.status]} size={16} />
+                </span>
+              )}
+              <span className="ingredient-text">{ingredientText(s.ingredient, units)}</span>
               <span className="stock-status" title={s.matches.join(', ')}>
                 {loading ? '…' : STATUS_TEXT[s.status]}
               </span>
@@ -119,16 +149,18 @@ export function RecipeView(props: Props) {
       {cookStatus && !logging && <p role="status">{cookStatus}</p>}
 
       {logging && (
-        <CookForm
-          recipeId={recipe.id}
-          onSubmit={async (input) => {
-            if (await props.onLogCook(input)) {
-              setLogging(false)
-              setCookStatus('Cook logged.')
-            }
-          }}
-          onCancel={() => setLogging(false)}
-        />
+        <Sheet label="Log a cook" onClose={() => setLogging(false)} className="form-sheet">
+          <CookForm
+            recipeId={recipe.id}
+            onSubmit={async (input) => {
+              if (await props.onLogCook(input)) {
+                setLogging(false)
+                setCookStatus('Cook logged.')
+              }
+            }}
+            onCancel={() => setLogging(false)}
+          />
+        </Sheet>
       )}
 
       {recipe.steps.length > 0 && (
@@ -149,16 +181,19 @@ export function RecipeView(props: Props) {
         <ul className="cook-log">
           {cooks.map((cook) => (
             <li key={cook.id}>
-              <span>
+              <span className="cook-when">
                 <strong>{formatDate(cook.cookedOn)}</strong>
                 {cook.rating !== null && (
-                  <span aria-label={`${cook.rating} of 5 stars`}> {'★'.repeat(cook.rating)}</span>
+                  <span className="cook-stars" aria-label={`${cook.rating} of 5 stars`}>
+                    {'★'.repeat(cook.rating)}
+                    <span className="stars-off">{'★'.repeat(5 - cook.rating)}</span>
+                  </span>
                 )}
               </span>
               {cook.notes && <p>{cook.notes}</p>}
               <button
                 type="button"
-                className="danger"
+                className="quiet danger-text"
                 aria-label={`Delete cook on ${formatDate(cook.cookedOn)}`}
                 onClick={() => {
                   if (window.confirm('Delete this cook from the log?')) props.onRemoveCook(cook.id)
