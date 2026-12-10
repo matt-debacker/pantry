@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import type { AddRequest } from '../nav/AddSheet'
 import type { InventoryStore } from '../inventory/store'
 import { cookSummary } from './format'
 import { RecipeForm } from './RecipeForm'
@@ -17,23 +16,12 @@ type View =
 export function RecipesScreen({
   store,
   inventory,
-  request,
 }: {
   store: RecipeStore
   inventory: InventoryStore
-  /** A pick from the Add sheet: open the new recipe form. */
-  request?: AddRequest | null
 }) {
   const recipes = useRecipes(store, inventory)
-  const [view, setView] = useState<View>(() =>
-    request?.action === 'recipe' ? { name: 'add' } : { name: 'list' },
-  )
-  // A new pick while this screen is already open.
-  const [handled, setHandled] = useState(request?.id)
-  if (request && request.id !== handled) {
-    setHandled(request.id)
-    if (request.action === 'recipe') setView({ name: 'add' })
-  }
+  const [view, setView] = useState<View>({ name: 'list' })
   const toList = () => setView({ name: 'list' })
 
   // Each recipe's cooks, newest first (listCooks is already in that order).

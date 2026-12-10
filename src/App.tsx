@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabaseAuthClient, type AuthClient } from './auth/authClient'
 import { SignInScreen } from './auth/SignInScreen'
@@ -13,7 +13,6 @@ import { InventoryScreen } from './inventory/InventoryScreen'
 import { LocalInventoryStore, type InventoryStore } from './inventory/store'
 import { SupabaseInventoryStore } from './inventory/supabaseStore'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
-import { AddSheet, type AddAction, type AddRequest } from './nav/AddSheet'
 import { TabBar, type Tab } from './nav/TabBar'
 import { RecipesScreen } from './recipes/RecipesScreen'
 import { LocalRecipeStore, type RecipeStore } from './recipes/store'
@@ -21,7 +20,7 @@ import { SupabaseRecipeStore } from './recipes/supabaseStore'
 
 /**
  * The signed-in (or browser-only) app: a screen title, the current tab's screen, and the bottom
- * tab bar with its Add sheet. `household` is the Household tab's content, when there is one.
+ * tab bar. `household` is the Household tab's content, when there is one.
  */
 function MainScreens({
   store,
@@ -35,20 +34,6 @@ function MainScreens({
   household?: ReactNode
 }) {
   const [tab, setTab] = useState<Tab>('pantry')
-  const [adding, setAdding] = useState(false)
-  // The latest Add pick, until the person moves to another tab (so it doesn't reopen on return).
-  const [request, setRequest] = useState<AddRequest | null>(null)
-  const picks = useRef(0)
-  const closeSheet = useCallback(() => setAdding(false), [])
-  const pick = (action: AddAction) => {
-    setAdding(false)
-    setTab(action === 'recipe' ? 'recipes' : 'pantry')
-    setRequest({ action, id: ++picks.current })
-  }
-  const select = (next: Tab) => {
-    setTab(next)
-    setRequest(null)
-  }
   const shown: Tab = tab === 'household' && !household ? 'pantry' : tab
   return (
     <>
@@ -56,16 +41,14 @@ function MainScreens({
         <h1>{TITLES[shown]}</h1>
         {subtitle}
       </header>
-      {shown === 'pantry' && <InventoryScreen store={store} request={request} />}
-      {shown === 'recipes' && <RecipesScreen store={recipes} inventory={store} request={request} />}
+      {shown === 'pantry' && <InventoryScreen store={store} />}
+      {shown === 'recipes' && <RecipesScreen store={recipes} inventory={store} />}
       {shown === 'household' && household}
       <TabBar
         current={shown}
         tabs={household ? ['pantry', 'recipes', 'household'] : ['pantry', 'recipes']}
-        onSelect={select}
-        onAdd={() => setAdding(true)}
+        onSelect={setTab}
       />
-      {adding && <AddSheet tab={shown} onPick={pick} onClose={closeSheet} />}
     </>
   )
 }
