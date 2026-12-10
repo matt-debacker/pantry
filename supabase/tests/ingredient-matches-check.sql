@@ -102,9 +102,26 @@ select pg_temp.expect_error(
   format($q$select cook_recipe(%L, '2026-12-01', null, null,
     '[{"ingredient_key": "flour", "product_id": "%s", "amount": 1, "unit": "bogus"}]')$q$, :'cake', pg_temp.pid('Flour')),
   'Unknown unit');
+-- A valid use first, then one that fails: the first use's cook, match and stock
+-- change are all undone, not just the failing use's.
+select pg_temp.expect_error(
+  format($q$select cook_recipe(%L, '2026-12-01', null, null,
+    '[{"ingredient_key": "sugar", "product_id": "%s", "amount": 100, "unit": "g"},
+      {"ingredient_key": "flour", "product_id": "%s", "amount": 1, "unit": "bogus"}]')$q$,
+    :'cake', pg_temp.pid('Flour'), pg_temp.pid('Flour')),
+  'Unknown unit');
+select pg_temp.expect_error(
+  format($q$select cook_recipe(%L, '2026-12-01', null, null,
+    '[{"ingredient_key": "sugar", "product_id": "%s", "amount": 100, "unit": "g"},
+      {"ingredient_key": "beans", "product_id": "%s", "amount": 1, "unit": "g"}]')$q$,
+    :'cake', pg_temp.pid('Flour'), :'b_beans'),
+  'not available');
 do $$ begin
   assert (select count(*) from cook_log) = 0, 'failed cooks log nothing';
   assert pg_temp.stock('Flour') = '2 cans, 500 g, 1 kg, 1 kg', 'failed cooks change no stock';
+  assert (select count(*) from ingredient_matches) = 1, 'failed cooks remember no matches';
+  assert not exists (select 1 from ingredient_matches where ingredient_key = 'sugar'),
+    'a use before the failing one is not remembered';
 end $$;
 
 -- 600 g of flour: the 500 g batch (soonest) empties, then 100 g (0.1 kg) comes
