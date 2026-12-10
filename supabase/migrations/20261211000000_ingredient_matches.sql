@@ -68,7 +68,9 @@ alter publication supabase_realtime add table public.ingredient_matches;
 -- Units convert with unit_factor, so kg to g and a product's pack ("1 box =
 -- 20 bags") work as in use_some; batches that don't convert are skipped, batches
 -- that reach zero are deleted, and running out of stock just stops quietly (the
--- app shows shortfalls before cooking). Internal: cook_recipe calls it.
+-- app shows shortfalls before cooking). Internal: cook_recipe calls it. It is
+-- also callable directly by signed-in users; security invoker and the household
+-- policies on batches keep it to their own household's stock.
 
 create or replace function public.use_product(
   household_id uuid,
