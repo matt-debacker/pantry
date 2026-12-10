@@ -1,4 +1,4 @@
-import { planConsumption } from '../../src/inventory/consume'
+import { planConsumption, planProductUse } from '../../src/inventory/consume'
 import { BUILT_IN_UNITS } from '../../src/inventory/reference'
 import type { Product, StockedBatch } from '../../src/inventory/types'
 
@@ -127,5 +127,27 @@ describe('planConsumption', () => {
     const loose = batch('loose', 5, 'bags', '2026-12-20')
     const box = batch('box', 2, 'boxes', '2027-01-01')
     expect(plan(loose, 8, [loose, box])).toEqual([['loose', 0]])
+  })
+})
+
+describe('planProductUse', () => {
+  it('takes from the soonest-expiring batch first, converting units', () => {
+    const batches = [
+      batch('late', 1, 'kg', '2027-01-01'),
+      batch('none', 1, 'kg', null),
+      batch('soon', 300, 'g', '2026-12-20'),
+    ]
+    const result = planProductUse(batches, 0.5, 'kg', BUILT_IN_UNITS)
+    expect(result.map((c) => [c.batch.id, c.left])).toEqual([
+      ['soon', 0],
+      ['late', 0.8],
+    ])
+  })
+
+  it('skips batches that do not convert and stops when stock runs out', () => {
+    const batches = [batch('cans', 3, 'cans', '2026-12-01'), batch('g', 100, 'g', null)]
+    expect(
+      planProductUse(batches, 1, 'kg', BUILT_IN_UNITS).map((c) => [c.batch.id, c.left]),
+    ).toEqual([['g', 0]])
   })
 })

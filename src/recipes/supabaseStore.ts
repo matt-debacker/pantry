@@ -1,7 +1,22 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { unwrap } from '../lib/supabaseError'
-import { cleanCook, cleanRecipe, cleanShoppingItem, compareCooks, type RecipeStore } from './store'
-import type { Cook, CookInput, Recipe, RecipeInput, ShoppingItemInput } from './types'
+import {
+  cleanCook,
+  cleanRecipe,
+  cleanShoppingItem,
+  cleanUses,
+  compareCooks,
+  type RecipeStore,
+} from './store'
+import type {
+  Cook,
+  CookInput,
+  CookUse,
+  IngredientMatch,
+  Recipe,
+  RecipeInput,
+  ShoppingItemInput,
+} from './types'
 
 interface IngredientRow {
   position: number
@@ -125,6 +140,38 @@ export class SupabaseRecipeStore implements RecipeStore {
     unwrap(await this.client.from('cook_log').delete().eq('id', id))
   }
 
+  async listMatches() {
+    const result = await this.client
+      .from('ingredient_matches')
+      .select('ingredient_key, product_id, updated_at')
+    return unwrap<{ ingredient_key: string; product_id: string; updated_at: string }[]>(result).map(
+      (row): IngredientMatch => ({
+        ingredientKey: row.ingredient_key,
+        productId: row.product_id,
+        updatedAt: row.updated_at,
+      }),
+    )
+  }
+
+  async cookRecipe(input: CookInput, uses: CookUse[]) {
+    const clean = cleanCook(input)
+    // One call: the cook, the matches and the stock change succeed or fail together.
+    return unwrap<string>(
+      await this.client.rpc('cook_recipe', {
+        recipe_id: clean.recipeId,
+        cooked_on: clean.cookedOn,
+        rating: clean.rating,
+        notes: clean.notes,
+        uses: cleanUses(uses).map((use) => ({
+          ingredient_key: use.ingredientKey,
+          product_id: use.productId,
+          amount: use.amount,
+          unit: use.unit,
+        })),
+      }),
+    )
+  }
+
   async addToShoppingList(items: ShoppingItemInput[]) {
     if (items.length === 0) return
     const clean = items.map(cleanShoppingItem)
@@ -143,7 +190,7 @@ export class SupabaseRecipeStore implements RecipeStore {
   subscribe(onChange: () => void) {
     // A unique name, so a second subscription (StrictMode, two screens) gets its own channel.
     const channel = this.client.channel(`recipe-changes-${crypto.randomUUID()}`)
-    for (const table of ['recipes', 'recipe_ingredients', 'cook_log']) {
+    for (const table of ['recipes', 'recipe_ingredients', 'cook_log', 'ingredient_matches']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, onChange)
     }
     channel.subscribe()
