@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { formatAmount } from '../inventory/reference'
 import type { InventoryStore } from '../inventory/store'
 import type { Unit } from '../inventory/types'
@@ -39,12 +39,29 @@ export function RecipeView(props: Props) {
   const stock = useMemo(() => checkRecipe(recipe, batches, units), [recipe, batches, units])
   const toBuy = useMemo(() => missingItems(recipe, stock), [recipe, stock])
 
+  // What was last added, so the same items can't be added twice by a double tap
+  // or a second press. A change in stock (or the recipe) allows adding again.
+  const toBuyKey = JSON.stringify(toBuy)
+  const [addedKey, setAddedKey] = useState<string | null>(null)
+  const adding = useRef(false)
+  const [busy, setBusy] = useState(false)
+
   async function addMissing() {
-    if (await props.onAddToList(toBuy)) {
-      const n = toBuy.length
-      setStatus(`Added ${n} item${n === 1 ? '' : 's'} to the shopping list.`)
+    if (adding.current) return
+    adding.current = true
+    setBusy(true)
+    try {
+      if (await props.onAddToList(toBuy)) {
+        const n = toBuy.length
+        setAddedKey(toBuyKey)
+        setStatus(`Added ${n} item${n === 1 ? '' : 's'} to the shopping list.`)
+      }
+    } finally {
+      adding.current = false
+      setBusy(false)
     }
   }
+  const alreadyAdded = addedKey === toBuyKey
 
   return (
     <article className="recipe-view" aria-label={recipe.title}>
@@ -75,11 +92,15 @@ export function RecipeView(props: Props) {
         </ul>
       )}
       <div className="actions">
-        <button type="button" disabled={loading || toBuy.length === 0} onClick={addMissing}>
-          Add missing to shopping list
+        <button
+          type="button"
+          disabled={loading || busy || alreadyAdded || toBuy.length === 0}
+          onClick={addMissing}
+        >
+          {alreadyAdded ? 'Added to shopping list' : 'Add missing to shopping list'}
         </button>
       </div>
-      {status && <p role="status">{status}</p>}
+      {status && alreadyAdded && <p role="status">{status}</p>}
 
       {recipe.steps.length > 0 && (
         <>

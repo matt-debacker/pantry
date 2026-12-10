@@ -73,7 +73,19 @@ describe('checkRecipe', () => {
     )
     expect(flour).toMatchObject({ status: 'enough', have: 1200, matches: ['All-purpose flour'] })
     expect(eggs).toMatchObject({ status: 'some', have: 3 })
-    expect(moreFlour).toMatchObject({ status: 'some', have: 1.2 })
+    // The first line already set aside 500 g of the 1200 g.
+    expect(moreFlour).toMatchObject({ status: 'some', have: 0.7 })
+  })
+
+  it('checks a repeated ingredient against what earlier lines left', () => {
+    const [dough, dusting, more] = checkRecipe(
+      recipe([item('flour', 1000, 'g'), item('flour', 150, 'g'), item('flour', 100, 'g')]),
+      stock,
+      units,
+    )
+    expect(dough).toMatchObject({ status: 'enough', have: 1200 })
+    expect(dusting).toMatchObject({ status: 'enough', have: 200 })
+    expect(more).toMatchObject({ status: 'some', have: 50 })
   })
 
   it('marks missing, empty, unmeasured and unconvertible ingredients', () => {

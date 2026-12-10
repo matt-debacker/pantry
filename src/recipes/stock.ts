@@ -67,8 +67,30 @@ export function checkIngredient(
   return { ingredient, status: have >= ingredient.amount ? 'enough' : 'some', matches, have }
 }
 
+/**
+ * Checks every ingredient. Lines are checked in order against what earlier
+ * lines left, so flour listed twice (dough and dusting) needs both amounts.
+ */
 export function checkRecipe(recipe: Recipe, stocked: StockedBatch[], units: Unit[]) {
-  return recipe.ingredients.map((i) => checkIngredient(i, stocked, units))
+  const left = new Map(stocked.map((b) => [b.id, b.quantity]))
+  return recipe.ingredients.map((ingredient) => {
+    const available = stocked.map((b) => ({ ...b, quantity: left.get(b.id) ?? 0 }))
+    const result = checkIngredient(ingredient, available, units)
+    if (result.have === null || ingredient.amount === null) return result
+    // Set aside what this line uses, in the ingredient's unit, batch by batch.
+    let need = ingredient.amount
+    const unit = ingredient.unit ?? 'count'
+    for (const batch of available) {
+      if (need <= 0) break
+      if (batch.quantity <= 0 || !nameMatches(ingredient.name, batch.product.name)) continue
+      const factor = unitFactor(batch.unit, unit, units, batch.product.pack)
+      if (factor === null) continue
+      const used = Math.min(batch.quantity, need / factor)
+      left.set(batch.id, batch.quantity - used)
+      need -= used * factor
+    }
+    return result
+  })
 }
 
 /**
