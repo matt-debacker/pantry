@@ -451,22 +451,21 @@ textarea:focus {
 }
 
 /* The scanner takes the whole screen. */
-.scanner-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
+.sheet.scanner-sheet {
+  max-width: none;
+  height: 100dvh;
   overflow-y: auto;
-  padding: var(--space-5) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));
+  border-radius: 0;
   background: var(--ink);
   color: #ffffff;
 }
 
-.scanner-overlay .scanner {
+.scanner-sheet .scanner {
   max-width: 30rem;
   margin: 0 auto;
 }
 
-.scanner-overlay button:not(.primary) {
+.scanner-sheet button:not(.primary) {
   color: var(--ink);
 }
 
