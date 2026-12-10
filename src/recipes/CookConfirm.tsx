@@ -96,7 +96,12 @@ export function CookConfirm({ recipe, batches, units, matches, onConfirm, onBack
   function skipAll() {
     const everySkipped = lines.every((l) => l.skipped)
     setChanges((c) =>
-      Object.fromEntries(lines.map((_, i) => [i, { ...c[i], skip: !everySkipped }])),
+      Object.fromEntries(
+        lines.map((_, i) => [
+          i,
+          { ...c[i], skip: !everySkipped, ...(everySkipped ? {} : { override: undefined }) },
+        ]),
+      ),
     )
   }
 
@@ -152,7 +157,7 @@ export function CookConfirm({ recipe, batches, units, matches, onConfirm, onBack
                   value={line.skipped ? SKIP : (line.productId ?? SKIP)}
                   onChange={(e) =>
                     e.target.value === SKIP
-                      ? change(index, { skip: true })
+                      ? change(index, { skip: true, override: undefined })
                       : change(index, {
                           skip: false,
                           productId: e.target.value,

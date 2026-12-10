@@ -151,6 +151,8 @@ export function RecipeView(props: Props) {
         <button
           type="button"
           className="primary"
+          // The confirm step needs the inventory; without it every line would read "nothing in stock".
+          disabled={loading}
           onClick={() => {
             setCookStatus(null)
             setDraft(null)
