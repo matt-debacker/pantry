@@ -519,6 +519,9 @@ textarea:focus {
   flex: 1;
   margin: 0;
 }
+.toolbar.end {
+  justify-content: flex-end;
+}
 
 .recipes {
   display: flex;
