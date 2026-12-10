@@ -11,16 +11,17 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       workbox: {
-        // Precache the barcode reader's .wasm too, so scanning works offline
-        // once the app is installed (iPhone Safari always uses this reader).
-        globPatterns: ['**/*.{js,css,html,wasm}'],
+        // Precache the barcode reader's .wasm too, so scanning works offline once
+        // the app is installed (iPhone Safari always uses this reader), and the
+        // Fraunces heading font.
+        globPatterns: ['**/*.{js,css,html,wasm,woff2}'],
       },
       manifest: {
         name: 'Pantry',
         short_name: 'Pantry',
         description: 'Shared household pantry, fridge and freezer tracker',
         theme_color: '#2f6b3a',
-        background_color: '#ffffff',
+        background_color: '#fbf7f0',
         display: 'standalone',
         start_url: '/',
         icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml' }],
