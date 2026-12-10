@@ -369,15 +369,18 @@ textarea:focus {
   flex: 1;
 }
 
+/* Related fields sit together on a sunken panel. */
 .item-form fieldset.pack {
   margin: 0;
-  padding: 0.5rem 0.75rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunk);
 }
 
 .item-form fieldset.pack legend {
-  font-weight: 500;
+  padding: 0;
+  font-weight: 600;
 }
 
 .app-header {
@@ -424,10 +427,21 @@ textarea:focus {
 .scanner-view {
   position: relative;
   overflow: hidden;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-lg);
   background: #000;
   aspect-ratio: 3 / 4;
   max-height: 70vh;
+}
+
+/* A rounded frame to aim at, with the rest of the picture dimmed. */
+.scanner-view::after {
+  content: '';
+  position: absolute;
+  inset: 30% 12%;
+  border: 2px solid #ffffff;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 35%);
+  pointer-events: none;
 }
 
 .scanner-view video {
@@ -438,10 +452,36 @@ textarea:focus {
 
 .scanner-view .hint {
   position: absolute;
-  inset: auto 0 0.75rem;
+  z-index: 1;
+  left: 50%;
+  bottom: var(--space-4);
   margin: 0;
-  text-align: center;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: rgb(0 0 0 / 55%);
   color: #fff;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* The scanner takes the whole screen. */
+.scanner-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow-y: auto;
+  padding: var(--space-5) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.scanner-overlay .scanner {
+  max-width: 30rem;
+  margin: 0 auto;
+}
+
+.scanner-overlay button:not(.primary) {
+  color: var(--ink);
 }
 
 .use-soon {
@@ -988,4 +1028,75 @@ button.quiet {
 
 button.quiet.danger-text {
   color: var(--danger);
+}
+
+/* A long form in a sheet scrolls, with its buttons pinned to the bottom. */
+.form-sheet {
+  max-height: calc(100dvh - var(--space-6));
+  overflow-y: auto;
+  padding-bottom: 0;
+}
+
+.sheet-footer {
+  position: sticky;
+  bottom: 0;
+  margin: 0 calc(-1 * var(--space-5));
+  padding: var(--space-3) var(--space-5) calc(var(--space-3) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+/* Segmented control: radio buttons drawn as one pill track. */
+.segmented {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.segmented legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-weight: 500;
+}
+
+.segmented-track {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
+}
+
+.item-form .segmented label {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border-radius: var(--radius-pill);
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+}
+
+.item-form .segmented label:has(input:checked) {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 3px 10px rgb(31 42 34 / 8%);
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--herb);
+  outline-offset: 2px;
 }
