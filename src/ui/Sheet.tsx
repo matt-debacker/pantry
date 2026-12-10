@@ -1,22 +1,40 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 const FOCUSABLE =
   'button, input:not([type="hidden"]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])'
 
 /** The elements Tab should visit, in order: one radio per group, as the browser does. */
 function tabStops(panel: HTMLElement): HTMLElement[] {
+  // :disabled also covers controls inside a disabled fieldset.
   const all = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (el) => !el.hasAttribute('disabled') && !el.closest('[hidden]'),
+    (el) => !el.matches(':disabled') && !el.closest('[hidden]'),
+  )
+  const radios = all.filter(
+    (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.type === 'radio',
   )
   const radioGroups = new Set<string>()
   return all.filter((el) => {
     if (!(el instanceof HTMLInputElement) || el.type !== 'radio' || !el.name) return true
-    const group = [...panel.querySelectorAll<HTMLInputElement>(`input[name="${el.name}"]`)]
+    const group = radios.filter((r) => r.name === el.name)
     const stop = group.find((r) => r.checked) ?? group[0]
     if (el !== stop || radioGroups.has(el.name)) return false
     radioGroups.add(el.name)
     return true
   })
+}
+
+/** Each open sheet's panel and the element its focus goes back to. */
+const openers = new WeakMap<Element, HTMLElement>()
+
+/**
+ * What a new sheet should give focus back to: what has focus now, or, when one sheet replaces
+ * another (scan, then Looking up, then the form), whatever the first sheet would have.
+ */
+function currentOpener(): HTMLElement | null {
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement) || active === document.body) return null
+  const owner = active.closest('[role="dialog"]')
+  return (owner && openers.get(owner)) ?? active
 }
 
 /**
@@ -40,6 +58,8 @@ export function Sheet({
   children: ReactNode
 }) {
   const sheet = useRef<HTMLDivElement>(null)
+  // Read on the first render, before an autoFocus field inside the sheet takes focus.
+  const [opener] = useState(currentOpener)
   // Read through refs so new props each render don't move focus.
   const close = useRef(onClose)
   const dismiss = useRef(closeOn)
@@ -48,12 +68,12 @@ export function Sheet({
     dismiss.current = closeOn
   })
 
-  useEffect(() => {
+  // A layout effect, so that when one sheet replaces another the old one gives focus back before
+  // the new one (or an autoFocus field in it) takes it.
+  useLayoutEffect(() => {
     const panel = sheet.current
     if (!panel) return
-    // What had focus before the sheet's own content took it (an autoFocus field, say).
-    const active = document.activeElement
-    const opener = active instanceof HTMLElement && !panel.contains(active) ? active : null
+    if (opener) openers.set(panel, opener)
     if (!panel.contains(document.activeElement)) (tabStops(panel)[0] ?? panel).focus()
 
     const onKey = (e: KeyboardEvent) => {
@@ -66,14 +86,16 @@ export function Sheet({
       const items = tabStops(panel)
       if (items.length === 0) return panel.focus()
       const at = items.indexOf(document.activeElement as HTMLElement)
-      items[(at + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus()
+      // From outside the list (the panel itself), Tab goes to the first stop, Shift+Tab the last.
+      const next = at < 0 ? (e.shiftKey ? items.length - 1 : 0) : at + (e.shiftKey ? -1 : 1)
+      items[(next + items.length) % items.length].focus()
     }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
-      opener?.focus()
+      if (opener?.isConnected) opener.focus()
     }
-  }, [])
+  }, [opener])
 
   return (
     <div className="sheet-backdrop" onClick={() => dismiss.current === 'any' && close.current()}>
