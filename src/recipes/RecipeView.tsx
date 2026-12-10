@@ -5,11 +5,20 @@ import type { Unit } from '../inventory/types'
 import { useInventory } from '../inventory/useInventory'
 import { Icon, type IconName } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
+import { CookConfirm } from './CookConfirm'
 import { CookForm } from './CookForm'
 import { cookSummary, formatDate } from './format'
 import { stockSummary, tintFor } from './look'
 import { checkRecipe, missingItems, type StockStatus } from './stock'
-import type { Cook, CookInput, Ingredient, Recipe, ShoppingItemInput } from './types'
+import type {
+  Cook,
+  CookInput,
+  CookUse,
+  Ingredient,
+  IngredientMatch,
+  Recipe,
+  ShoppingItemInput,
+} from './types'
 
 interface Props {
   recipe: Recipe
@@ -19,7 +28,10 @@ interface Props {
   inventory: InventoryStore
   onBack: () => void
   onEdit: () => void
-  onLogCook: (input: CookInput) => Promise<boolean>
+  /** Remembered ingredient-to-product matches. */
+  matches: IngredientMatch[]
+  /** Logs the cook and takes the confirmed amounts off the inventory. */
+  onCook: (input: CookInput, uses: CookUse[]) => Promise<boolean>
   onRemoveCook: (id: string) => void
   onAddToList: (items: ShoppingItemInput[]) => Promise<boolean>
 }
@@ -48,6 +60,8 @@ export function RecipeView(props: Props) {
   const { recipe, cooks, units } = props
   const { batches, loading } = useInventory(props.inventory)
   const [logging, setLogging] = useState(false)
+  // The date, rating and notes from step one, while step two (confirm) is showing.
+  const [draft, setDraft] = useState<CookInput | null>(null)
   const [cookStatus, setCookStatus] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
 
@@ -137,8 +151,11 @@ export function RecipeView(props: Props) {
         <button
           type="button"
           className="primary"
+          // The confirm step needs the inventory; without it every line would read "nothing in stock".
+          disabled={loading}
           onClick={() => {
             setCookStatus(null)
+            setDraft(null)
             setLogging(true)
           }}
         >
@@ -151,20 +168,33 @@ export function RecipeView(props: Props) {
       {logging && (
         <Sheet
           label="Log a cook"
-          onClose={() => setLogging(false)}
+          onClose={() => {
+            setLogging(false)
+            setDraft(null)
+          }}
           closeOn="buttons"
           className="form-sheet"
         >
-          <CookForm
-            recipeId={recipe.id}
-            onSubmit={async (input) => {
-              if (await props.onLogCook(input)) {
-                setLogging(false)
-                setCookStatus('Cook logged.')
-              }
-            }}
-            onCancel={() => setLogging(false)}
-          />
+          {draft ? (
+            <CookConfirm
+              recipe={recipe}
+              batches={batches}
+              units={units}
+              matches={props.matches}
+              onBack={() => setDraft(null)}
+              onConfirm={async (uses) => {
+                if (await props.onCook(draft, uses)) {
+                  setLogging(false)
+                  setDraft(null)
+                  setCookStatus('Cook logged and ingredients taken off.')
+                } else {
+                  throw new Error('Couldn’t save the cook. Try again.')
+                }
+              }}
+            />
+          ) : (
+            <CookForm recipeId={recipe.id} onNext={setDraft} onCancel={() => setLogging(false)} />
+          )}
         </Sheet>
       )}
 
