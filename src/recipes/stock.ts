@@ -21,7 +21,7 @@ export interface IngredientStock {
 }
 
 /** Lower case, single spaces, and a simple plural trimmed ("Eggs" → "egg"). */
-function words(text: string): string[] {
+export function words(text: string): string[] {
   return text
     .toLowerCase()
     .split(/[^a-z0-9]+/)

@@ -1,0 +1,191 @@
+import { planProductUse } from '../inventory/consume'
+import { unitFactor } from '../inventory/reference'
+import type { StockedBatch, Unit } from '../inventory/types'
+import { nameMatches, words } from './stock'
+import type { CookUse, Ingredient, IngredientMatch, Recipe } from './types'
+
+/**
+ * An ingredient's name as the database keys remembered matches: lower case,
+ * trimmed, runs of spaces collapsed ("  Plain  FLOUR " becomes "plain flour").
+ */
+export function ingredientKey(name: string): string {
+  return name.replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+/**
+ * What needs a look before cooking:
+ * - missing: nothing in stock to match
+ * - unconvertible: the amount's unit doesn't convert to any batch's unit, so nothing is subtracted
+ * - short: less in stock than needed; what is there is subtracted
+ * - check: several products fit the name and none was remembered
+ */
+export type LineFlag = 'missing' | 'unconvertible' | 'short' | 'check'
+
+export interface Candidate {
+  productId: string
+  name: string
+}
+
+/** The person's changes to one line of the plan. */
+export interface LineChange {
+  /** Use this product instead of the suggestion (any in-stock product). */
+  productId?: string
+  skip?: boolean
+  /** An amount in a unit that converts, for lines that can't convert or have no amount. */
+  override?: { amount: number; unit: string }
+}
+
+export interface PlanLine {
+  ingredient: Ingredient
+  key: string
+  /** The product to subtract from, or null when nothing matches. */
+  productId: string | null
+  /** In-stock products that fit by name, best first, with the remembered one (if in stock) first. */
+  candidates: Candidate[]
+  /** Where the suggestion came from; unchanged when the person swaps products. */
+  source: 'remembered' | 'name' | 'none'
+  /** Several name matches and no remembered one, and the person hasn't chosen yet. */
+  ambiguous: boolean
+  flag: LineFlag | null
+  /** To subtract, in `unit`; null when nothing is subtracted (no amount, or can't convert). */
+  amount: number | null
+  unit: string | null
+  /** In stock in `unit` (the amount's unit, even when nothing is subtracted); null when not comparable. */
+  have: number | null
+  skipped: boolean
+}
+
+type Evaluation = Pick<PlanLine, 'flag' | 'amount' | 'unit' | 'have'>
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000
+
+/**
+ * How one ingredient stands against one product's in-stock batches. `available`
+ * holds batches with what's left of them (quantity 0 or less is ignored). An
+ * override replaces the ingredient's own amount and unit. Call it again with a
+ * different product when the person swaps one in.
+ */
+export function evaluateLine(
+  ingredient: Ingredient,
+  productId: string | null,
+  available: StockedBatch[],
+  units: Unit[],
+  override?: { amount: number; unit: string },
+): Evaluation {
+  const batches = available.filter((b) => b.productId === productId && b.quantity > 0)
+  const none = { amount: null, unit: null, have: null }
+  if (productId === null || batches.length === 0) return { flag: 'missing', ...none }
+
+  const use = override && override.amount > 0 ? override : null
+  const amount = use ? use.amount : ingredient.amount
+  if (amount === null) return { flag: null, ...none }
+  // No unit means a plain count ("2 eggs").
+  const unit = use ? use.unit : (ingredient.unit ?? 'count')
+
+  let have = 0
+  let converts = false
+  for (const batch of batches) {
+    const factor = unitFactor(batch.unit, unit, units, batch.product.pack)
+    if (factor === null) continue
+    have += batch.quantity * factor
+    converts = true
+  }
+  if (!converts) return { flag: 'unconvertible', ...none }
+  have = round3(have)
+  const short = Math.round(have * 1000) < Math.round(amount * 1000)
+  return { flag: short ? 'short' : null, amount, unit, have }
+}
+
+/** Soonest expiry among a product's in-stock batches; undated last. */
+const soonest = (batches: StockedBatch[]) =>
+  batches.reduce(
+    (min, b) => (b.expiryDate && b.expiryDate < min ? b.expiryDate : min),
+    '9999-99-99',
+  )
+
+/** In-stock products whose names fit the ingredient, closest name first (fewest words, then soonest expiring). */
+function nameCandidates(name: string, inStock: StockedBatch[]): Candidate[] {
+  const byProduct = new Map<string, StockedBatch[]>()
+  for (const batch of inStock) {
+    if (!nameMatches(name, batch.product.name)) continue
+    byProduct.set(batch.productId, [...(byProduct.get(batch.productId) ?? []), batch])
+  }
+  return [...byProduct.values()]
+    .sort(
+      (a, b) =>
+        words(a[0].product.name).length - words(b[0].product.name).length ||
+        soonest(a).localeCompare(soonest(b)) ||
+        a[0].product.name.localeCompare(b[0].product.name),
+    )
+    .map((batches) => ({ productId: batches[0].productId, name: batches[0].product.name }))
+}
+
+/**
+ * Plans what cooking a recipe takes out of stock, one line per ingredient.
+ * Each ingredient gets the household's remembered product if it's still in
+ * stock, otherwise the closest name match. `changes` (by ingredient index) holds
+ * the person's swaps, skips and overrides. Lines are planned in order against
+ * what earlier lines leave, so flour listed twice needs both amounts.
+ */
+export function planCook(
+  recipe: Recipe,
+  stocked: StockedBatch[],
+  units: Unit[],
+  remembered: Map<string, string> | IngredientMatch[],
+  changes: Record<number, LineChange | undefined> = {},
+): PlanLine[] {
+  const memory = Array.isArray(remembered)
+    ? new Map(remembered.map((m) => [m.ingredientKey, m.productId]))
+    : remembered
+  const inStock = stocked.filter((b) => b.quantity > 0)
+  const left = new Map(stocked.map((b) => [b.id, b.quantity]))
+
+  return recipe.ingredients.map((ingredient, index) => {
+    const change = changes[index] ?? {}
+    const key = ingredientKey(ingredient.name)
+    const byName = nameCandidates(ingredient.name, inStock)
+    const memorized = inStock.find((b) => b.productId === memory.get(key))?.product
+    const candidates = memorized
+      ? [
+          { productId: memorized.id, name: memorized.name },
+          ...byName.filter((c) => c.productId !== memorized.id),
+        ]
+      : byName
+    const source = memorized ? 'remembered' : byName.length > 0 ? 'name' : 'none'
+    const suggested = candidates[0]?.productId ?? null
+    const productId = change.productId ?? suggested
+    const ambiguous = source === 'name' && byName.length > 1 && change.productId === undefined
+
+    const skipped = change.skip === true
+    const available = stocked.map((b) => ({ ...b, quantity: left.get(b.id) ?? 0 }))
+    const result = skipped
+      ? { flag: null, amount: null, unit: null, have: null }
+      : evaluateLine(ingredient, productId, available, units, change.override)
+    const flag = result.flag ?? (ambiguous && !skipped ? 'check' : null)
+
+    // Set aside what this line takes, so later lines see the rest.
+    if (result.amount !== null && result.unit !== null) {
+      const mine = available.filter((b) => b.productId === productId && b.quantity > 0)
+      for (const c of planProductUse(mine, result.amount, result.unit, units)) {
+        left.set(c.batch.id, c.left)
+      }
+    }
+    return { ingredient, key, productId, candidates, source, ambiguous, ...result, flag, skipped }
+  })
+}
+
+/** The cook_recipe uses for the lines to keep: matched, not skipped. */
+export function cookUses(lines: PlanLine[]): CookUse[] {
+  return lines.flatMap((line): CookUse[] =>
+    line.skipped || line.productId === null
+      ? []
+      : [
+          {
+            ingredientKey: line.key,
+            productId: line.productId,
+            amount: line.amount,
+            unit: line.unit,
+          },
+        ],
+  )
+}

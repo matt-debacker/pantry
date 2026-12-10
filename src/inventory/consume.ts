@@ -49,3 +49,36 @@ export function planConsumption(
 
   return changes
 }
+
+/**
+ * Takes an amount (in any unit that converts) off one product's batches,
+ * soonest-expiring first (undated last, then oldest), as the use_product
+ * database function does. Batches that don't convert are skipped, and running
+ * out of stock just stops. `batches` must all be the same product's.
+ */
+export function planProductUse(
+  batches: StockedBatch[],
+  amount: number,
+  unit: string,
+  units: Unit[],
+): BatchChange[] {
+  const ordered = [...batches].sort(
+    (a, b) =>
+      (a.expiryDate ?? '9999-99-99').localeCompare(b.expiryDate ?? '9999-99-99') ||
+      a.createdAt.localeCompare(b.createdAt) ||
+      a.id.localeCompare(b.id),
+  )
+  const changes: BatchChange[] = []
+  let remaining = amount
+  for (const batch of ordered) {
+    const f = unitFactor(unit, batch.unit, units, batch.product.pack)
+    if (f === null) continue
+    const wanted = remaining * f
+    if (Math.round(wanted * 1000) <= 0) break
+    const left = subtractQuantity(batch.quantity, wanted)
+    changes.push({ batch, left })
+    if (left > 0) break
+    remaining -= batch.quantity / f
+  }
+  return changes
+}
