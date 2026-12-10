@@ -35,7 +35,7 @@ export function CookForm({ recipeId, onSubmit, onCancel }: Props) {
 
   return (
     <form className="item-form cook-form" onSubmit={submit} aria-label="Log a cook" noValidate>
-      <h3>Log a cook</h3>
+      <h2>Log a cook</h2>
       <label>
         Date cooked
         <input type="date" value={cookedOn} onChange={(e) => setCookedOn(e.target.value)} />
@@ -66,7 +66,7 @@ export function CookForm({ recipeId, onSubmit, onCancel }: Props) {
           {error}
         </p>
       )}
-      <div className="actions">
+      <div className="actions sheet-footer">
         <button type="submit" className="primary" disabled={busy}>
           Save cook
         </button>

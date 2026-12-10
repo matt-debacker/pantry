@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react'
 import type { AddRequest } from '../nav/AddSheet'
 import type { InventoryStore } from '../inventory/store'
+import { useInventory } from '../inventory/useInventory'
 import { cookSummary } from './format'
+import { monogram, stockSummary, tintFor } from './look'
 import { RecipeForm } from './RecipeForm'
 import { RecipeView } from './RecipeView'
+import { checkRecipe } from './stock'
 import type { RecipeStore } from './store'
 import type { Cook, Recipe } from './types'
 import { useRecipes } from './useRecipes'
@@ -25,6 +28,7 @@ export function RecipesScreen({
   request?: AddRequest | null
 }) {
   const recipes = useRecipes(store, inventory)
+  const stocked = useInventory(inventory)
   const [view, setView] = useState<View>(() =>
     request?.action === 'recipe' ? { name: 'add' } : { name: 'list' },
   )
@@ -120,27 +124,35 @@ export function RecipesScreen({
   return (
     <>
       {error}
-      <div className="toolbar end">
-        <button type="button" className="primary" onClick={() => setView({ name: 'add' })}>
-          New recipe
-        </button>
-      </div>
       {recipes.recipes.length === 0 ? (
-        <p className="hint">No recipes yet. Add one the household cooks.</p>
+        <p className="hint">No recipes yet. Tap + to add one the household cooks.</p>
       ) : (
         <ul className="recipes">
-          {recipes.recipes.map((recipe) => (
-            <li key={recipe.id}>
-              <button
-                type="button"
-                className="recipe-link"
-                onClick={() => setView({ name: 'show', id: recipe.id })}
-              >
-                <span className="recipe-title">{recipe.title}</span>
-                <span className="meta">{cookSummary(cooksByRecipe.get(recipe.id) ?? [])}</span>
-              </button>
-            </li>
-          ))}
+          {recipes.recipes.map((recipe) => {
+            const summary = stocked.loading
+              ? null
+              : stockSummary(checkRecipe(recipe, stocked.batches, units))
+            return (
+              <li key={recipe.id}>
+                <button
+                  type="button"
+                  className="recipe-card"
+                  onClick={() => setView({ name: 'show', id: recipe.id })}
+                >
+                  <span className={`monogram tint-${tintFor(recipe.id)}`} aria-hidden="true">
+                    {monogram(recipe.title)}
+                  </span>
+                  <span className="recipe-text">
+                    <span className="recipe-title">{recipe.title}</span>
+                    {summary && (
+                      <span className={`stock-line tone-${summary.tone}`}>{summary.text}</span>
+                    )}
+                    <span className="meta">{cookSummary(cooksByRecipe.get(recipe.id) ?? [])}</span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
         </ul>
       )}
     </>

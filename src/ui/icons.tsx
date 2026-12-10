@@ -49,6 +49,21 @@ const PATHS = {
       <path d="M20 20l-4.2-4.2" />
     </>
   ),
+  back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  edit: (
+    <>
+      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
+      <path d="M13.5 6.5l4 4" />
+    </>
+  ),
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  cross: <path d="M6 6l12 12M18 6L6 18" />,
+  half: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof PATHS

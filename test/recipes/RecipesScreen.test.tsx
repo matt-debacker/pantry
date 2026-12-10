@@ -1,14 +1,14 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LocalInventoryStore } from '../../src/inventory/store'
-import { RecipesScreen } from '../../src/recipes/RecipesScreen'
+import { ScreenWithAdd } from './ScreenWithAdd'
 import { LocalRecipeStore, type RecipeStore } from '../../src/recipes/store'
 
 function setup() {
   window.localStorage.clear()
   const store = new LocalRecipeStore(window.localStorage, 'test')
   const inventory = new LocalInventoryStore(window.localStorage, 'test')
-  render(<RecipesScreen store={store} inventory={inventory} />)
+  render(<ScreenWithAdd store={store} inventory={inventory} />)
   return { store, user: userEvent.setup() }
 }
 
@@ -31,7 +31,7 @@ describe('RecipesScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
 
     // Saving opens the recipe; going back lists it.
-    await user.click(await screen.findByRole('button', { name: '← Recipes' }))
+    await user.click(await screen.findByRole('button', { name: 'Back to recipes' }))
     const item = await screen.findByRole('button', { name: /Pancakes/ })
     expect(within(item).getByText('Not cooked yet')).toBeInTheDocument()
     const [saved] = await store.listRecipes()
@@ -85,14 +85,14 @@ describe('RecipesScreen', () => {
     await user.type(screen.getByLabelText('Ingredient 1'), 'bread')
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
 
-    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit recipe' }))
     expect(screen.getByLabelText('Ingredient 1')).toHaveValue('bread')
     await user.click(screen.getByRole('button', { name: 'Remove ingredient 1' }))
     await user.clear(screen.getByLabelText('Title'))
     await user.type(screen.getByLabelText('Title'), 'Dry toast')
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
     expect(await screen.findByRole('heading', { name: 'Dry toast' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.click(screen.getByRole('button', { name: 'Edit recipe' }))
 
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await user.click(screen.getByRole('button', { name: 'Delete recipe' }))
@@ -113,7 +113,7 @@ describe('RecipesScreen', () => {
     const store = new LocalRecipeStore(window.localStorage, 'test')
     const inventory = new LocalInventoryStore(window.localStorage, 'test')
     vi.spyOn(store, 'listRecipes').mockRejectedValueOnce(new Error('Offline'))
-    render(<RecipesScreen store={store} inventory={inventory} />)
+    render(<ScreenWithAdd store={store} inventory={inventory} />)
     const user = userEvent.setup()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
@@ -132,7 +132,7 @@ describe('RecipesScreen', () => {
     expect(await store.listRecipes()).toEqual([])
 
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
-    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit recipe' }))
     vi.spyOn(window, 'confirm').mockReturnValue(false)
     await user.click(screen.getByRole('button', { name: 'Delete recipe' }))
     expect(await store.listRecipes()).toHaveLength(1)
@@ -147,7 +147,7 @@ describe('RecipesScreen', () => {
       notify = onChange
       return () => {}
     }
-    render(<RecipesScreen store={store} inventory={inventory} />)
+    render(<ScreenWithAdd store={store} inventory={inventory} />)
     expect(await screen.findByText(/No recipes yet/)).toBeInTheDocument()
 
     await store.saveRecipe(null, { title: 'Chili', steps: [], ingredients: [] })
@@ -160,7 +160,7 @@ describe('RecipesScreen', () => {
     const store = new LocalRecipeStore(window.localStorage, 'test')
     await store.saveRecipe(null, { title: 'Chili', steps: [], ingredients: [] })
     render(
-      <RecipesScreen
+      <ScreenWithAdd
         store={store}
         inventory={new LocalInventoryStore(window.localStorage, 'test')}
       />,
@@ -176,7 +176,31 @@ describe('RecipesScreen', () => {
     expect(screen.getByLabelText('4 of 5 stars')).toBeInTheDocument()
     expect(await store.listCooks()).toHaveLength(1)
 
-    await user.click(screen.getByRole('button', { name: '← Recipes' }))
+    await user.click(screen.getByRole('button', { name: 'Back to recipes' }))
     expect(await screen.findByText(/Cooked once, last on .* · 4★/)).toBeInTheDocument()
+  })
+
+  it('shows how much of each recipe is in stock on its card', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    const rice = await inventory.addProduct({ name: 'Rice', category: 'dry_goods', brand: null })
+    await inventory.addBatch({
+      productId: rice.id,
+      quantity: 2,
+      unit: 'kg',
+      location: 'pantry',
+      expiryDate: null,
+    })
+    const line = (name: string) => ({ name, amount: null, unit: null, note: null })
+    await store.saveRecipe(null, {
+      title: 'Rice bowl',
+      steps: [],
+      ingredients: [line('rice'), line('egg')],
+    })
+    render(<ScreenWithAdd store={store} inventory={inventory} />)
+    const card = await screen.findByRole('button', { name: /Rice bowl/ })
+    expect(await within(card).findByText('Have 1 of 2')).toHaveClass('tone-warn')
+    expect(within(card).getByText('RB')).toBeInTheDocument()
   })
 })
