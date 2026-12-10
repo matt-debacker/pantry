@@ -136,8 +136,6 @@ export function InventoryScreen({
           items={batches}
           units={reference.units}
           categoryLabels={categoryLabels}
-          onAdd={() => setView({ name: 'add' })}
-          onScan={() => setView({ name: 'scan' })}
           onEdit={(batch) => setView({ name: 'edit', batch })}
           onUseSome={(batch, amount) => void inventory.consume(batch, amount)}
           onUseUp={(batch) => void inventory.removeBatch(batch)}

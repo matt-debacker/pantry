@@ -27,6 +27,28 @@ const PATHS = {
       <path d="M8 9v6M11 9v6M14 9v6M16.5 9v6" />
     </>
   ),
+  fridge: (
+    <>
+      <rect x="6" y="2.5" width="12" height="19" rx="2" />
+      <path d="M6 10h12M9 6v1.5M9 13v3" />
+    </>
+  ),
+  snowflake: (
+    <path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5" />
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+  chevronDown: <path d="M6 9l6 6 6-6" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M20 20l-4.2-4.2" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof PATHS
