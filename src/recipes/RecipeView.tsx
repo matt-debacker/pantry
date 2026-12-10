@@ -149,7 +149,12 @@ export function RecipeView(props: Props) {
       {cookStatus && !logging && <p role="status">{cookStatus}</p>}
 
       {logging && (
-        <Sheet label="Log a cook" onClose={() => setLogging(false)} className="form-sheet">
+        <Sheet
+          label="Log a cook"
+          onClose={() => setLogging(false)}
+          closeOn="buttons"
+          className="form-sheet"
+        >
           <CookForm
             recipeId={recipe.id}
             onSubmit={async (input) => {
