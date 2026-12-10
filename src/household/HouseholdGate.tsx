@@ -11,9 +11,12 @@ type State =
 /** Shows the household-name screen until the person belongs to a household. */
 export function HouseholdGate({
   households,
+  header,
   children,
 }: {
   households: HouseholdClient
+  /** Shown above the loading, error and create screens; the household's own screens bring theirs. */
+  header?: ReactNode
   /** `refresh` re-checks the household, for example after renaming or leaving it. */
   children: (household: Household, refresh: () => void) => ReactNode
 }) {
@@ -69,11 +72,17 @@ export function HouseholdGate({
   useEffect(() => onAppFocus(refresh), [refresh])
 
   if (state.status === 'loading') {
-    return <p className="meta">Loading your household…</p>
+    return (
+      <>
+        {header}
+        <p className="meta">Loading your household…</p>
+      </>
+    )
   }
   if (state.status === 'error') {
     return (
       <div className="auth">
+        {header}
         <p role="alert" className="error">
           {state.message}
         </p>
@@ -91,10 +100,13 @@ export function HouseholdGate({
   }
   if (!state.household) {
     return (
-      <CreateHouseholdScreen
-        households={households}
-        onCreated={(household) => setState({ status: 'ready', household })}
-      />
+      <>
+        {header}
+        <CreateHouseholdScreen
+          households={households}
+          onCreated={(household) => setState({ status: 'ready', household })}
+        />
+      </>
     )
   }
   return <>{children(state.household, recheck)}</>

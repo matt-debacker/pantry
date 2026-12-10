@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { AddRequest } from '../nav/AddSheet'
 import { lookupBarcode, type BarcodeResult } from '../barcode/lookup'
 import { toPrefill } from '../barcode/prefill'
 import { ScannerScreen } from '../barcode/ScannerScreen'
@@ -15,11 +16,25 @@ type View =
   | { name: 'scan' }
   | { name: 'lookingUp'; barcode: string }
 
-export function InventoryScreen({ store }: { store: InventoryStore }) {
+export function InventoryScreen({
+  store,
+  request,
+}: {
+  store: InventoryStore
+  /** A pick from the Add sheet: open the scanner or the add form. */
+  request?: AddRequest | null
+}) {
   const inventory = useInventory(store)
   const { reference, products, batches, loading, error } = inventory
-  const [view, setView] = useState<View>({ name: 'list' })
+  const [view, setView] = useState<View>(() => viewFor(request))
   const toList = () => setView({ name: 'list' })
+
+  // A new pick while this screen is already open.
+  const [handled, setHandled] = useState(request?.id)
+  if (request && request.id !== handled) {
+    setHandled(request.id)
+    setView(viewFor(request))
+  }
 
   const lookingUp = view.name === 'lookingUp' ? view.barcode : null
   useEffect(() => {
@@ -130,4 +145,11 @@ export function InventoryScreen({ store }: { store: InventoryStore }) {
       )}
     </>
   )
+}
+
+/** The view an Add sheet pick opens; anything else starts on the list. */
+function viewFor(request: AddRequest | null | undefined): View {
+  if (request?.action === 'scan') return { name: 'scan' }
+  if (request?.action === 'item') return { name: 'add' }
+  return { name: 'list' }
 }

@@ -71,4 +71,17 @@ describe('App household screen', () => {
     expect(leave).toHaveBeenCalledWith('h1')
     expect(await screen.findByLabelText('Household name')).toBeInTheDocument()
   })
+
+  it('keeps the account and Sign out on the Household tab', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    expect(
+      await screen.findByText('The Smiths', { selector: '.household-name' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Household' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Household' })).toBeInTheDocument()
+    expect(screen.getByText('alex@example.com')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
+  })
 })
