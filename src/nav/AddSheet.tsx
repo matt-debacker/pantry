@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { Icon, type IconName } from '../ui/icons'
 import type { Tab } from './TabBar'
 
@@ -27,7 +27,9 @@ export function AddSheet({
   onClose: () => void
 }) {
   const sheet = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  // A layout effect, so that on a pick focus goes back to Add before the screen that opens
+  // focuses its own first field, and not after.
+  useLayoutEffect(() => {
     // Remember what had focus (the Add button) and give it back on close.
     const opener = document.activeElement as HTMLElement | null
     sheet.current?.querySelector('button')?.focus()
@@ -37,7 +39,12 @@ export function AddSheet({
       // Keep focus inside the sheet while it is open.
       const buttons = [...(sheet.current?.querySelectorAll('button') ?? [])]
       const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
-      const next = (at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length
+      const next =
+        at < 0
+          ? e.shiftKey
+            ? buttons.length - 1
+            : 0
+          : (at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length
       e.preventDefault()
       buttons[next]?.focus()
     }
