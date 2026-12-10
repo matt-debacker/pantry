@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
 import { vi } from 'vitest'
 import { AddSheet } from '../../src/nav/AddSheet'
 
@@ -57,6 +58,32 @@ describe('AddSheet', () => {
     expect(screen.getByRole('button', { name: 'New recipe' })).toHaveFocus()
     unmount()
     expect(opener).toHaveFocus()
+    opener.remove()
+  })
+
+  it('sends Shift+Tab to the last option when nothing in the sheet has focus', async () => {
+    const user = userEvent.setup()
+    render(<AddSheet tab="pantry" onPick={vi.fn()} onClose={vi.fn()} />)
+    ;(document.activeElement as HTMLElement).blur()
+    await user.tab({ shift: true })
+    expect(screen.getByRole('button', { name: 'New recipe' })).toHaveFocus()
+  })
+
+  it('leaves focus with the field the picked screen focuses', async () => {
+    function Host() {
+      const [open, setOpen] = useState(true)
+      return open ? (
+        <AddSheet tab="pantry" onPick={() => setOpen(false)} onClose={vi.fn()} />
+      ) : (
+        <input aria-label="Name" autoFocus />
+      )
+    }
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    opener.focus()
+    render(<Host />)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Add item' }))
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
     opener.remove()
   })
 })

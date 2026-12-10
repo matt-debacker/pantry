@@ -13,6 +13,8 @@
   --surface: #ffffff;
   --surface-sunk: #f3ede3;
   --line: #e6ded1;
+  /* Borders that mark a control's edge: at least 3:1 on white and oat. */
+  --line-strong: #948c7c;
   --ink: #1f2a22;
   --ink-muted: #5e665f;
   --herb: #2f6b3a;
@@ -173,7 +175,7 @@ textarea {
   width: 100%;
   min-height: 48px;
   padding: 0.5rem 0.85rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
   color: inherit;
@@ -195,8 +197,14 @@ textarea:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
+    animation: none !important;
+  }
+  button:active {
+    transform: none;
   }
 }
 
@@ -605,6 +613,9 @@ button.leave {
 .toolbar h2 {
   flex: 1;
   margin: 0;
+}
+.toolbar.end {
+  justify-content: flex-end;
 }
 
 .recipes {
