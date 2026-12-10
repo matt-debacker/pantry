@@ -60,7 +60,7 @@ describe('InventoryScreen', () => {
     await user.clear(within(form).getByLabelText('Quantity'))
     await user.type(within(form).getByLabelText('Quantity'), '500')
     await user.selectOptions(within(form).getByLabelText('Unit'), 'g')
-    await user.selectOptions(within(form).getByLabelText('Location'), 'fridge')
+    await user.click(within(form).getByRole('radio', { name: 'Fridge' }))
     await user.selectOptions(within(form).getByLabelText('Category'), 'dairy')
 
     const expected = new Date()
@@ -437,7 +437,7 @@ describe('InventoryScreen', () => {
     const form = screen.getByRole('form', { name: 'Edit Milk' })
     await user.clear(within(form).getByLabelText('Name'))
     await user.type(within(form).getByLabelText('Name'), 'Oat milk')
-    await user.selectOptions(within(form).getByLabelText('Location'), 'pantry')
+    await user.click(within(form).getByRole('radio', { name: 'Pantry' }))
     await user.click(within(form).getByRole('button', { name: 'Save changes' }))
 
     expect(await screen.findByRole('heading', { name: 'Oat milk' })).toBeInTheDocument()
@@ -463,6 +463,25 @@ describe('InventoryScreen', () => {
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     expect(within(form).getByRole('alert')).toHaveTextContent('Enter a name.')
+  })
+})
+
+describe('InventoryScreen add sheet', () => {
+  it('opens the add form in a sheet over the list that only its buttons close', async () => {
+    const { user } = await setup([rice])
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
+    const sheet = screen.getByRole('dialog', { name: 'Add item' })
+    expect(within(sheet).getByRole('radio', { name: 'Pantry' })).toBeChecked()
+    expect(screen.getByRole('heading', { name: 'Rice' })).toBeInTheDocument()
+
+    // A stray Escape or tap outside keeps what was typed.
+    await user.type(within(sheet).getByLabelText('Name'), 'Tea')
+    await user.keyboard('{Escape}')
+    await user.click(document.querySelector('.sheet-backdrop')!)
+    expect(within(sheet).getByLabelText('Name')).toHaveValue('Tea')
+
+    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog', { name: 'Add item' })).not.toBeInTheDocument()
   })
 })
 

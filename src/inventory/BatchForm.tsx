@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { defaultExpiryDate } from './dates'
 import { PackField, type PackDraft } from './PackField'
+import { LOCATION_ICONS } from './locationIcons'
+import { Icon } from '../ui/icons'
 import { UNIT_GROUPS, unitFactor, usEquivalent } from './reference'
 import {
   LOCATION_LABELS,
@@ -249,16 +251,6 @@ export function BatchForm({
 
       <div className="row">
         <label>
-          Location
-          <select value={location} onChange={(e) => setLocation(e.target.value as Location)}>
-            {LOCATIONS.map((l) => (
-              <option key={l} value={l}>
-                {LOCATION_LABELS[l]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
           Category
           <select
             value={category}
@@ -273,6 +265,25 @@ export function BatchForm({
           </select>
         </label>
       </div>
+
+      <fieldset className="segmented">
+        <legend>Location</legend>
+        <div className="segmented-track">
+          {LOCATIONS.map((l) => (
+            <label key={l}>
+              <input
+                type="radio"
+                name="location"
+                value={l}
+                checked={location === l}
+                onChange={() => setLocation(l)}
+              />
+              <Icon name={LOCATION_ICONS[l]} size={18} />
+              {LOCATION_LABELS[l]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <PackField
         value={pack}
@@ -310,7 +321,7 @@ export function BatchForm({
         </p>
       )}
 
-      <div className="actions">
+      <div className="actions sheet-footer">
         <button type="submit" className="primary">
           {initial ? 'Save changes' : 'Add item'}
         </button>

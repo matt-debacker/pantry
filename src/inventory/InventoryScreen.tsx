@@ -3,6 +3,7 @@ import type { AddRequest } from '../nav/AddSheet'
 import { lookupBarcode, type BarcodeResult } from '../barcode/lookup'
 import { toPrefill } from '../barcode/prefill'
 import { ScannerScreen } from '../barcode/ScannerScreen'
+import { Sheet } from '../ui/Sheet'
 import { BatchForm, type ScanPrefill } from './BatchForm'
 import { BatchList } from './BatchList'
 import type { InventoryStore } from './store'
@@ -81,66 +82,92 @@ export function InventoryScreen({
     )
   }
 
+  const errorLine = error && (
+    <p role="alert" className="error">
+      {error}
+    </p>
+  )
+
   return (
     <>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      {view.name === 'list' && errorLine}
+      <BatchList
+        items={batches}
+        units={reference.units}
+        categoryLabels={categoryLabels}
+        onEdit={(batch) => setView({ name: 'edit', batch })}
+        onUseSome={(batch, amount) => void inventory.consume(batch, amount)}
+        onUseUp={(batch) => void inventory.removeBatch(batch)}
+        onDelete={(batch) => void inventory.removeBatch(batch)}
+      />
 
       {view.name === 'scan' && (
-        <ScannerScreen
-          onDetected={(barcode) => setView({ name: 'lookingUp', barcode })}
-          onCancel={toList}
-        />
+        <Sheet
+          label="Scan a barcode"
+          onClose={toList}
+          closeOn="escape"
+          className="scanner-sheet"
+          handle={false}
+        >
+          {errorLine}
+          <ScannerScreen
+            onDetected={(barcode) => setView({ name: 'lookingUp', barcode })}
+            onCancel={toList}
+          />
+        </Sheet>
       )}
 
-      {view.name === 'lookingUp' && <p role="status">Looking up {view.barcode}…</p>}
+      {view.name === 'lookingUp' && (
+        <Sheet label="Looking up" onClose={toList}>
+          <p role="status">Looking up {view.barcode}…</p>
+          <button type="button" onClick={toList}>
+            Cancel
+          </button>
+        </Sheet>
+      )}
 
       {view.name === 'add' && (
-        <BatchForm
-          key={view.scan?.barcode ?? 'manual'}
-          reference={reference}
-          products={products}
-          lastUnits={lastUnits}
-          scan={view.scan}
-          onSubmit={async (form) => {
-            if (await inventory.addStock(form)) toList()
-          }}
-          onCancel={toList}
-        />
+        <Sheet label="Add item" onClose={toList} closeOn="buttons" className="form-sheet">
+          {errorLine}
+          <BatchForm
+            key={view.scan?.barcode ?? 'manual'}
+            reference={reference}
+            products={products}
+            lastUnits={lastUnits}
+            scan={view.scan}
+            onSubmit={async (form) => {
+              if (await inventory.addStock(form)) toList()
+            }}
+            onCancel={toList}
+          />
+        </Sheet>
       )}
 
       {view.name === 'edit' && (
-        <BatchForm
-          reference={reference}
-          products={products}
-          initial={{
-            name: view.batch.product.name,
-            category: view.batch.product.category,
-            quantity: view.batch.quantity,
-            unit: view.batch.unit,
-            location: view.batch.location,
-            expiryDate: view.batch.expiryDate,
-          }}
-          onSubmit={async (form) => {
-            if (await inventory.editStock(view.batch, form)) toList()
-          }}
-          onCancel={toList}
-        />
-      )}
-
-      {view.name === 'list' && (
-        <BatchList
-          items={batches}
-          units={reference.units}
-          categoryLabels={categoryLabels}
-          onEdit={(batch) => setView({ name: 'edit', batch })}
-          onUseSome={(batch, amount) => void inventory.consume(batch, amount)}
-          onUseUp={(batch) => void inventory.removeBatch(batch)}
-          onDelete={(batch) => void inventory.removeBatch(batch)}
-        />
+        <Sheet
+          label={`Edit ${view.batch.product.name}`}
+          onClose={toList}
+          closeOn="buttons"
+          className="form-sheet"
+        >
+          {errorLine}
+          <BatchForm
+            reference={reference}
+            products={products}
+            initial={{
+              name: view.batch.product.name,
+              category: view.batch.product.category,
+              quantity: view.batch.quantity,
+              unit: view.batch.unit,
+              location: view.batch.location,
+              expiryDate: view.batch.expiryDate,
+            }}
+            onSubmit={async (form) => {
+              if (await inventory.editStock(view.batch, form)) toList()
+            }}
+            onCancel={toList}
+          />
+        </Sheet>
       )}
     </>
   )

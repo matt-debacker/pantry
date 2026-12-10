@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { describeExpiry, expiryStatus, shortExpiry } from './dates'
-import { Icon, type IconName } from '../ui/icons'
+import { Icon } from '../ui/icons'
+import { LOCATION_ICONS } from './locationIcons'
 import { BatchRow } from './BatchRow'
 import {
   availableCategories,
@@ -17,7 +18,7 @@ import {
   type Filters,
   type SortKey,
 } from './pantryView'
-import { LOCATION_LABELS, LOCATIONS, type Location, type StockedBatch, type Unit } from './types'
+import { LOCATION_LABELS, LOCATIONS, type StockedBatch, type Unit } from './types'
 
 type Item = StockedBatch
 
@@ -218,7 +219,7 @@ export function BatchList({
                   >
                     <div className="row-head">
                       <span className={`tile tile-${row.locations[0]}`}>
-                        <Icon name={TILE_ICONS[row.locations[0]]} size={22} />
+                        <Icon name={LOCATION_ICONS[row.locations[0]]} size={22} />
                       </span>
                       <div className="row-main">
                         <h4>
@@ -274,11 +275,4 @@ export function BatchList({
       )}
     </section>
   )
-}
-
-/** The leading tile shows where an item lives; a product kept in several places shows the first. */
-const TILE_ICONS: Record<Location, IconName> = {
-  pantry: 'jar',
-  fridge: 'fridge',
-  freezer: 'snowflake',
 }

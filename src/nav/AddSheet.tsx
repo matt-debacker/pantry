@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef } from 'react'
 import { Icon, type IconName } from '../ui/icons'
+import { Sheet } from '../ui/Sheet'
 import type { Tab } from './TabBar'
 
 export type AddAction = 'scan' | 'item' | 'recipe'
@@ -26,35 +26,6 @@ export function AddSheet({
   onPick: (action: AddAction) => void
   onClose: () => void
 }) {
-  const sheet = useRef<HTMLDivElement>(null)
-  // A layout effect, so that on a pick focus goes back to Add before the screen that opens
-  // focuses its own first field, and not after.
-  useLayoutEffect(() => {
-    // Remember what had focus (the Add button) and give it back on close.
-    const opener = document.activeElement as HTMLElement | null
-    sheet.current?.querySelector('button')?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return onClose()
-      if (e.key !== 'Tab') return
-      // Keep focus inside the sheet while it is open.
-      const buttons = [...(sheet.current?.querySelectorAll('button') ?? [])]
-      const at = buttons.indexOf(document.activeElement as HTMLButtonElement)
-      const next =
-        at < 0
-          ? e.shiftKey
-            ? buttons.length - 1
-            : 0
-          : (at + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length
-      e.preventDefault()
-      buttons[next]?.focus()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      opener?.focus()
-    }
-  }, [onClose])
-
   const here = ACTIONS.filter((a) => a.tab === tab)
   const others = ACTIONS.filter((a) => a.tab !== tab)
   const option = ({ action, label, icon }: (typeof ACTIONS)[number]) => (
@@ -69,25 +40,15 @@ export function AddSheet({
   )
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div
-        ref={sheet}
-        className="sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Add"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="sheet-handle" aria-hidden="true" />
-        <h2>Add</h2>
-        <ul className="sheet-options">{(here.length ? here : others).map(option)}</ul>
-        {here.length > 0 && (
-          <>
-            <h3 className="overline">Also</h3>
-            <ul className="sheet-options">{others.map(option)}</ul>
-          </>
-        )}
-      </div>
-    </div>
+    <Sheet label="Add" onClose={onClose}>
+      <h2>Add</h2>
+      <ul className="sheet-options">{(here.length ? here : others).map(option)}</ul>
+      {here.length > 0 && (
+        <>
+          <h3 className="overline">Also</h3>
+          <ul className="sheet-options">{others.map(option)}</ul>
+        </>
+      )}
+    </Sheet>
   )
 }
