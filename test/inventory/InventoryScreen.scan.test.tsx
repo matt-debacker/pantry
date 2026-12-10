@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { defaultExpiryDate } from '../../src/inventory/dates'
-import { InventoryScreen } from '../../src/inventory/InventoryScreen'
+import { ScreenWithAdd } from './ScreenWithAdd'
 import { LocalInventoryStore } from '../../src/inventory/store'
 
 // The real scanner needs a camera; this one "scans" whatever code the test types.
@@ -22,7 +22,7 @@ function offRespond(body: unknown) {
 
 async function scan(user: ReturnType<typeof userEvent.setup>, code: string) {
   ;(window as { nextCode?: string }).nextCode = code
-  await user.click(screen.getByRole('button', { name: 'Scan' }))
+  await user.click(screen.getByRole('button', { name: 'Open scanner' }))
   await user.click(screen.getByRole('button', { name: 'Fake scan' }))
   return screen.findByRole('form', { name: 'Add item' })
 }
@@ -30,7 +30,7 @@ async function scan(user: ReturnType<typeof userEvent.setup>, code: string) {
 async function setup() {
   window.localStorage.clear()
   const store = new LocalInventoryStore(window.localStorage, 'scan-test')
-  render(<InventoryScreen store={store} />)
+  render(<ScreenWithAdd store={store} />)
   await screen.findByText(/Nothing here yet/)
   return { store, user: userEvent.setup() }
 }
@@ -169,7 +169,7 @@ describe('InventoryScreen scanning', () => {
   it('adds to the other item when a scanned name is changed to it', async () => {
     offRespond({ status: 0 })
     const { store, user } = await setup()
-    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    await user.click(screen.getByRole('button', { name: 'Open add form' }))
     let form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'Honey')
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
@@ -195,7 +195,7 @@ describe('InventoryScreen scanning', () => {
   it('attaches a scanned code to an item already added by name', async () => {
     offRespond({ status: 0 })
     const { store, user } = await setup()
-    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    await user.click(screen.getByRole('button', { name: 'Open add form' }))
     let form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'Rice')
     await user.click(within(form).getByRole('button', { name: 'Add item' }))

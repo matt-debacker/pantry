@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { InventoryScreen } from '../../src/inventory/InventoryScreen'
+import { ScreenWithAdd } from './ScreenWithAdd'
 import { LocalInventoryStore } from '../../src/inventory/store'
 import type { StockForm } from '../../src/inventory/useInventory'
 
@@ -16,7 +16,7 @@ async function setup(seed: ItemInput[] = []) {
       (await store.addProduct({ name, category, brand: null }))
     await store.addBatch({ ...batch, productId: product.id })
   }
-  render(<InventoryScreen store={store} />)
+  render(<ScreenWithAdd store={store} />)
   return { store, user: userEvent.setup() }
 }
 
@@ -54,7 +54,7 @@ describe('InventoryScreen', () => {
     const { store, user } = await setup()
     expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    await user.click(screen.getByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'Yogurt')
     await user.clear(within(form).getByLabelText('Quantity'))
@@ -96,7 +96,7 @@ describe('InventoryScreen', () => {
 
   it('adds a second batch to the existing product instead of a duplicate', async () => {
     const { store, user } = await setup([rice])
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'rice')
     expect(within(form).getByLabelText('Category')).toHaveValue('dry_goods')
@@ -110,7 +110,7 @@ describe('InventoryScreen', () => {
 
   it('offers inventory units grouped by kind', async () => {
     const { user } = await setup()
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const picker = screen.getByLabelText('Unit')
     const groups = picker.querySelectorAll('optgroup')
     expect([...groups].map((g) => g.label)).toEqual(['Count', 'Weight', 'Volume'])
@@ -139,7 +139,7 @@ describe('InventoryScreen', () => {
   it('defaults a known product to the unit of its newest batch', async () => {
     const tea = { ...rice, name: 'Tea', unit: 'bags', category: 'beverages' }
     const { user } = await setup([tea])
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     expect(within(form).getByLabelText('Unit')).toHaveValue('count')
     await user.type(within(form).getByLabelText('Name'), 'tea')
@@ -152,7 +152,7 @@ describe('InventoryScreen', () => {
   it('keeps a unit the user picked when the name matches a product', async () => {
     const tea = { ...rice, name: 'Tea', unit: 'bags', category: 'beverages' }
     const { user } = await setup([tea])
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.selectOptions(within(form).getByLabelText('Unit'), 'boxes')
     await user.type(within(form).getByLabelText('Name'), 'Tea')
@@ -161,7 +161,7 @@ describe('InventoryScreen', () => {
 
   it('prefers a filled-in pack over the unit a product was last stocked in', async () => {
     const { user } = await setup([{ ...rice, name: 'Tea', unit: 'count' }])
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('holds'), '50')
     await user.type(within(form).getByLabelText('Name'), 'Tea')
@@ -177,8 +177,8 @@ describe('InventoryScreen', () => {
       pack: { unit: 'boxes', amount: 10, contentsUnit: 'pods' },
     })
     cleanup()
-    render(<InventoryScreen store={store} />)
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    render(<ScreenWithAdd store={store} />)
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'Coffee')
     expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
@@ -186,7 +186,7 @@ describe('InventoryScreen', () => {
 
   it('saves, shows and changes what one package of a product holds', async () => {
     const { store, user } = await setup()
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     let form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'Tea')
     await user.type(within(form).getByLabelText('holds'), '20')
@@ -199,7 +199,7 @@ describe('InventoryScreen', () => {
     })
 
     // Adding it again shows the saved pack; clearing the amount removes it.
-    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    await user.click(screen.getByRole('button', { name: 'Open add form' }))
     form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'tea')
     expect(within(form).getByLabelText('holds')).toHaveValue(20)
@@ -215,7 +215,7 @@ describe('InventoryScreen', () => {
     await store.updateProduct(tea.id, { pack: { unit: 'boxes', amount: 20, contentsUnit: 'bags' } })
     // Reload so the screen reads the updated product.
     cleanup()
-    render(<InventoryScreen store={store} />)
+    render(<ScreenWithAdd store={store} />)
 
     const batch = await openBatch(user, 'Tea, 2 bags')
     await user.click(within(batch).getByRole('button', { name: 'Edit' }))
@@ -226,7 +226,7 @@ describe('InventoryScreen', () => {
 
   it('counts the batch in packs once a pack is filled in', async () => {
     const { store, user } = await setup()
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'Tea')
     expect(within(form).getByLabelText('Unit')).toHaveValue('count')
@@ -244,7 +244,7 @@ describe('InventoryScreen', () => {
 
   it('keeps packs as the unit when the pack is filled in before the name', async () => {
     const { user } = await setup()
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('holds'), '50')
     await user.type(within(form).getByLabelText('Name'), 'Tea')
@@ -256,7 +256,7 @@ describe('InventoryScreen', () => {
 
   it('keeps a picked unit when a pack is filled in', async () => {
     const { user } = await setup()
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.selectOptions(within(form).getByLabelText('Unit'), 'bags')
     await user.type(within(form).getByLabelText('holds'), '50')
@@ -265,7 +265,7 @@ describe('InventoryScreen', () => {
 
   it('refuses a package that holds itself or nothing', async () => {
     const { user } = await setup()
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'Tea')
     await user.type(within(form).getByLabelText('holds'), '0')
@@ -286,10 +286,10 @@ describe('InventoryScreen', () => {
     const pack = { unit: 'boxes', amount: 10, contentsUnit: 'pods' }
     // The local store has no shared catalogue, so make this product look shared.
     await store.updateProduct(shared.id, { householdId: null, pack } as never)
-    render(<InventoryScreen store={store} />)
+    render(<ScreenWithAdd store={store} />)
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('holds'), '0')
     await user.type(within(form).getByLabelText('Name'), 'Coffee')
@@ -300,7 +300,7 @@ describe('InventoryScreen', () => {
     expect((await store.listProducts())[0].pack).toEqual(pack)
 
     // Moving on from the shared name doesn't carry its pack to a new product.
-    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    await user.click(screen.getByRole('button', { name: 'Open add form' }))
     const next = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(next).getByLabelText('Name'), 'Coffee')
     await user.type(within(next).getByLabelText('Name'), ' beans')
@@ -312,10 +312,10 @@ describe('InventoryScreen', () => {
     const store = new LocalInventoryStore(window.localStorage, 'test')
     const shared = await store.addProduct({ name: 'Salt', category: 'dry_goods', brand: null })
     await store.updateProduct(shared.id, { householdId: null } as never)
-    render(<InventoryScreen store={store} />)
+    render(<ScreenWithAdd store={store} />)
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('holds'), '50')
     await user.type(within(form).getByLabelText('Name'), 'Salt')
@@ -325,7 +325,7 @@ describe('InventoryScreen', () => {
 
   it('refuses a package size for units that already convert', async () => {
     const { user } = await setup()
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'Flour')
     await user.selectOptions(within(form).getByLabelText('Each'), 'kg')
@@ -366,7 +366,7 @@ describe('InventoryScreen', () => {
     await store.updateProduct(tea.id, { pack: { unit: 'boxes', amount: 50, contentsUnit: 'bags' } })
     // Reload so the screen reads the updated product.
     cleanup()
-    render(<InventoryScreen store={store} />)
+    render(<ScreenWithAdd store={store} />)
 
     const batch = await openBatch(user, 'Tea, 1 box (50 bags)')
     await user.click(within(batch).getByRole('button', { name: 'Used some' }))
@@ -459,7 +459,7 @@ describe('InventoryScreen', () => {
 
   it('rejects an empty name', async () => {
     const { user } = await setup()
-    await user.click(await screen.findByRole('button', { name: 'Add item' }))
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     expect(within(form).getByRole('alert')).toHaveTextContent('Enter a name.')
@@ -529,7 +529,7 @@ describe('InventoryScreen pantry view', () => {
       sort: 'name',
     })
     cleanup()
-    render(<InventoryScreen store={new LocalInventoryStore(window.localStorage, 'test')} />)
+    render(<ScreenWithAdd store={new LocalInventoryStore(window.localStorage, 'test')} />)
     expect(await screen.findByRole('button', { name: /^Freezer/ })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -569,6 +569,16 @@ describe('InventoryScreen pantry view', () => {
     expect(within(strip).queryAllByRole('listitem')).toHaveLength(0)
   })
 
+  it('shows where each item lives and badges only urgent expiry dates', async () => {
+    await setup([{ ...milk, expiryDate: daysFromNow(1) }, rice])
+    const dairy = await screen.findByRole('region', { name: 'Dairy' })
+    expect(dairy.querySelector('.tile-fridge')).not.toBeNull()
+    expect(within(dairy).getByText('Tomorrow')).toHaveClass('badge', 'expiry-soon')
+    const dry = screen.getByRole('region', { name: 'Dry goods' })
+    expect(dry.querySelector('.tile-pantry')).not.toBeNull()
+    expect(dry.querySelector('.badge')).toBeNull()
+  })
+
   it('opens the product in the list when a Use soon entry is tapped', async () => {
     const { user } = await setup([{ ...milk, expiryDate: daysFromNow(1) }, cheese])
     await user.click(await screen.findByRole('button', { name: /^Pantry/ }))
@@ -598,7 +608,7 @@ describe('InventoryScreen pantry view', () => {
       location: 'pantry',
       expiryDate: null,
     })
-    render(<InventoryScreen store={store} />)
+    render(<ScreenWithAdd store={store} />)
     expect(await screen.findByRole('heading', { name: 'Rice' })).toBeInTheDocument()
   })
 })

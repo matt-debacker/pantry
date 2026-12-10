@@ -1,0 +1,22 @@
+import { useState } from 'react'
+import { InventoryScreen } from '../../src/inventory/InventoryScreen'
+import type { InventoryStore } from '../../src/inventory/store'
+import type { AddRequest } from '../../src/nav/AddSheet'
+
+/** The Pantry screen with stand-ins for the Add sheet's Add item and Scan barcode picks. */
+export function ScreenWithAdd({ store }: { store: InventoryStore }) {
+  const [request, setRequest] = useState<AddRequest | null>(null)
+  const pick = (action: AddRequest['action']) =>
+    setRequest((prev) => ({ action, id: (prev?.id ?? 0) + 1 }))
+  return (
+    <>
+      <button type="button" onClick={() => pick('item')}>
+        Open add form
+      </button>
+      <button type="button" onClick={() => pick('scan')}>
+        Open scanner
+      </button>
+      <InventoryScreen store={store} request={request} />
+    </>
+  )
+}

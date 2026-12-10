@@ -57,7 +57,9 @@ export function BatchRow({
         <span className="meta">
           {LOCATION_LABELS[item.location]} · {categoryLabel}
         </span>
-        <span className={`expiry expiry-${status}`}>{describeExpiry(item.expiryDate)}</span>
+        <span className={status === 'ok' || status === 'none' ? 'meta' : `badge expiry-${status}`}>
+          {describeExpiry(item.expiryDate)}
+        </span>
       </div>
 
       {mode === 'using' && (
@@ -114,16 +116,20 @@ export function BatchRow({
 
       {mode === 'idle' && (
         <div className="batch-actions">
-          <button type="button" onClick={() => setMode('using')}>
+          <button type="button" className="quiet" onClick={() => setMode('using')}>
             Used some
           </button>
-          <button type="button" onClick={() => onUseUp(item)}>
+          <button type="button" className="quiet" onClick={() => onUseUp(item)}>
             Used it up
           </button>
-          <button type="button" onClick={() => onEdit(item)}>
+          <button type="button" className="quiet" onClick={() => onEdit(item)}>
             Edit
           </button>
-          <button type="button" onClick={() => setMode('confirmDelete')}>
+          <button
+            type="button"
+            className="quiet danger-text"
+            onClick={() => setMode('confirmDelete')}
+          >
             Delete
           </button>
         </div>

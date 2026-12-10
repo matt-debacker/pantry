@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { describeExpiry, expiryStatus, shortExpiry } from './dates'
+import { Icon, type IconName } from '../ui/icons'
 import { BatchRow } from './BatchRow'
 import {
   availableCategories,
@@ -16,7 +17,7 @@ import {
   type Filters,
   type SortKey,
 } from './pantryView'
-import { LOCATION_LABELS, LOCATIONS, type StockedBatch, type Unit } from './types'
+import { LOCATION_LABELS, LOCATIONS, type Location, type StockedBatch, type Unit } from './types'
 
 type Item = StockedBatch
 
@@ -25,8 +26,6 @@ interface Props {
   units: Unit[]
   /** Category code to label, in the seeded order. */
   categoryLabels: Record<string, string>
-  onAdd: () => void
-  onScan: () => void
   onEdit: (item: Item) => void
   onUseSome: (item: Item, amount: number) => void
   onUseUp: (item: Item) => void
@@ -37,8 +36,6 @@ export function BatchList({
   items,
   units,
   categoryLabels,
-  onAdd,
-  onScan,
   onEdit,
   onUseSome,
   onUseUp,
@@ -86,7 +83,8 @@ export function BatchList({
 
   return (
     <section aria-label="Inventory">
-      <div className="toolbar">
+      <div className="search">
+        <Icon name="search" size={20} />
         <input
           type="search"
           placeholder="Search items"
@@ -94,12 +92,6 @@ export function BatchList({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <button type="button" onClick={onScan}>
-          Scan
-        </button>
-        <button type="button" className="primary" onClick={onAdd}>
-          Add item
-        </button>
       </div>
 
       {soon.length > 0 && (
@@ -111,7 +103,13 @@ export function BatchList({
               aria-expanded={soonOpen}
               onClick={() => setSoonOpen(!soonOpen)}
             >
-              Use soon ({soon.length}) {soonOpen ? '▾' : '▸'}
+              <span className="soon-icon">
+                <Icon name="clock" size={22} />
+              </span>
+              Use soon ({soon.length})
+              <span className="chevron">
+                <Icon name="chevronDown" size={20} />
+              </span>
             </button>
           </h3>
           {soonOpen && (
@@ -132,7 +130,7 @@ export function BatchList({
                     <span className="meta">
                       {row.locations.map((l) => LOCATION_LABELS[l]).join(', ')}
                     </span>
-                    <span className={`expiry expiry-${expiryStatus(row.soonest)}`}>
+                    <span className={`badge expiry-${expiryStatus(row.soonest)}`}>
                       {describeExpiry(row.soonest)}
                     </span>
                   </button>
@@ -181,7 +179,11 @@ export function BatchList({
 
       {sections.length === 0 ? (
         <div className="empty">
-          <p>{items.length === 0 ? 'Nothing here yet. Add your first item.' : 'No items match.'}</p>
+          <p>
+            {items.length === 0
+              ? 'Nothing here yet. Tap + to scan a barcode or add your first item.'
+              : 'No items match.'}
+          </p>
           {items.length > 0 && filtered && (
             <button
               type="button"
@@ -201,7 +203,7 @@ export function BatchList({
             className="category"
             aria-label={labelOf(section.category)}
           >
-            <h3>
+            <h3 className="overline">
               {labelOf(section.category)} · {section.rows.length}
             </h3>
             <ul className="groups">
@@ -209,32 +211,43 @@ export function BatchList({
                 const open = expanded === row.productId
                 const status = expiryStatus(row.soonest)
                 return (
-                  <li key={row.productId} id={`row-${row.productId}`} className="group">
+                  <li
+                    key={row.productId}
+                    id={`row-${row.productId}`}
+                    className={open ? 'group open' : 'group'}
+                  >
                     <div className="row-head">
-                      <h4>
-                        <button
-                          type="button"
-                          className="row-toggle"
-                          aria-expanded={open}
-                          onClick={() => setExpanded(open ? null : row.productId)}
-                        >
-                          {row.name}
-                        </button>
-                      </h4>
+                      <span className={`tile tile-${row.locations[0]}`}>
+                        <Icon name={TILE_ICONS[row.locations[0]]} size={22} />
+                      </span>
+                      <div className="row-main">
+                        <h4>
+                          <button
+                            type="button"
+                            className="row-toggle"
+                            aria-expanded={open}
+                            onClick={() => setExpanded(open ? null : row.productId)}
+                          >
+                            {row.name}
+                          </button>
+                        </h4>
+                        <div className="row-meta">
+                          {(filters.location === 'all' || row.locations.length > 1) && (
+                            <span className="meta">
+                              {row.locations.map((l) => LOCATION_LABELS[l]).join(', ')}
+                            </span>
+                          )}
+                          {row.batches.length > 1 && (
+                            <span className="meta">{row.batches.length} batches</span>
+                          )}
+                          {row.soonest && (
+                            <span className={status === 'ok' ? 'meta' : `badge expiry-${status}`}>
+                              {shortExpiry(row.soonest)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                       <span className="qty">{rowAmount(row, units)}</span>
-                      {row.batches.length > 1 && (
-                        <span className="meta">{row.batches.length} batches</span>
-                      )}
-                      {(filters.location === 'all' || row.locations.length > 1) && (
-                        <span className="meta">
-                          {row.locations.map((l) => LOCATION_LABELS[l]).join(', ')}
-                        </span>
-                      )}
-                      {row.soonest && (
-                        <span className={`expiry expiry-${status}`}>
-                          {shortExpiry(row.soonest)}
-                        </span>
-                      )}
                     </div>
                     {open && (
                       <ul className="batches">
@@ -261,4 +274,11 @@ export function BatchList({
       )}
     </section>
   )
+}
+
+/** The leading tile shows where an item lives; a product kept in several places shows the first. */
+const TILE_ICONS: Record<Location, IconName> = {
+  pantry: 'jar',
+  fridge: 'fridge',
+  freezer: 'snowflake',
 }
