@@ -1,6 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
 import App from '../src/App'
+
+// The real scanner needs a camera.
+vi.mock('../src/barcode/ScannerScreen', () => ({
+  ScannerScreen: () => <p>Fake scanner</p>,
+}))
 
 describe('App', () => {
   it('renders the app heading', () => {
@@ -63,5 +69,22 @@ describe('App tab bar', () => {
     await user.click(screen.getByRole('button', { name: 'New recipe' }))
     expect(screen.getByRole('button', { name: 'Recipes' })).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByLabelText('Title')).toBeInTheDocument()
+  })
+
+  it('opens the scanner from the Add sheet and keeps a half-filled add form on a second pick', async () => {
+    window.localStorage.clear()
+    render(<App />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await user.click(screen.getByRole('button', { name: 'Scan barcode' }))
+    expect(await screen.findByText('Fake scanner')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    await user.type(await screen.findByLabelText('Name'), 'Oats')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    const sheet = screen.getByRole('dialog', { name: 'Add' })
+    await user.click(within(sheet).getByRole('button', { name: 'Add item' }))
+    expect(screen.getByLabelText('Name')).toHaveValue('Oats')
   })
 })

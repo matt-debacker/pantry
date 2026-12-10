@@ -29,11 +29,12 @@ export function InventoryScreen({
   const [view, setView] = useState<View>(() => viewFor(request))
   const toList = () => setView({ name: 'list' })
 
-  // A new pick while this screen is already open.
+  // A new pick while this screen is already open. Picking Add item again keeps a half-filled
+  // add form; any other pick starts what was asked for.
   const [handled, setHandled] = useState(request?.id)
   if (request && request.id !== handled) {
     setHandled(request.id)
-    setView(viewFor(request))
+    if (!(request.action === 'item' && view.name === 'add')) setView(viewFor(request))
   }
 
   const lookingUp = view.name === 'lookingUp' ? view.barcode : null

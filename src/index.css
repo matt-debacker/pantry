@@ -46,6 +46,9 @@
   --shadow-raised: 0 6px 20px rgb(31 42 34 / 10%);
   --shadow-bar: 0 -2px 12px rgb(31 42 34 / 8%);
 
+  /* Space kept free under the content for the bottom tab bar. */
+  --tab-bar-space: 104px;
+
   font-family: var(--font-sans);
   line-height: 1.5;
   color: var(--ink);
@@ -64,8 +67,8 @@ body {
 .app {
   max-width: 40rem;
   margin: 0 auto;
-  /* Room for the bottom tab bar. */
-  padding: var(--space-6) var(--space-5) calc(104px + env(safe-area-inset-bottom));
+  /* Room for the bottom tab bar (about 72px tall) plus a gap. */
+  padding: var(--space-6) var(--space-5) calc(var(--tab-bar-space) + env(safe-area-inset-bottom));
 }
 
 h1,
@@ -182,7 +185,6 @@ select:focus,
 textarea:focus {
   border-color: var(--herb);
   box-shadow: 0 0 0 3px var(--herb-soft);
-  outline: none;
 }
 
 .error {
@@ -630,14 +632,13 @@ textarea:focus {
   color: var(--honey);
 }
 
-.star[aria-pressed='true'] {
-  border-color: var(--honey);
-  background: none;
-}
-
 .star[aria-pressed] {
   border-color: transparent;
   background: none;
+}
+
+.star[aria-pressed='true'] {
+  border-color: var(--honey);
 }
 
 /* Screen title, with the household name under it. */

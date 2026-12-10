@@ -178,8 +178,7 @@ export default function App({
                 recipes={activeRecipes}
                 subtitle={<p className="household-name">{household.name}</p>}
                 household={
-                  settings &&
-                  userId && (
+                  settings && userId ? (
                     <>
                       <HouseholdScreen
                         household={household}
@@ -190,7 +189,7 @@ export default function App({
                       />
                       {signOut}
                     </>
-                  )
+                  ) : null
                 }
               />
             )
