@@ -133,6 +133,22 @@ describe('RecipeView', () => {
     )
   })
 
+  it('asks for an amount on a line with none, and drops it when another product is picked', async () => {
+    const { props, user } = await setup([], {
+      ...recipe,
+      ingredients: [{ name: 'flour', amount: null, unit: null, note: null }],
+    })
+    await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    const amount = screen.getByLabelText('Amount to take off for flour')
+    await user.type(amount, '0.5')
+    expect(amount).toHaveValue(0.5)
+    await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
+    expect(props.onCook.mock.calls[0][1]).toEqual([
+      { ingredientKey: 'flour', productId: expect.any(String), amount: 0.5, unit: 'cups' },
+    ])
+  })
+
   it('keeps the confirm step open and says so when saving fails', async () => {
     const { props, user } = await setup()
     props.onCook.mockResolvedValueOnce(false)

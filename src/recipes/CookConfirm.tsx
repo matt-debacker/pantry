@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { compareByExpiry } from '../inventory/dates'
 import { formatAmount } from '../inventory/reference'
 import type { StockedBatch, Unit } from '../inventory/types'
 import { cookUses, planCook, type LineChange, type PlanLine } from './matching'
@@ -14,6 +15,37 @@ interface Props {
 }
 
 const SKIP = ''
+
+/**
+ * An amount to take off, for lines that have none of their own. It keeps what was
+ * typed itself (so "0." survives) and reports only amounts above 0. Keyed by
+ * product, so picking another product starts it empty, as the plan does.
+ */
+function AmountField(props: {
+  name: string
+  unit: string
+  onChange: (amount: number | null) => void
+}) {
+  const [text, setText] = useState('')
+  return (
+    <label>
+      Amount to take off ({props.unit})
+      <input
+        type="number"
+        inputMode="decimal"
+        min="0"
+        step="any"
+        value={text}
+        aria-label={`Amount to take off for ${props.name}`}
+        onChange={(e) => {
+          setText(e.target.value)
+          const amount = Number(e.target.value)
+          props.onChange(e.target.value && amount > 0 ? amount : null)
+        }}
+      />
+    </label>
+  )
+}
 
 /** What to tell the person about one line, or null when it needs no comment. */
 function lineNote(line: PlanLine, units: Unit[]): string | null {
@@ -68,9 +100,17 @@ export function CookConfirm({ recipe, batches, units, matches, onConfirm, onBack
     )
   }
 
-  /** The unit an override is entered in: the unit of the chosen product's soonest batch. */
+  /** The unit an override is entered in: the unit of the chosen product's soonest-expiring batch. */
   function overrideUnit(line: PlanLine) {
-    return batches.find((b) => b.productId === line.productId && b.quantity > 0)?.unit ?? 'count'
+    const first = batches
+      .filter((b) => b.productId === line.productId && b.quantity > 0)
+      .sort((a, b) => compareByExpiry(a, b) || a.createdAt.localeCompare(b.createdAt))[0]
+    return first?.unit ?? 'count'
+  }
+
+  /** The unit's name for labels, such as "cups" or "g". */
+  function unitLabel(code: string) {
+    return units.find((u) => u.code === code)?.label ?? code
   }
 
   async function confirm() {
@@ -134,25 +174,16 @@ export function CookConfirm({ recipe, batches, units, matches, onConfirm, onBack
                 </span>
               )}
               {needsAmount && (
-                <label>
-                  Amount to take off ({formatAmount(1, overrideUnit(line), units).slice(2)})
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    step="any"
-                    aria-label={`Amount to take off for ${line.ingredient.name}`}
-                    onChange={(e) => {
-                      const amount = Number(e.target.value)
-                      change(index, {
-                        override:
-                          e.target.value && amount > 0
-                            ? { amount, unit: overrideUnit(line) }
-                            : undefined,
-                      })
-                    }}
-                  />
-                </label>
+                <AmountField
+                  key={line.productId}
+                  name={line.ingredient.name}
+                  unit={unitLabel(overrideUnit(line))}
+                  onChange={(amount) =>
+                    change(index, {
+                      override: amount ? { amount, unit: overrideUnit(line) } : undefined,
+                    })
+                  }
+                />
               )}
               {note && <p className="hint">{note}</p>}
             </li>
