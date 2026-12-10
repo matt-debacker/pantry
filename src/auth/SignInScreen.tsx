@@ -103,14 +103,14 @@ export function SignInScreen({ auth }: { auth: AuthClient }) {
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
-        <button type="submit" className="primary" disabled={busy}>
+        <button type="submit" className="primary wide" disabled={busy}>
           Email me a sign-in link
         </button>
       </form>
       <p className="divider">or</p>
       <button
         type="button"
-        className="google"
+        className="google wide"
         disabled={busy}
         onClick={() =>
           void attempt(() => auth.signInWithGoogle(), 'Could not start Google sign-in')

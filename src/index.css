@@ -383,14 +383,27 @@ textarea:focus {
   align-items: center;
 }
 
+/* Sign-in, invites and creating a household: one white card on the oat page. */
 .auth {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
 
 .auth h2 {
   margin: 0;
+}
+
+.auth p {
+  margin: 0;
+}
+
+button.wide {
+  width: 100%;
 }
 
 .divider {
@@ -399,9 +412,94 @@ textarea:focus {
   color: var(--ink-muted);
 }
 
+/* Household tab. */
+.household h3 {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: 1.25rem;
+}
+
+.household-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.household-bar h2 {
+  margin: 0;
+}
+
+.household-bar label {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-weight: 500;
+}
+
+.members,
+.invites {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.members li,
+.invites li {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.members li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--herb-soft);
+  color: var(--herb);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.invites .actions {
+  gap: 0;
+  margin: var(--space-1) calc(-1 * var(--space-2)) 0;
+}
+
+.invite-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunk);
+}
+
 .invite-link {
+  flex: 1 1 12rem;
+  margin: 0;
   overflow-wrap: anywhere;
   user-select: all;
+  font-size: 0.875rem;
+}
+
+button.leave {
+  margin: var(--space-6) 0 0 calc(-1 * var(--space-2));
 }
 
 .scanner {

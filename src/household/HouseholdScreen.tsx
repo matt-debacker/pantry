@@ -8,6 +8,15 @@ const message = (err: unknown, fallback: string) =>
 
 const inviteLink = (code: string) => `${window.location.origin}/join/${code}`
 
+/** Up to two initials for a member's avatar: "Alex Smith" → "AS". */
+const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => [...w][0]?.toUpperCase() ?? '')
+    .join('')
+
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
@@ -155,7 +164,7 @@ export function HouseholdScreen({
     members.find((m) => m.userId === id)?.displayName ?? 'a former member'
 
   return (
-    <section className="auth">
+    <section className="household">
       {draftName === null ? (
         <div className="household-bar">
           <h2>{household.name}</h2>
@@ -195,11 +204,16 @@ export function HouseholdScreen({
       )}
 
       <h3>Members</h3>
-      <ul className="batches">
+      <ul className="members">
         {members.map((m) => (
           <li key={m.userId}>
-            {m.displayName}
-            {m.userId === userId && ' (you)'}
+            <span className="avatar" aria-hidden="true">
+              {initials(m.displayName)}
+            </span>
+            <span>
+              {m.displayName}
+              {m.userId === userId && ' (you)'}
+            </span>
           </li>
         ))}
       </ul>
@@ -210,25 +224,34 @@ export function HouseholdScreen({
         Create invite link
       </button>
       {link && (
-        <>
-          <p className="meta invite-link">{link}</p>
+        <div className="invite-panel">
+          <p className="invite-link">{link}</p>
           <button type="button" onClick={() => void share(link)}>
             Share link
           </button>
-        </>
+        </div>
       )}
       {notice && <p role="status">{notice}</p>}
-      <ul className="batches">
+      <ul className="invites">
         {invites.map((invite) => (
-          <li key={invite.id} className="batch">
+          <li key={invite.id}>
             <span className="meta">
               From {nameOf(invite.createdBy)}, expires {shortDate(invite.expiresAt)}
             </span>
             <div className="actions">
-              <button type="button" onClick={() => void share(inviteLink(invite.code))}>
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => void share(inviteLink(invite.code))}
+              >
                 Share again
               </button>
-              <button type="button" disabled={busy} onClick={() => void cancelInvite(invite.id)}>
+              <button
+                type="button"
+                className="quiet danger-text"
+                disabled={busy}
+                onClick={() => void cancelInvite(invite.id)}
+              >
                 Cancel invite
               </button>
             </div>
@@ -236,7 +259,12 @@ export function HouseholdScreen({
         ))}
       </ul>
 
-      <button type="button" disabled={busy || !loaded} onClick={() => void leave()}>
+      <button
+        type="button"
+        className="quiet danger-text leave"
+        disabled={busy || !loaded}
+        onClick={() => void leave()}
+      >
         Leave household
       </button>
     </section>
