@@ -1,4 +1,17 @@
-import type { Cook, CookInput, Ingredient, Recipe, RecipeInput, ShoppingItemInput } from './types'
+import { planProductUse } from '../inventory/consume'
+import { BUILT_IN_UNITS } from '../inventory/reference'
+import type { Batch, Product, StockedBatch } from '../inventory/types'
+import { ingredientKey } from './matching'
+import type {
+  Cook,
+  CookInput,
+  CookUse,
+  Ingredient,
+  IngredientMatch,
+  Recipe,
+  RecipeInput,
+  ShoppingItemInput,
+} from './types'
 
 /**
  * Where recipes, the cook log and the shopping list are kept. Like the
@@ -16,6 +29,15 @@ export interface RecipeStore {
   listCooks(): Promise<Cook[]>
   logCook(input: CookInput): Promise<Cook>
   removeCook(id: string): Promise<void>
+  /** Remembered ingredient-to-product matches. */
+  listMatches(): Promise<IngredientMatch[]>
+  /**
+   * Cooks a recipe in one go: logs the cook, remembers each use's match, and
+   * takes each amount off the product's batches, soonest-expiring first
+   * (unconvertible batches skipped, running out stops quietly). Returns the new
+   * cook's id. All or nothing.
+   */
+  cookRecipe(input: CookInput, uses: CookUse[]): Promise<string>
   addToShoppingList(items: ShoppingItemInput[]): Promise<void>
   /** Calls back when another device changes data. Returns an unsubscribe function. */
   subscribe?(onChange: () => void): () => void
@@ -66,6 +88,26 @@ export function cleanCook(input: CookInput): CookInput {
   const notes = input.notes?.trim() || null
   if (notes && notes.length > 2000) throw new Error('Keep the notes to 2000 characters')
   return { ...input, notes }
+}
+
+/**
+ * Checks and normalizes the uses of cook_recipe the way the database does. A
+ * missing amount only remembers the match, so it carries no unit.
+ */
+export function cleanUses(uses: CookUse[]): CookUse[] {
+  return uses.map((use) => {
+    const key = ingredientKey(use.ingredientKey)
+    if (!key || !use.productId) {
+      throw new Error('Each use needs an ingredient and a product')
+    }
+    checkAmount(key, use.amount, null)
+    return {
+      ingredientKey: key,
+      productId: use.productId,
+      amount: use.amount,
+      unit: use.amount === null ? null : use.unit,
+    }
+  })
 }
 
 /** Checks a shopping list item the way the database does, and trims its name. */
@@ -171,6 +213,59 @@ export class LocalRecipeStore implements RecipeStore {
       'cooks',
       this.read<Cook>('cooks').filter((c) => c.id !== id),
     )
+  }
+
+  async listMatches() {
+    return this.read<IngredientMatch>('ingredientMatches')
+  }
+
+  async cookRecipe(input: CookInput, uses: CookUse[]) {
+    const clean = cleanCook(input)
+    const cleanedUses = cleanUses(uses)
+    if (!this.read<Recipe>('recipes').some((r) => r.id === clean.recipeId)) {
+      throw new Error('Recipe not found')
+    }
+    // Plans everything before writing anything, so a failure leaves no half-cook.
+    // Stock is the inventory store's data (same storage and prefix).
+    const products = this.read<Product>('products')
+    const batches = this.read<Batch>('batches')
+    const stocked = new Map<string, number>(batches.map((b) => [b.id, b.quantity]))
+    for (const use of cleanedUses) {
+      const product = products.find((p) => p.id === use.productId)
+      if (!product) throw new Error('Product is not available to this household')
+      if (use.amount === null || use.amount <= 0) continue
+      const unit = use.unit ?? 'count'
+      if (!BUILT_IN_UNITS.some((u) => u.code === unit)) throw new Error(`Unknown unit ${unit}`)
+      const mine: StockedBatch[] = batches
+        .filter((b) => b.productId === product.id && (stocked.get(b.id) ?? 0) > 0)
+        .map((b) => ({ ...b, quantity: stocked.get(b.id) ?? 0, product }))
+      for (const change of planProductUse(mine, use.amount, unit, BUILT_IN_UNITS)) {
+        stocked.set(change.batch.id, change.left)
+      }
+    }
+
+    const now = new Date().toISOString()
+    const cook: Cook = { ...clean, id: crypto.randomUUID(), cookedBy: null, createdAt: now }
+    const matches = new Map(
+      this.read<IngredientMatch>('ingredientMatches').map((m) => [m.ingredientKey, m]),
+    )
+    for (const use of cleanedUses) {
+      matches.set(use.ingredientKey, {
+        ingredientKey: use.ingredientKey,
+        productId: use.productId,
+        updatedAt: now,
+      })
+    }
+    this.write(
+      'batches',
+      batches.flatMap((b) => {
+        const quantity = stocked.get(b.id) ?? b.quantity
+        return quantity > 0 ? [{ ...b, quantity }] : []
+      }),
+    )
+    this.write('ingredientMatches', [...matches.values()])
+    this.write('cooks', [...this.read<Cook>('cooks'), cook])
+    return cook.id
   }
 
   async addToShoppingList(items: ShoppingItemInput[]) {

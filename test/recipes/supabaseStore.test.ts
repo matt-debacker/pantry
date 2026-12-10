@@ -154,11 +154,61 @@ describe('SupabaseRecipeStore', () => {
       'recipes',
       'recipe_ingredients',
       'cook_log',
+      'ingredient_matches',
       'recipes',
       'recipe_ingredients',
       'cook_log',
+      'ingredient_matches',
     ])
     stop()
     expect(client.removeChannel).toHaveBeenCalledWith(channel)
+  })
+
+  it('lists remembered matches', async () => {
+    const from = vi.fn(() =>
+      query({
+        data: [{ ingredient_key: 'flour', product_id: 'p1', updated_at: '2026-12-01T00:00:00Z' }],
+        error: null,
+      }),
+    )
+    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+    expect(await store.listMatches()).toEqual([
+      { ingredientKey: 'flour', productId: 'p1', updatedAt: '2026-12-01T00:00:00Z' },
+    ])
+    expect(from).toHaveBeenCalledWith('ingredient_matches')
+  })
+
+  it('cooks through cook_recipe with normalized uses and returns the cook id', async () => {
+    const rpc = vi.fn(async () => ({ data: 'c1', error: null }))
+    const store = new SupabaseRecipeStore({ rpc } as unknown as SupabaseClient)
+    const id = await store.cookRecipe(
+      { recipeId: 'r1', cookedOn: '2026-12-10', rating: 4, notes: ' good ' },
+      [
+        { ingredientKey: ' Plain  FLOUR ', productId: 'p1', amount: 2, unit: 'cups' },
+        { ingredientKey: 'salt', productId: 'p2', amount: null, unit: 'g' },
+      ],
+    )
+    expect(id).toBe('c1')
+    expect(rpc).toHaveBeenCalledWith('cook_recipe', {
+      recipe_id: 'r1',
+      cooked_on: '2026-12-10',
+      rating: 4,
+      notes: 'good',
+      uses: [
+        { ingredient_key: 'plain flour', product_id: 'p1', amount: 2, unit: 'cups' },
+        { ingredient_key: 'salt', product_id: 'p2', amount: null, unit: null },
+      ],
+    })
+  })
+
+  it('refuses a bad amount before calling the database', async () => {
+    const rpc = vi.fn()
+    const store = new SupabaseRecipeStore({ rpc } as unknown as SupabaseClient)
+    await expect(
+      store.cookRecipe({ recipeId: 'r1', cookedOn: '2026-12-10', rating: null, notes: null }, [
+        { ingredientKey: 'flour', productId: 'p1', amount: 0, unit: 'g' },
+      ]),
+    ).rejects.toThrow('Enter an amount above 0')
+    expect(rpc).not.toHaveBeenCalled()
   })
 })

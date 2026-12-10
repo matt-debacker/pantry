@@ -4,6 +4,7 @@ import {
   cleanShoppingItem,
   LocalRecipeStore,
 } from '../../src/recipes/store'
+import type { Batch, Product } from '../../src/inventory/types'
 import type { RecipeInput } from '../../src/recipes/types'
 
 const pancakes: RecipeInput = {
@@ -157,5 +158,109 @@ describe('LocalRecipeStore', () => {
     await expect(
       store.addToShoppingList([{ name: 'egg', amount: 1, unit: null, recipeId: 'missing' }]),
     ).rejects.toThrow('Recipe not found')
+  })
+
+  describe('cookRecipe', () => {
+    const product = (id: string, name: string): Product => ({
+      id,
+      householdId: 'local',
+      name,
+      brand: null,
+      category: 'dry_goods',
+      barcode: null,
+      packageSize: null,
+      packageUnit: null,
+    })
+    const stockBatch = (
+      id: string,
+      productId: string,
+      quantity: number,
+      unit: string,
+      expiry: string | null,
+    ): Batch => ({
+      id,
+      productId,
+      quantity,
+      unit,
+      location: 'pantry',
+      expiryDate: expiry,
+      createdAt: `2026-12-0${id.length}T00:00:00Z`,
+    })
+    const cook = { cookedOn: '2026-12-10', rating: 5, notes: null }
+
+    async function setup() {
+      const store = freshStore()
+      const recipe = await store.saveRecipe(null, pancakes)
+      window.localStorage.setItem(
+        'recipe-test.products',
+        JSON.stringify([product('flour', 'Flour'), product('egg', 'Egg')]),
+      )
+      window.localStorage.setItem(
+        'recipe-test.batches',
+        JSON.stringify([
+          stockBatch('late', 'flour', 1, 'kg', '2027-01-01'),
+          stockBatch('soon', 'flour', 300, 'g', '2026-12-20'),
+          stockBatch('eggs', 'egg', 2, 'count', null),
+        ]),
+      )
+      return { store, recipe }
+    }
+    const batches = () => JSON.parse(window.localStorage.getItem('recipe-test.batches') ?? '[]')
+
+    it('logs the cook, remembers matches and subtracts soonest-expiring first', async () => {
+      const { store, recipe } = await setup()
+      const id = await store.cookRecipe({ recipeId: recipe.id, ...cook }, [
+        { ingredientKey: 'Flour', productId: 'flour', amount: 0.5, unit: 'kg' },
+        { ingredientKey: 'egg', productId: 'egg', amount: 2, unit: null },
+        { ingredientKey: 'salt', productId: 'egg', amount: null, unit: null },
+      ])
+      expect((await store.listCooks()).map((c) => c.id)).toEqual([id])
+      expect((await store.listMatches()).map((m) => [m.ingredientKey, m.productId])).toEqual([
+        ['flour', 'flour'],
+        ['egg', 'egg'],
+        ['salt', 'egg'],
+      ])
+      // 500 g: the 300 g batch is emptied (deleted), 200 g comes off the kilo.
+      expect(batches().map((b: Batch) => [b.id, b.quantity])).toEqual([['late', 0.8]])
+    })
+
+    it('replaces a remembered match and stops quietly when stock runs out', async () => {
+      const { store, recipe } = await setup()
+      await store.cookRecipe({ recipeId: recipe.id, ...cook }, [
+        { ingredientKey: 'flour', productId: 'egg', amount: null, unit: null },
+      ])
+      await store.cookRecipe({ recipeId: recipe.id, ...cook }, [
+        { ingredientKey: 'flour', productId: 'flour', amount: 5, unit: 'kg' },
+      ])
+      expect(await store.listMatches()).toMatchObject([
+        { ingredientKey: 'flour', productId: 'flour' },
+      ])
+      expect(batches().map((b: Batch) => b.id)).toEqual(['eggs'])
+    })
+
+    it('skips batches that cannot convert', async () => {
+      const { store, recipe } = await setup()
+      await store.cookRecipe({ recipeId: recipe.id, ...cook }, [
+        { ingredientKey: 'egg', productId: 'egg', amount: 1, unit: 'g' },
+      ])
+      expect(batches()).toHaveLength(3)
+    })
+
+    it('changes nothing when a use is invalid', async () => {
+      const { store, recipe } = await setup()
+      const before = window.localStorage.getItem('recipe-test.batches')
+      await expect(
+        store.cookRecipe({ recipeId: recipe.id, ...cook }, [
+          { ingredientKey: 'flour', productId: 'flour', amount: 100, unit: 'g' },
+          { ingredientKey: 'x', productId: 'nope', amount: 1, unit: null },
+        ]),
+      ).rejects.toThrow('Product is not available')
+      await expect(store.cookRecipe({ recipeId: 'missing', ...cook }, [])).rejects.toThrow(
+        'Recipe not found',
+      )
+      expect(window.localStorage.getItem('recipe-test.batches')).toBe(before)
+      expect(await store.listCooks()).toEqual([])
+      expect(await store.listMatches()).toEqual([])
+    })
   })
 })

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { BUILT_IN_UNITS } from '../../src/inventory/reference'
 import { LocalInventoryStore } from '../../src/inventory/store'
 import { RecipeView } from '../../src/recipes/RecipeView'
-import type { Cook, Recipe } from '../../src/recipes/types'
+import type { Cook, CookInput, CookUse, Recipe } from '../../src/recipes/types'
 
 const recipe: Recipe = {
   id: 'r1',
@@ -42,7 +42,8 @@ async function setup(cooks: Cook[] = [], shown: Recipe = recipe, added = true) {
   const props = {
     onBack: vi.fn(),
     onEdit: vi.fn(),
-    onLogCook: vi.fn(async () => true),
+    matches: [],
+    onCook: vi.fn(async (_input: CookInput, _uses: CookUse[]) => true),
     onRemoveCook: vi.fn(),
     onAddToList: vi.fn(async () => added),
   }
@@ -76,7 +77,7 @@ describe('RecipeView', () => {
     expect(props.onAddToList).toHaveBeenCalledTimes(1)
   })
 
-  it('logs a cook with date, rating and notes', async () => {
+  it('logs a cook with date, rating and notes after confirming the ingredients', async () => {
     const { props, user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
     const form = screen.getByRole('form', { name: 'Log a cook' })
@@ -86,35 +87,77 @@ describe('RecipeView', () => {
     await user.type(date, '2026-12-08')
     await user.click(within(form).getByRole('button', { name: '5 stars' }))
     await user.type(within(form).getByLabelText('Notes'), 'Great')
-    await user.click(within(form).getByRole('button', { name: 'Save cook' }))
+    await user.click(within(form).getByRole('button', { name: 'Next' }))
+    expect(props.onCook).not.toHaveBeenCalled()
 
-    expect(props.onLogCook).toHaveBeenCalledWith({
-      recipeId: 'r1',
-      cookedOn: '2026-12-08',
-      rating: 5,
-      notes: 'Great',
-    })
+    const confirm = screen.getByRole('region', { name: 'Confirm ingredients' })
+    expect(within(confirm).getByText('Takes off 2 cups')).toBeInTheDocument()
+    expect(within(confirm).getByText(/Nothing in stock matches/)).toBeInTheDocument()
+    await user.click(within(confirm).getByRole('button', { name: 'Confirm and save cook' }))
+
+    expect(props.onCook).toHaveBeenCalledTimes(1)
+    const [input, uses] = props.onCook.mock.calls[0]
+    expect(input).toEqual({ recipeId: 'r1', cookedOn: '2026-12-08', rating: 5, notes: 'Great' })
+    expect(uses).toEqual([
+      { ingredientKey: 'flour', productId: expect.any(String), amount: 2, unit: 'cups' },
+    ])
     expect(screen.queryByRole('form', { name: 'Log a cook' })).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Cook logged.')
+    expect(screen.getByRole('status')).toHaveTextContent('Cook logged')
   })
 
-  it('logs a cook once when Save cook is tapped twice, and clears a rating tapped twice', async () => {
+  it('takes nothing off when every line is skipped, and goes back to the form', async () => {
     const { props, user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
-    await user.click(screen.getByRole('button', { name: '3 stars' }))
-    await user.click(screen.getByRole('button', { name: '3 stars' }))
-    await user.dblClick(screen.getByRole('button', { name: 'Save cook' }))
-    expect(props.onLogCook).toHaveBeenCalledTimes(1)
-    expect(props.onLogCook).toHaveBeenCalledWith(expect.objectContaining({ rating: null }))
-  })
-
-  it('keeps the form open when logging fails', async () => {
-    const { props, user } = await setup()
-    props.onLogCook.mockResolvedValueOnce(false)
-    await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
-    await user.click(screen.getByRole('button', { name: 'Save cook' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Skip all' }))
+    expect(screen.getAllByText('Skipped: nothing is taken off.')).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Back' }))
     expect(screen.getByRole('form', { name: 'Log a cook' })).toBeInTheDocument()
-    expect(screen.queryByText('Cook logged.')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Skip all' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
+    expect(props.onCook).toHaveBeenCalledWith(expect.anything(), [])
+  })
+
+  it('logs a cook once when Confirm is tapped twice, and clears a rating tapped twice', async () => {
+    const { props, user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
+    await user.click(screen.getByRole('button', { name: '3 stars' }))
+    await user.click(screen.getByRole('button', { name: '3 stars' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.dblClick(screen.getByRole('button', { name: 'Confirm and save cook' }))
+    expect(props.onCook).toHaveBeenCalledTimes(1)
+    expect(props.onCook).toHaveBeenCalledWith(
+      expect.objectContaining({ rating: null }),
+      expect.any(Array),
+    )
+  })
+
+  it('asks for an amount on a line with none, and drops it when another product is picked', async () => {
+    const { props, user } = await setup([], {
+      ...recipe,
+      ingredients: [{ name: 'flour', amount: null, unit: null, note: null }],
+    })
+    await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    const amount = screen.getByLabelText('Amount to take off for flour')
+    await user.type(amount, '0.5')
+    expect(amount).toHaveValue(0.5)
+    await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
+    expect(props.onCook.mock.calls[0][1]).toEqual([
+      { ingredientKey: 'flour', productId: expect.any(String), amount: 0.5, unit: 'cups' },
+    ])
+  })
+
+  it('keeps the confirm step open and says so when saving fails', async () => {
+    const { props, user } = await setup()
+    props.onCook.mockResolvedValueOnce(false)
+    await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save the cook')
+    expect(screen.getByRole('region', { name: 'Confirm ingredients' })).toBeInTheDocument()
+    expect(screen.queryByText(/Cook logged/)).not.toBeInTheDocument()
   })
 
   it('cancels without logging, and leaves a cook when delete is declined', async () => {
@@ -122,7 +165,7 @@ describe('RecipeView', () => {
     await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('form', { name: 'Log a cook' })).not.toBeInTheDocument()
-    expect(props.onLogCook).not.toHaveBeenCalled()
+    expect(props.onCook).not.toHaveBeenCalled()
 
     vi.spyOn(window, 'confirm').mockReturnValue(false)
     await user.click(screen.getByRole('button', { name: /Delete cook on/ }))

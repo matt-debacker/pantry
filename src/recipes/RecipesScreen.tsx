@@ -84,7 +84,8 @@ export function RecipesScreen({
           inventory={inventory}
           onBack={toList}
           onEdit={() => setView({ name: 'edit', recipe })}
-          onLogCook={recipes.logCook}
+          matches={recipes.matches}
+          onCook={(input, uses) => recipes.cookRecipe(input, uses)}
           onRemoveCook={(id) => void recipes.removeCook(id)}
           onAddToList={recipes.addToShoppingList}
         />

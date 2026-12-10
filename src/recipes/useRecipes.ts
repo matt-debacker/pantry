@@ -2,19 +2,33 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { InventoryStore } from '../inventory/store'
 import type { Reference } from '../inventory/types'
 import type { RecipeStore } from './store'
-import type { Cook, CookInput, Recipe, RecipeInput, ShoppingItemInput } from './types'
+import type {
+  Cook,
+  CookInput,
+  CookUse,
+  IngredientMatch,
+  Recipe,
+  RecipeInput,
+  ShoppingItemInput,
+} from './types'
 
 interface State {
   reference: Reference | null
   recipes: Recipe[]
   cooks: Cook[]
+  matches: IngredientMatch[]
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong')
 
 /** Loads the household's recipes and cook log, and keeps them in step with other devices. */
 export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
-  const [state, setState] = useState<State>({ reference: null, recipes: [], cooks: [] })
+  const [state, setState] = useState<State>({
+    reference: null,
+    recipes: [],
+    cooks: [],
+    matches: [],
+  })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -22,10 +36,15 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
   const latest = useRef(0)
   const reload = useCallback(() => {
     const request = ++latest.current
-    return Promise.all([inventory.loadReference(), store.listRecipes(), store.listCooks()]).then(
-      ([reference, recipes, cooks]) => {
+    return Promise.all([
+      inventory.loadReference(),
+      store.listRecipes(),
+      store.listCooks(),
+      store.listMatches(),
+    ]).then(
+      ([reference, recipes, cooks, matches]) => {
         if (request !== latest.current) return
-        setState({ reference, recipes, cooks })
+        setState({ reference, recipes, cooks, matches })
         setError(null)
         setLoading(false)
       },
@@ -73,6 +92,8 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
     },
     removeRecipe: (id: string) => run(() => store.removeRecipe(id)),
     logCook: (input: CookInput) => run(() => store.logCook(input)),
+    /** Cooks a recipe: logs it, remembers the matches and subtracts the uses from stock. */
+    cookRecipe: (input: CookInput, uses: CookUse[]) => run(() => store.cookRecipe(input, uses)),
     addToShoppingList: (items: ShoppingItemInput[]) => run(() => store.addToShoppingList(items)),
     removeCook: (id: string) => run(() => store.removeCook(id)),
   }
