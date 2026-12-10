@@ -181,7 +181,6 @@ select:focus,
 textarea:focus {
   border-color: var(--herb);
   box-shadow: 0 0 0 3px var(--herb-soft);
-  outline: none;
 }
 
 .error {
@@ -680,12 +679,11 @@ textarea:focus {
   color: var(--honey);
 }
 
-.star[aria-pressed='true'] {
-  border-color: var(--honey);
-  background: none;
-}
-
 .star[aria-pressed] {
   border-color: transparent;
   background: none;
+}
+
+.star[aria-pressed='true'] {
+  border-color: var(--honey);
 }
