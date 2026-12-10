@@ -170,7 +170,8 @@ describe('RecipesScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
     await user.click(screen.getByRole('button', { name: '4 stars' }))
     await user.type(screen.getByLabelText('Notes'), 'Spicy')
-    await user.click(screen.getByRole('button', { name: 'Save cook' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
 
     expect(await screen.findByText('Spicy')).toBeInTheDocument()
     expect(screen.getByLabelText('4 of 5 stars')).toBeInTheDocument()
@@ -178,6 +179,38 @@ describe('RecipesScreen', () => {
 
     await user.click(screen.getByRole('button', { name: 'Back to recipes' }))
     expect(await screen.findByText(/Cooked once, last on .* · 4★/)).toBeInTheDocument()
+  })
+
+  it('takes the confirmed ingredients off the inventory and remembers the match', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    const flour = await inventory.addProduct({ name: 'Flour', category: 'dry_goods', brand: null })
+    await inventory.addBatch({
+      productId: flour.id,
+      quantity: 500,
+      unit: 'g',
+      location: 'pantry',
+      expiryDate: null,
+    })
+    await store.saveRecipe(null, {
+      title: 'Bread',
+      steps: [],
+      ingredients: [{ name: 'flour', amount: 200, unit: 'g', note: null }],
+    })
+    render(<ScreenWithAdd store={store} inventory={inventory} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /Bread/ }))
+    await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByText('Takes off 200 g')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
+
+    expect(await screen.findByText(/Cook logged/)).toBeInTheDocument()
+    expect((await inventory.listBatches())[0].quantity).toBe(300)
+    expect(await store.listMatches()).toMatchObject([
+      { ingredientKey: 'flour', productId: flour.id },
+    ])
   })
 
   it('shows how much of each recipe is in stock on its card', async () => {
