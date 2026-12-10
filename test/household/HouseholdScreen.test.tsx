@@ -86,6 +86,7 @@ describe('HouseholdScreen', () => {
     setup()
     expect(await screen.findByText('Alex (you)')).toBeInTheDocument()
     expect(screen.getByText('Sam')).toBeInTheDocument()
+    expect(screen.getByText('S', { selector: '.avatar' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /remove/i })).not.toBeInTheDocument()
   })
 
