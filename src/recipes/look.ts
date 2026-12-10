@@ -25,7 +25,8 @@ export function stockSummary(
 ): { text: string; tone: 'good' | 'warn' | 'danger' } | null {
   const total = stock.length
   if (total === 0) return null
-  const have = stock.filter((s) => s.status !== 'missing').length
+  // In stock: enough, or there but its amount can't be compared. "Not enough" isn't had.
+  const have = stock.filter((s) => s.status === 'enough' || s.status === 'unknown').length
   if (have === total) {
     const sure = stock.every((s) => s.status === 'enough')
     return {

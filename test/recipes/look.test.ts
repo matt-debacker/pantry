@@ -29,9 +29,10 @@ describe('recipe look', () => {
     expect(stockSummary(stock('enough', 'unknown'))?.tone).toBe('warn')
     expect(stockSummary(stock('enough'))?.text).toBe('Have the one ingredient')
     expect(stockSummary(stock('enough', 'some', 'missing'))).toEqual({
-      text: 'Have 2 of 3',
+      text: 'Have 1 of 3',
       tone: 'warn',
     })
+    expect(stockSummary(stock('some', 'some'))).toEqual({ text: 'Have 0 of 2', tone: 'danger' })
     expect(stockSummary(stock('missing', 'missing'))?.tone).toBe('danger')
   })
 })
