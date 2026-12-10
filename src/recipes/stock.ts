@@ -31,13 +31,21 @@ function words(text: string): string[] {
 
 /**
  * Whether an inventory item's name covers an ingredient: every word of the
- * ingredient appears in the item's name, so "flour" finds "All-purpose flour"
- * and "eggs" finds "Large egg". Issue #12 replaces this with remembered matches.
+ * ingredient appears in the item's name, and the item's name ends with the
+ * ingredient's last word (the thing itself). So "flour" finds "All-purpose
+ * flour" and "eggs" finds "Large egg", but "egg" doesn't find "Egg noodles".
+ * It's still loose: "butter" finds "Peanut butter". Issue #12 replaces this
+ * with matches the household confirms.
  */
 export function nameMatches(ingredientName: string, productName: string): boolean {
   const wanted = words(ingredientName)
-  const have = new Set(words(productName))
-  return wanted.length > 0 && wanted.every((w) => have.has(w))
+  const name = words(productName)
+  const have = new Set(name)
+  return (
+    wanted.length > 0 &&
+    wanted.every((w) => have.has(w)) &&
+    name[name.length - 1] === wanted[wanted.length - 1]
+  )
 }
 
 export function checkIngredient(

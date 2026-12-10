@@ -48,7 +48,11 @@ describe('nameMatches', () => {
     ['olive oil', 'Extra virgin olive oil', true],
     ['brown sugar', 'Sugar', false],
     ['milk', 'Oat milk', true],
-    ['rice', 'Rice noodles', true],
+    ['rice', 'Rice noodles', false],
+    ['egg', 'Egg noodles', false],
+    ['flour', 'Flour tortillas', false],
+    // A known limit until #12: the last word matching isn't enough here.
+    ['butter', 'Peanut butter', true],
     ['flour', 'Flower pot', false],
   ])('%s in %s: %s', (ingredient, product, expected) => {
     expect(nameMatches(ingredient, product)).toBe(expected)
