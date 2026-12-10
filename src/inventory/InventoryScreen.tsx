@@ -102,22 +102,32 @@ export function InventoryScreen({
       />
 
       {view.name === 'scan' && (
-        <div className="scanner-overlay">
+        <Sheet
+          label="Scan a barcode"
+          onClose={toList}
+          closeOn="escape"
+          className="scanner-sheet"
+          handle={false}
+        >
+          {errorLine}
           <ScannerScreen
             onDetected={(barcode) => setView({ name: 'lookingUp', barcode })}
             onCancel={toList}
           />
-        </div>
+        </Sheet>
       )}
 
       {view.name === 'lookingUp' && (
         <Sheet label="Looking up" onClose={toList}>
           <p role="status">Looking up {view.barcode}…</p>
+          <button type="button" onClick={toList}>
+            Cancel
+          </button>
         </Sheet>
       )}
 
       {view.name === 'add' && (
-        <Sheet label="Add item" onClose={toList} className="form-sheet">
+        <Sheet label="Add item" onClose={toList} closeOn="buttons" className="form-sheet">
           {errorLine}
           <BatchForm
             key={view.scan?.barcode ?? 'manual'}
@@ -134,7 +144,12 @@ export function InventoryScreen({
       )}
 
       {view.name === 'edit' && (
-        <Sheet label={`Edit ${view.batch.product.name}`} onClose={toList} className="form-sheet">
+        <Sheet
+          label={`Edit ${view.batch.product.name}`}
+          onClose={toList}
+          closeOn="buttons"
+          className="form-sheet"
+        >
           {errorLine}
           <BatchForm
             reference={reference}
