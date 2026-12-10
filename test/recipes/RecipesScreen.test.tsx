@@ -179,4 +179,28 @@ describe('RecipesScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Back to recipes' }))
     expect(await screen.findByText(/Cooked once, last on .* · 4★/)).toBeInTheDocument()
   })
+
+  it('shows how much of each recipe is in stock on its card', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    const rice = await inventory.addProduct({ name: 'Rice', category: 'dry_goods', brand: null })
+    await inventory.addBatch({
+      productId: rice.id,
+      quantity: 2,
+      unit: 'kg',
+      location: 'pantry',
+      expiryDate: null,
+    })
+    const line = (name: string) => ({ name, amount: null, unit: null, note: null })
+    await store.saveRecipe(null, {
+      title: 'Rice bowl',
+      steps: [],
+      ingredients: [line('rice'), line('egg')],
+    })
+    render(<ScreenWithAdd store={store} inventory={inventory} />)
+    const card = await screen.findByRole('button', { name: /Rice bowl/ })
+    expect(await within(card).findByText('Have 1 of 2')).toHaveClass('tone-warn')
+    expect(within(card).getByText('RB')).toBeInTheDocument()
+  })
 })
