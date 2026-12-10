@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabaseAuthClient, type AuthClient } from './auth/authClient'
 import { SignInScreen } from './auth/SignInScreen'
@@ -13,32 +13,47 @@ import { InventoryScreen } from './inventory/InventoryScreen'
 import { LocalInventoryStore, type InventoryStore } from './inventory/store'
 import { SupabaseInventoryStore } from './inventory/supabaseStore'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import { TabBar, type Tab } from './nav/TabBar'
 import { RecipesScreen } from './recipes/RecipesScreen'
 import { LocalRecipeStore, type RecipeStore } from './recipes/store'
 import { SupabaseRecipeStore } from './recipes/supabaseStore'
 
-type Tab = 'pantry' | 'recipes'
-
-/** The Pantry | Recipes switch and the screen it picks. */
-function MainScreens({ store, recipes }: { store: InventoryStore; recipes: RecipeStore }) {
+/**
+ * The signed-in (or browser-only) app: a screen title, the current tab's screen, and the bottom
+ * tab bar. `household` is the Household tab's content, when there is one.
+ */
+function MainScreens({
+  store,
+  recipes,
+  subtitle,
+  household,
+}: {
+  store: InventoryStore
+  recipes: RecipeStore
+  subtitle?: ReactNode
+  household?: ReactNode
+}) {
   const [tab, setTab] = useState<Tab>('pantry')
+  const shown: Tab = tab === 'household' && !household ? 'pantry' : tab
   return (
     <>
-      <nav className="tabs" aria-label="Sections">
-        {(['pantry', 'recipes'] as const).map((name) => (
-          <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}>
-            {name === 'pantry' ? 'Pantry' : 'Recipes'}
-          </button>
-        ))}
-      </nav>
-      {tab === 'pantry' ? (
-        <InventoryScreen store={store} />
-      ) : (
-        <RecipesScreen store={recipes} inventory={store} />
-      )}
+      <header className="screen-header">
+        <h1>{TITLES[shown]}</h1>
+        {subtitle}
+      </header>
+      {shown === 'pantry' && <InventoryScreen store={store} />}
+      {shown === 'recipes' && <RecipesScreen store={recipes} inventory={store} />}
+      {shown === 'household' && household}
+      <TabBar
+        current={shown}
+        tabs={household ? ['pantry', 'recipes', 'household'] : ['pantry', 'recipes']}
+        onSelect={setTab}
+      />
     </>
   )
 }
+
+const TITLES: Record<Tab, string> = { pantry: 'Pantry', recipes: 'Recipes', household: 'Household' }
 
 export default function App({
   store,
@@ -49,8 +64,6 @@ export default function App({
 }) {
   const [session, setSession] = useState<Session | null>(null)
   const [checkedSession, setCheckedSession] = useState(false)
-  // The household whose settings are open, so a different household starts on its items.
-  const [openHousehold, setOpenHousehold] = useState<string | null>(null)
   const [pendingInvite, setPendingInvite] = useState(capturePendingInvite)
   // Bumped after an invite is handled so HouseholdGate reloads the (possibly new) household.
   const [householdKey, setHouseholdKey] = useState(0)
@@ -102,27 +115,25 @@ export default function App({
     return userId ? new SupabaseRecipeStore(supabase) : null
   }, [recipeStore, store, userId])
 
+  const signOut = session && auth && (
+    <div className="account">
+      <span className="meta">{session.user.email}</span>
+      <button
+        type="button"
+        onClick={() => {
+          // An unanswered invite belongs to this person, not whoever signs in next.
+          clearPendingInvite()
+          setPendingInvite(null)
+          void auth.signOut()
+        }}
+      >
+        Sign out
+      </button>
+    </div>
+  )
+
   return (
     <main className="app">
-      <header className="app-header">
-        <h1>Pantry</h1>
-        {session && auth && (
-          <div className="account">
-            <span className="meta">{session.user.email}</span>
-            <button
-              type="button"
-              onClick={() => {
-                // An unanswered invite belongs to this person, not whoever signs in next.
-                clearPendingInvite()
-                setPendingInvite(null)
-                void auth.signOut()
-              }}
-            >
-              Sign out
-            </button>
-          </div>
-        )}
-      </header>
       {!isSupabaseConfigured && !store && (
         <p role="status" className="notice">
           Supabase is not configured, so items are saved in this browser only. Copy{' '}
@@ -131,49 +142,62 @@ export default function App({
         </p>
       )}
       {activeStore && invites && pendingInvite ? (
-        <JoinInviteScreen invites={invites} code={pendingInvite} onDone={finishInvite} />
+        <>
+          <AppHeader>{signOut}</AppHeader>
+          <JoinInviteScreen invites={invites} code={pendingInvite} onDone={finishInvite} />
+        </>
       ) : activeStore && households ? (
-        <HouseholdGate key={householdKey} households={households}>
-          {(household, refresh) => (
-            <>
-              <div className="household-bar">
-                <p className="household-name">{household.name}</p>
-                <button
-                  type="button"
-                  aria-pressed={openHousehold === household.id}
-                  onClick={() =>
-                    setOpenHousehold((id) => (id === household.id ? null : household.id))
-                  }
-                >
-                  Household
-                </button>
-              </div>
-              {openHousehold === household.id && settings && userId ? (
-                <HouseholdScreen
-                  household={household}
-                  userId={userId}
-                  client={settings}
-                  onLeft={() => {
-                    setOpenHousehold(null)
-                    refresh()
-                  }}
-                  onRenamed={refresh}
-                />
-              ) : activeRecipes ? (
-                <MainScreens store={activeStore} recipes={activeRecipes} />
-              ) : null}
-            </>
-          )}
+        <HouseholdGate
+          key={householdKey}
+          households={households}
+          header={<AppHeader>{signOut}</AppHeader>}
+        >
+          {(household, refresh) =>
+            activeRecipes && (
+              <MainScreens
+                // A different household starts on its own items.
+                key={household.id}
+                store={activeStore}
+                recipes={activeRecipes}
+                subtitle={<p className="household-name">{household.name}</p>}
+                household={
+                  settings && userId ? (
+                    <>
+                      <HouseholdScreen
+                        household={household}
+                        userId={userId}
+                        client={settings}
+                        onLeft={refresh}
+                        onRenamed={refresh}
+                      />
+                      {signOut}
+                    </>
+                  ) : null
+                }
+              />
+            )
+          }
         </HouseholdGate>
       ) : activeStore && activeRecipes ? (
         <MainScreens store={activeStore} recipes={activeRecipes} />
       ) : auth && checkedSession ? (
         <>
+          <AppHeader />
           <p>Your household pantry, fridge and freezer in one place.</p>
           {pendingInvite && <p className="notice">Sign in to accept your household invite.</p>}
           <SignInScreen auth={auth} />
         </>
       ) : null}
     </main>
+  )
+}
+
+/** The app name, for screens outside the tabs (sign-in, invites, creating a household). */
+function AppHeader({ children }: { children?: ReactNode }) {
+  return (
+    <header className="app-header">
+      <h1>Pantry</h1>
+      {children}
+    </header>
   )
 }

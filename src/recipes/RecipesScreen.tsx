@@ -108,8 +108,7 @@ export function RecipesScreen({
   return (
     <>
       {error}
-      <div className="toolbar">
-        <h2>Recipes</h2>
+      <div className="toolbar end">
         <button type="button" className="primary" onClick={() => setView({ name: 'add' })}>
           New recipe
         </button>

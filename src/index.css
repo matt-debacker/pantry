@@ -48,6 +48,9 @@
   --shadow-raised: 0 6px 20px rgb(31 42 34 / 10%);
   --shadow-bar: 0 -2px 12px rgb(31 42 34 / 8%);
 
+  /* Space kept free under the content for the bottom tab bar. */
+  --tab-bar-space: 104px;
+
   font-family: var(--font-sans);
   line-height: 1.5;
   color: var(--ink);
@@ -66,7 +69,8 @@ body {
 .app {
   max-width: 40rem;
   margin: 0 auto;
-  padding: var(--space-6) var(--space-5);
+  /* Room for the bottom tab bar (about 72px tall) plus a gap. */
+  padding: var(--space-6) var(--space-5) calc(var(--tab-bar-space) + env(safe-area-inset-bottom));
 }
 
 h1,
@@ -442,19 +446,6 @@ textarea:focus {
   color: var(--ink-muted);
 }
 
-.household-name {
-  margin: 0;
-  font-weight: 600;
-}
-
-.household-bar {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1rem;
-}
-
 .invite-link {
   overflow-wrap: anywhere;
   user-select: all;
@@ -524,19 +515,12 @@ textarea:focus {
   text-align: left;
 }
 
-.tabs {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.tabs button {
-  flex: 1;
-}
-
 .toolbar h2 {
   flex: 1;
   margin: 0;
+}
+.toolbar.end {
+  justify-content: flex-end;
 }
 
 .recipes {
@@ -694,4 +678,88 @@ textarea:focus {
 
 .star[aria-pressed='true'] {
   border-color: var(--honey);
+}
+
+/* Screen title, with the household name under it. */
+.screen-header {
+  margin-bottom: var(--space-4);
+}
+
+.screen-header h1 {
+  margin: 0;
+}
+
+.household-name {
+  margin: 2px 0 0;
+  color: var(--ink-muted);
+}
+
+.overline {
+  margin: var(--space-4) 0 var(--space-1);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+/* Bottom tab bar. */
+.tab-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  padding: var(--space-2) var(--space-2) calc(var(--space-3) + env(safe-area-inset-bottom));
+  background: var(--surface);
+  box-shadow: var(--shadow-bar);
+}
+
+.tab {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 4px 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-muted);
+  font-size: 0.6875rem;
+}
+
+.tab[aria-current='page'] {
+  color: var(--herb);
+}
+
+.tab[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--herb);
+}
+
+@media (min-width: 48rem) {
+  .tab-bar {
+    left: 50%;
+    right: auto;
+    bottom: var(--space-4);
+    width: 28rem;
+    padding-bottom: var(--space-2);
+    border-radius: var(--radius-lg);
+    transform: translateX(-50%);
+  }
+}
+
+.app > .account {
+  justify-content: space-between;
+  margin-top: var(--space-6);
 }

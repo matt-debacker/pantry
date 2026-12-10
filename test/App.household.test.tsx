@@ -56,6 +56,24 @@ describe('App household screen', () => {
     expect(
       await screen.findByText('The Joneses', { selector: '.household-name' }),
     ).toBeInTheDocument()
+    // Still the same household, so it stays on the Household tab.
+    expect(screen.getByRole('button', { name: 'Household' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
+
+  it('starts a different household on its Pantry tab', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Household' }))
+    await user.click(await screen.findByRole('button', { name: 'Rename' }))
+    current.mockResolvedValue({ id: 'h2', name: 'The Joneses' })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(
+      await screen.findByText('The Joneses', { selector: '.household-name' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Pantry' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('opens the Household screen and returns to the create screen after leaving', async () => {
@@ -70,5 +88,18 @@ describe('App household screen', () => {
     await user.click(screen.getByRole('button', { name: 'Leave household' }))
     expect(leave).toHaveBeenCalledWith('h1')
     expect(await screen.findByLabelText('Household name')).toBeInTheDocument()
+  })
+
+  it('keeps the account and Sign out on the Household tab', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    expect(
+      await screen.findByText('The Smiths', { selector: '.household-name' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Household' }))
+    expect(screen.getByRole('heading', { level: 1, name: 'Household' })).toBeInTheDocument()
+    expect(screen.getByText('alex@example.com')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
   })
 })
