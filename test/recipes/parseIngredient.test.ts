@@ -71,6 +71,15 @@ describe('parseIngredientLine', () => {
     },
   )
 
+  it('leaves a line whole when the end of a range is not a number', () => {
+    expect(parse('2-1/0 cups flour')).toEqual({
+      amount: null,
+      unit: null,
+      name: '2-1/0 cups flour',
+      note: null,
+    })
+  })
+
   it('reads a thousands separator', () => {
     expect(parse('1,000 g flour')).toEqual({ amount: 1000, unit: 'g', name: 'flour', note: null })
     expect(parse('1,5 kg potatoes').amount).toBe(1.5)
