@@ -47,8 +47,12 @@ export function DigestSettingsSection({
         active && setSettings(saved ?? { enabled: false, sendHour: 8, timeZone: localTimeZone() }),
       (err: unknown) => active && setError(message(err, 'Could not load your digest settings')),
     )
+    // If the browser can't say, offering "Also notify this device" is harmless:
+    // signing up again reuses its subscription.
     if (support === 'ready')
-      void isThisBrowserSubscribed().then((on) => active && setSubscribedHere(on))
+      void isThisBrowserSubscribed()
+        .catch(() => false)
+        .then((on) => active && setSubscribedHere(on))
     return () => {
       active = false
     }
