@@ -31,6 +31,16 @@ describe('ShoppingScreen', () => {
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
   })
 
+  it('says so when a one-off is already on the list', async () => {
+    const { store, user } = await setup([
+      { name: 'bread', amount: null, unit: null, recipeId: null },
+    ])
+    await user.type(await screen.findByLabelText('Item to buy'), 'Bread{Enter}')
+    expect(await screen.findByRole('status')).toHaveTextContent('Bread is already on the list.')
+    expect(screen.getByLabelText('Item to buy')).toHaveValue('')
+    expect(await store.listShoppingList()).toHaveLength(1)
+  })
+
   it('checks items off into Bought, back again, and clears them', async () => {
     const { store, user } = await setup([
       { name: 'milk', amount: null, unit: null, recipeId: null },

@@ -78,7 +78,9 @@ export function ShoppingScreen({
     if (!trimmed || adding) return
     setAdding(true)
     const item = { name: trimmed, amount: null, unit: null, recipeId: null }
-    if (await recipes.addToShoppingList([item])) setName('')
+    const added = await recipes.addToShoppingList([item])
+    if (added !== null) setName('')
+    if (added === 0) setStatus(`${trimmed} is already on the list.`)
     setAdding(false)
   }
 
