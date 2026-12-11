@@ -1,17 +1,15 @@
 import { Icon, type IconName } from '../ui/icons'
 
-export type Tab = 'pantry' | 'recipes' | 'household'
+export type Tab = 'pantry' | 'recipes' | 'shopping' | 'household'
 
 const TABS: { tab: Tab; label: string; icon: IconName }[] = [
   { tab: 'pantry', label: 'Pantry', icon: 'jar' },
   { tab: 'recipes', label: 'Recipes', icon: 'book' },
+  { tab: 'shopping', label: 'Shopping', icon: 'cart' },
   { tab: 'household', label: 'Household', icon: 'home' },
 ]
 
-/**
- * The bottom bar: Pantry and Recipes, the Add button in the middle, then Household.
- * Shopping joins it once the shopping list (#13) exists.
- */
+/** The bottom bar: Pantry and Recipes, the Add button in the middle, then Shopping and Household. */
 export function TabBar({
   current,
   tabs,

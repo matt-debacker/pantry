@@ -61,6 +61,17 @@ describe('App tab bar', () => {
     expect(screen.queryByRole('heading', { name: 'Add item' })).not.toBeInTheDocument()
   })
 
+  it('opens the shopping list with its field focused from the Add sheet', async () => {
+    window.localStorage.clear()
+    render(<App />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await user.click(screen.getByRole('button', { name: 'Add to list' }))
+    expect(screen.getByRole('button', { name: 'Shopping' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('heading', { name: 'Shopping list' })).toBeInTheDocument()
+    expect(await screen.findByLabelText('Item to buy')).toHaveFocus()
+  })
+
   it('opens the new recipe form from the Add sheet', async () => {
     window.localStorage.clear()
     render(<App />)
