@@ -10,6 +10,8 @@ import type {
   IngredientMatch,
   Recipe,
   RecipeInput,
+  ShoppingItem,
+  ShoppingItemEdit,
   ShoppingItemInput,
 } from './types'
 
@@ -38,7 +40,14 @@ export interface RecipeStore {
    * cook's id. All or nothing.
    */
   cookRecipe(input: CookInput, uses: CookUse[]): Promise<string>
+  /** The shopping list, oldest first. */
+  listShoppingList(): Promise<ShoppingItem[]>
   addToShoppingList(items: ShoppingItemInput[]): Promise<void>
+  /** Changes a line's name, amount and unit; it stays for the same recipe. */
+  editShoppingItem(id: string, edit: ShoppingItemEdit): Promise<void>
+  /** Marks lines bought (checked true) or back to buy. */
+  checkShoppingItems(ids: string[], checked: boolean): Promise<void>
+  removeShoppingItems(ids: string[]): Promise<void>
   /** Calls back when another device changes data. Returns an unsubscribe function. */
   subscribe?(onChange: () => void): () => void
 }
@@ -118,6 +127,12 @@ export function cleanShoppingItem(item: ShoppingItemInput): ShoppingItemInput {
   return { ...item, name }
 }
 
+/** Checks an edit to a shopping list line the way the database does, and trims its name. */
+export function cleanShoppingEdit(edit: ShoppingItemEdit): ShoppingItemEdit {
+  const { name, amount, unit } = cleanShoppingItem({ ...edit, recipeId: null })
+  return { name, amount, unit }
+}
+
 /** Newest cook first; same-day cooks by when they were logged. */
 export const compareCooks = (a: Cook, b: Cook) =>
   b.cookedOn.localeCompare(a.cookedOn) || b.createdAt.localeCompare(a.createdAt)
@@ -183,7 +198,7 @@ export class LocalRecipeStore implements RecipeStore {
     // Like the database, list items stay as one-offs.
     this.write(
       'shoppingList',
-      this.read<ShoppingItemInput>('shoppingList').map((item) =>
+      this.read<ShoppingItem>('shoppingList').map((item) =>
         item.recipeId === id ? { ...item, recipeId: null } : item,
       ),
     )
@@ -274,13 +289,49 @@ export class LocalRecipeStore implements RecipeStore {
     if (clean.some((item) => item.recipeId !== null && !recipes.has(item.recipeId))) {
       throw new Error('Recipe not found')
     }
-    // Kept for the shopping list screen (#13).
-    const added = clean.map((item) => ({
+    const added = clean.map((item): ShoppingItem => ({
       ...item,
       id: crypto.randomUUID(),
       checkedAt: null,
+      addedBy: null,
       createdAt: new Date().toISOString(),
     }))
-    this.write('shoppingList', [...this.read('shoppingList'), ...added])
+    this.write('shoppingList', [...this.read<ShoppingItem>('shoppingList'), ...added])
+  }
+
+  async listShoppingList() {
+    // Lines saved before addedBy existed read as added by nobody.
+    return this.read<ShoppingItem>('shoppingList')
+      .map((item) => ({ ...item, addedBy: item.addedBy ?? null }))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  }
+
+  async editShoppingItem(id: string, edit: ShoppingItemEdit) {
+    const clean = cleanShoppingEdit(edit)
+    this.changeShoppingItems([id], (item) => ({ ...item, ...clean }))
+  }
+
+  async checkShoppingItems(ids: string[], checked: boolean) {
+    const checkedAt = checked ? new Date().toISOString() : null
+    this.changeShoppingItems(ids, (item) => ({ ...item, checkedAt }))
+  }
+
+  async removeShoppingItems(ids: string[]) {
+    const removed = new Set(ids)
+    this.write(
+      'shoppingList',
+      this.read<ShoppingItem>('shoppingList').filter((item) => !removed.has(item.id)),
+    )
+  }
+
+  /** Applies `change` to the listed lines. Like the database, lines already gone are skipped. */
+  private changeShoppingItems(ids: string[], change: (item: ShoppingItem) => ShoppingItem) {
+    const chosen = new Set(ids)
+    this.write(
+      'shoppingList',
+      this.read<ShoppingItem>('shoppingList').map((item) =>
+        chosen.has(item.id) ? change(item) : item,
+      ),
+    )
   }
 }

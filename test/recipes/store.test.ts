@@ -160,6 +160,43 @@ describe('LocalRecipeStore', () => {
     ).rejects.toThrow('Recipe not found')
   })
 
+  it('lists, edits, checks off and removes shopping list lines', async () => {
+    const store = freshStore()
+    const recipe = await store.saveRecipe(null, pancakes)
+    await store.addToShoppingList([
+      { name: 'flour', amount: 2, unit: 'cups', recipeId: recipe.id },
+      { name: 'bread', amount: null, unit: null, recipeId: null },
+    ])
+    const [flour, bread] = await store.listShoppingList()
+    expect(flour).toMatchObject({ name: 'flour', recipeId: recipe.id, checkedAt: null })
+    expect(bread).toMatchObject({ name: 'bread', recipeId: null, addedBy: null })
+
+    await store.editShoppingItem(flour.id, { name: ' Rye flour ', amount: 3, unit: 'cups' })
+    await store.checkShoppingItems([bread.id, 'gone'], true)
+    let list = await store.listShoppingList()
+    expect(list[0]).toMatchObject({ name: 'Rye flour', amount: 3, recipeId: recipe.id })
+    expect(list[1].checkedAt).not.toBeNull()
+    await expect(
+      store.editShoppingItem(flour.id, { name: ' ', amount: null, unit: null }),
+    ).rejects.toThrow('Enter what to buy')
+
+    await store.checkShoppingItems([bread.id], false)
+    expect((await store.listShoppingList())[1].checkedAt).toBeNull()
+    await store.removeShoppingItems([flour.id])
+    list = await store.listShoppingList()
+    expect(list.map((item) => item.name)).toEqual(['bread'])
+  })
+
+  it('reads lines saved before addedBy existed', async () => {
+    const store = freshStore()
+    const old = { id: 'i1', name: 'egg', amount: null, unit: null, recipeId: null }
+    window.localStorage.setItem(
+      'recipe-test.shoppingList',
+      JSON.stringify([{ ...old, checkedAt: null, createdAt: '2026-12-10T00:00:00Z' }]),
+    )
+    expect(await store.listShoppingList()).toMatchObject([{ ...old, addedBy: null }])
+  })
+
   describe('cookRecipe', () => {
     const product = (id: string, name: string): Product => ({
       id,
