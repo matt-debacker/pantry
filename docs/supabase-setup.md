@@ -66,3 +66,30 @@ To deploy it without the Supabase CLI:
 3. Add the three files from `supabase/functions/import-recipe/` (`index.ts`, `handler.ts`, `extract.ts`) with the same names, then **Deploy function**.
 
 With the CLI it is `supabase functions deploy import-recipe`. Redeploy after any change to those files.
+
+### Daily expiry digest
+
+The `expiry-digest` function (`supabase/functions/expiry-digest/`) sends each member's daily web push digest. Supabase Cron calls it every hour; each member gets at most one digest a day, at the hour they chose, and none when nothing is expiring.
+
+1. **Make the push keys** (once). In Terminal on your Mac, in the repo folder, run `npm run vapid-keys`. It prints `VAPID_PUBLIC_KEY=…` and `VAPID_PRIVATE_KEY=…`. Keep the private key out of chat and commits. If the keys are ever replaced, every member has to turn notifications on again.
+2. **Add the secrets.** In the dashboard, open **Edge Functions > Secrets** and add `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` with those values. Optionally add `VAPID_SUBJECT`, a `mailto:` address or `https://` link push services can use to contact you; it defaults to the repo's GitHub page. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by Supabase.
+3. **Deploy it.** Open **Edge Functions > Deploy a new function > Via Editor**, name it `expiry-digest`, add `index.ts`, `handler.ts`, `message.ts` and `vapid.ts` from the folder with the same names, then **Deploy function**. (CLI: `supabase functions deploy expiry-digest`.)
+4. **Schedule it.** In **SQL Editor**, run this with your project's URL and anon (publishable) key, the same values as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local`:
+
+   ```sql
+   create extension if not exists pg_cron;
+   create extension if not exists pg_net;
+   select cron.schedule(
+     'expiry-digest', '0 * * * *',
+     $$ select net.http_post(
+          url := 'https://<project-ref>.supabase.co/functions/v1/expiry-digest',
+          headers := jsonb_build_object(
+            'Content-Type', 'application/json',
+            'Authorization', 'Bearer <anon key>'),
+          body := '{}'::jsonb,
+          timeout_milliseconds := 30000) $$);
+   ```
+
+   To check it: `select * from net._http_response order by created desc limit 5;` shows each run's answer, such as `{"members":1,"sent":1,"failed":0,"removed":0,"skipped":0}`. If the answers are `401`, open the function's **Details** and turn off **Verify JWT**; that is safe here, because a call only sends digests that are already due. To stop the schedule: `select cron.unschedule('expiry-digest');`.
+
+The web app needs the same public key as `VITE_VAPID_PUBLIC_KEY` in `.env.local` (and in the host's environment variables) so browsers can subscribe.

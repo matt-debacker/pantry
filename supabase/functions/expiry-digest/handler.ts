@@ -1,0 +1,85 @@
+import { digestMessage, type DigestItem, type DigestMessage } from './message.ts'
+
+/** One member's digest, as claim_due_digests returns it. */
+export interface DueDigest {
+  user_id: string
+  channel: 'push' | 'email' | 'both'
+  local_date: string
+  items: DigestItem[]
+}
+
+export interface PushTarget {
+  endpoint: string
+  user_id: string
+  p256dh: string
+  auth: string
+}
+
+/** `gone` means the browser has withdrawn the subscription for good. */
+export type PushResult = 'sent' | 'gone' | 'failed'
+
+export interface Deps {
+  /** Marks due members as done for today and returns those with something to report. */
+  claimDueDigests: () => Promise<DueDigest[]>
+  pushTargets: (userIds: string[]) => Promise<PushTarget[]>
+  sendPush: (target: PushTarget, message: DigestMessage) => Promise<PushResult>
+  removePushTargets: (endpoints: string[]) => Promise<void>
+}
+
+export interface DigestRunSummary {
+  members: number
+  sent: number
+  failed: number
+  removed: number
+  /** Members who chose email only, which isn't built yet. */
+  skipped: number
+}
+
+const wantsPush = (digest: DueDigest) => digest.channel !== 'email'
+
+/**
+ * One hourly run: claims the due digests and pushes each to every browser its
+ * member has allowed. Safe to call any number of times, since a member is
+ * claimed at most once a day.
+ */
+export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
+  const digests = await deps.claimDueDigests()
+  const pushDigests = digests.filter(wantsPush)
+  const targets = pushDigests.length
+    ? await deps.pushTargets(pushDigests.map((digest) => digest.user_id))
+    : []
+
+  const results = await Promise.all(
+    pushDigests.flatMap((digest) => {
+      const message = digestMessage(digest.items, digest.local_date)
+      return targets
+        .filter((target) => target.user_id === digest.user_id)
+        .map(async (target) => ({ target, result: await deps.sendPush(target, message) }))
+    }),
+  )
+
+  const gone = results
+    .filter(({ result }) => result === 'gone')
+    .map(({ target }) => target.endpoint)
+  if (gone.length) await deps.removePushTargets(gone)
+
+  return {
+    members: digests.length,
+    sent: results.filter(({ result }) => result === 'sent').length,
+    failed: results.filter(({ result }) => result === 'failed').length,
+    removed: gone.length,
+    skipped: digests.length - pushDigests.length,
+  }
+}
+
+/** Handles the scheduled POST. Supabase checks the caller's key before this runs. */
+export async function handleDigest(request: Request, deps: Deps): Promise<Response> {
+  if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 })
+  try {
+    const summary = await runDigest(deps)
+    return Response.json(summary)
+  } catch (error) {
+    console.error('expiry digest failed', error)
+    return Response.json({ error: 'digest_failed' }, { status: 500 })
+  }
+}

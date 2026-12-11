@@ -1,0 +1,153 @@
+// @vitest-environment node
+import { generateKeyPairSync } from 'node:crypto'
+import {
+  runDigest,
+  handleDigest,
+  type Deps,
+  type DueDigest,
+  type PushTarget,
+} from '../../supabase/functions/expiry-digest/handler'
+import { digestMessage } from '../../supabase/functions/expiry-digest/message'
+import { vapidJwks } from '../../supabase/functions/expiry-digest/vapid'
+
+describe('digestMessage', () => {
+  it('counts expired and soon items and groups names by day', () => {
+    const message = digestMessage(
+      [
+        { name: 'Bread', expiry_date: '2030-01-08' },
+        { name: 'Jam', expiry_date: '2030-01-09' },
+        { name: 'Milk', expiry_date: '2030-01-10' },
+        { name: 'Milk', expiry_date: '2030-01-10' },
+        { name: 'Eggs', expiry_date: '2030-01-11' },
+        { name: 'Cheese', expiry_date: '2030-01-13' },
+      ],
+      '2030-01-10',
+    )
+    expect(message).toEqual({
+      title: 'Pantry: 2 expired, 4 expiring soon',
+      body: 'Expired: Bread, Jam\nToday: Milk\nTomorrow: Eggs\nIn 3 days: Cheese',
+      url: '/',
+    })
+  })
+
+  it('leaves out a count that is zero', () => {
+    expect(digestMessage([{ name: 'Milk', expiry_date: '2030-01-12' }], '2030-01-10').title).toBe(
+      'Pantry: 1 expiring soon',
+    )
+    expect(digestMessage([{ name: 'Milk', expiry_date: '2030-01-01' }], '2030-01-10').title).toBe(
+      'Pantry: 1 expired',
+    )
+  })
+})
+
+const milk = [{ name: 'Milk', expiry_date: '2030-01-10' }]
+const digest = (user_id: string, channel: DueDigest['channel'] = 'push'): DueDigest => ({
+  user_id,
+  channel,
+  local_date: '2030-01-10',
+  items: milk,
+})
+const target = (user_id: string, endpoint: string): PushTarget => ({
+  user_id,
+  endpoint,
+  p256dh: 'key',
+  auth: 'secret',
+})
+
+function fakeDeps(
+  digests: DueDigest[],
+  targets: PushTarget[],
+  results: Record<string, string> = {},
+) {
+  return {
+    claimDueDigests: vi.fn(async () => digests),
+    pushTargets: vi.fn(async (ids: string[]) => targets.filter((t) => ids.includes(t.user_id))),
+    sendPush: vi.fn(async (t: PushTarget) => (results[t.endpoint] ?? 'sent') as 'sent'),
+    removePushTargets: vi.fn(async () => {}),
+  } satisfies Deps
+}
+
+describe('runDigest', () => {
+  it('pushes each member’s digest to each of their browsers', async () => {
+    const deps = fakeDeps(
+      [digest('ann'), digest('bo', 'both')],
+      [target('ann', 'https://a/1'), target('ann', 'https://a/2'), target('bo', 'https://b/1')],
+    )
+    expect(await runDigest(deps)).toEqual({
+      members: 2,
+      sent: 3,
+      failed: 0,
+      removed: 0,
+      skipped: 0,
+    })
+    expect(deps.sendPush).toHaveBeenCalledWith(
+      target('bo', 'https://b/1'),
+      expect.objectContaining({ body: 'Today: Milk' }),
+    )
+  })
+
+  it('removes browsers that withdrew their subscription and counts failures', async () => {
+    const deps = fakeDeps(
+      [digest('ann')],
+      [target('ann', 'https://a/gone'), target('ann', 'https://a/down')],
+      { 'https://a/gone': 'gone', 'https://a/down': 'failed' },
+    )
+    expect(await runDigest(deps)).toMatchObject({ sent: 0, failed: 1, removed: 1 })
+    expect(deps.removePushTargets).toHaveBeenCalledWith(['https://a/gone'])
+  })
+
+  it('skips email-only members and does nothing when no one is due', async () => {
+    const emailOnly = fakeDeps([digest('cy', 'email')], [target('cy', 'https://c/1')])
+    expect(await runDigest(emailOnly)).toMatchObject({ members: 1, sent: 0, skipped: 1 })
+    expect(emailOnly.pushTargets).not.toHaveBeenCalled()
+
+    const nobody = fakeDeps([], [])
+    expect(await runDigest(nobody)).toMatchObject({ members: 0, sent: 0 })
+    expect(nobody.sendPush).not.toHaveBeenCalled()
+  })
+})
+
+describe('handleDigest', () => {
+  it('answers a POST with the run summary', async () => {
+    const response = await handleDigest(
+      new Request('https://x', { method: 'POST' }),
+      fakeDeps([], []),
+    )
+    expect(await response.json()).toMatchObject({ members: 0 })
+  })
+
+  it('reports a failed run as an error', async () => {
+    const deps = fakeDeps([], [])
+    deps.claimDueDigests.mockRejectedValue(new Error('database down'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const response = await handleDigest(new Request('https://x', { method: 'POST' }), deps)
+    expect(response.status).toBe(500)
+  })
+
+  it('refuses other methods', async () => {
+    const response = await handleDigest(new Request('https://x'), fakeDeps([], []))
+    expect(response.status).toBe(405)
+  })
+})
+
+describe('vapidJwks', () => {
+  it('turns base64url VAPID keys into JWKs Web Crypto can sign with', async () => {
+    const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    const jwk = privateKey.export({ format: 'jwk' })
+    const raw = Buffer.concat([
+      Buffer.of(4),
+      Buffer.from(jwk.x!, 'base64url'),
+      Buffer.from(jwk.y!, 'base64url'),
+    ])
+    const keys = vapidJwks(raw.toString('base64url'), jwk.d!)
+    expect(keys.privateKey).toMatchObject({ x: jwk.x, y: jwk.y, d: jwk.d })
+    const algorithm = { name: 'ECDSA', namedCurve: 'P-256' }
+    await expect(
+      crypto.subtle.importKey('jwk', keys.privateKey, algorithm, false, ['sign']),
+    ).resolves.toBeDefined()
+  })
+
+  it('rejects keys of the wrong shape', () => {
+    expect(() => vapidJwks('', '')).toThrow('not a P-256 key')
+  })
+})
