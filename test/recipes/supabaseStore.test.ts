@@ -4,7 +4,7 @@ import { SupabaseRecipeStore } from '../../src/recipes/supabaseStore'
 /** A chainable stand-in for the query builder that resolves to `result`. */
 function query(result: { data: unknown; error: unknown }) {
   const builder: Record<string, unknown> = {}
-  for (const method of ['select', 'eq', 'insert', 'delete', 'order', 'single']) {
+  for (const method of ['select', 'eq', 'insert', 'update', 'delete', 'order', 'single']) {
     builder[method] = vi.fn(() => builder)
   }
   builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve)
@@ -59,6 +59,40 @@ describe('SupabaseRecipeStore', () => {
     })
     expect(read.eq).toHaveBeenCalledWith('id', 'r1')
     expect(saved.id).toBe('r1')
+  })
+
+  it('saves the link of a new imported recipe, and still returns it if that fails', async () => {
+    const rpc = vi.fn(async () => ({ data: 'r1', error: null }))
+    const link = query({ data: null, error: { message: 'offline' } })
+    const read = query({ data: { ...recipeRow, source_url: null }, error: null })
+    const from = vi.fn().mockReturnValueOnce(link).mockReturnValueOnce(read)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const store = new SupabaseRecipeStore({ rpc, from } as unknown as SupabaseClient)
+
+    const saved = await store.saveRecipe(null, {
+      title: 'Pancakes',
+      steps: [],
+      ingredients: [],
+      sourceUrl: 'https://food.example/p',
+    })
+    expect(link.update).toHaveBeenCalledWith({ source_url: 'https://food.example/p' })
+    expect(link.eq).toHaveBeenCalledWith('id', 'r1')
+    expect(saved.id).toBe('r1')
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('leaves the link alone when editing', async () => {
+    const rpc = vi.fn(async () => ({ data: 'r1', error: null }))
+    const from = vi.fn(() => query({ data: recipeRow, error: null }))
+    const store = new SupabaseRecipeStore({ rpc, from } as unknown as SupabaseClient)
+    await store.saveRecipe('r1', {
+      title: 'X',
+      steps: [],
+      ingredients: [],
+      sourceUrl: 'https://a.b/c',
+    })
+    expect(from).toHaveBeenCalledTimes(1)
   })
 
   it('throws the database message when saving fails', async () => {

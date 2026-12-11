@@ -110,6 +110,15 @@ describe('LocalRecipeStore', () => {
     expect(await store.listRecipes()).toHaveLength(2)
   })
 
+  it('keeps the link an imported recipe came from, and keeps it through edits', async () => {
+    const store = freshStore()
+    const saved = await store.saveRecipe(null, { ...pancakes, sourceUrl: 'https://food.example/p' })
+    expect(saved.sourceUrl).toBe('https://food.example/p')
+    const edited = await store.saveRecipe(saved.id, { ...pancakes, sourceUrl: null })
+    expect(edited.sourceUrl).toBe('https://food.example/p')
+    expect((await store.saveRecipe(null, pancakes)).sourceUrl).toBeNull()
+  })
+
   it('refuses to edit a recipe that is gone', async () => {
     const store = freshStore()
     await expect(store.saveRecipe('missing', pancakes)).rejects.toThrow('Recipe not found')

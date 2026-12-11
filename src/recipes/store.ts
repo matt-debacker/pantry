@@ -157,7 +157,7 @@ export class LocalRecipeStore implements RecipeStore {
       const recipe: Recipe = {
         ...clean,
         id: crypto.randomUUID(),
-        sourceUrl: null,
+        sourceUrl: input.sourceUrl || null,
         createdAt: now,
         updatedAt: now,
       }

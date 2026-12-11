@@ -21,7 +21,10 @@ export interface Recipe {
   updatedAt: string
 }
 
-export type RecipeInput = Pick<Recipe, 'title' | 'steps' | 'ingredients'>
+export type RecipeInput = Pick<Recipe, 'title' | 'steps' | 'ingredients'> & {
+  /** Where an imported recipe came from; only read when the recipe is first saved. */
+  sourceUrl?: string | null
+}
 
 /** One time the household cooked a recipe. */
 export interface Cook {

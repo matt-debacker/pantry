@@ -104,6 +104,15 @@ export class SupabaseRecipeStore implements RecipeStore {
         ingredients: clean.ingredients,
       }),
     )
+    if (id === null && input.sourceUrl) {
+      // The recipe is already saved; losing its link isn't worth failing the save
+      // (and a retry would save it twice).
+      const linked = await this.client
+        .from('recipes')
+        .update({ source_url: input.sourceUrl })
+        .eq('id', savedId)
+      if (linked.error) console.warn('Could not save the recipe link', linked.error)
+    }
     const result = await this.client
       .from('recipes')
       .select(RECIPE_COLUMNS)
