@@ -102,7 +102,9 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
     .replace(/^(\d+)-(\d+\/\d+)/, '$1 $2')
     .replace(/\s+/g, ' ')
     .trim()
-  const whole: Ingredient = { name: fit(text) ?? '', amount: null, unit: null, note: null }
+  // The line as written, so a line left for the person to fix isn't reworded.
+  const asWritten = line.replace(/\s+/g, ' ').trim()
+  const whole: Ingredient = { name: fit(asWritten) ?? '', amount: null, unit: null, note: null }
 
   const match = LEADING_AMOUNT.exec(text)
   if (!match) {
@@ -111,7 +113,10 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
   }
   const [low, high] = [parseAmount(match[1]), match[2] ? parseAmount(match[2]) : NaN]
   // For a range, buy and use the larger amount, and keep the range as a note.
-  const amount = Number.isNaN(high) ? low : Math.max(low, high)
+  const isRange = match[2] !== undefined
+  // A range end that isn't a number (such as "1/0") would otherwise be dropped silently.
+  if (isRange && Number.isNaN(high)) return whole
+  const amount = isRange ? Math.max(low, high) : low
   if (!(amount > 0)) return whole
   let rest = text.slice(match[0].length)
   // "(14 oz) can" and "8-ounce can" put the size before the item; leave those whole to fix.
@@ -121,7 +126,7 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
   if (unit) rest = unit.rest
   const { name, note } = nameAndNote(rest)
   if (!name) return whole
-  const range = Number.isNaN(high) ? null : `${match[1]} to ${match[2]}`
+  const range = isRange ? `${match[1]} to ${match[2]}` : null
   return {
     name: fit(name)!,
     amount: Math.round(amount * 1000) / 1000,
