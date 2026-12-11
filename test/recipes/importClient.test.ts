@@ -71,6 +71,10 @@ describe('importRecipeFromLink', () => {
     expect(await importRecipeFromLink(notJson.client, 'https://x.example', [])).toEqual({
       error: 'failed',
     })
+    const malformed = clientReturning({ data: { recipe: { title: 'X' } }, error: null })
+    expect(await importRecipeFromLink(malformed.client, 'https://x.example', [])).toEqual({
+      error: 'failed',
+    })
     const empty = clientReturning({ data: {}, error: null })
     expect(await importRecipeFromLink(empty.client, 'https://x.example', [])).toEqual({
       error: 'failed',

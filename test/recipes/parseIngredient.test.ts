@@ -80,6 +80,15 @@ describe('parseIngredientLine', () => {
     })
   })
 
+  it('moves a bracket after the unit into the note', () => {
+    expect(parse('1 cup (240 ml) milk, warmed')).toEqual({
+      amount: 1,
+      unit: 'cups',
+      name: 'milk',
+      note: '240 ml, warmed',
+    })
+  })
+
   it('reads a thousands separator', () => {
     expect(parse('1,000 g flour')).toEqual({ amount: 1000, unit: 'g', name: 'flour', note: null })
     expect(parse('1,5 kg potatoes').amount).toBe(1.5)
