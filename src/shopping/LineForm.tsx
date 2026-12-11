@@ -27,14 +27,17 @@ export function LineForm({
 }) {
   const [name, setName] = useState(line.name)
   const [unit, setUnit] = useState(line.unit ?? '')
+  // The rows as the sheet opened. Live sync can merge another row into the line meanwhile;
+  // that row is left as it is rather than given an amount nobody typed.
+  const [items] = useState(line.items)
   const [amounts, setAmounts] = useState(() =>
-    line.items.map((item) => (item.amount === null ? '' : String(item.amount))),
+    items.map((item) => (item.amount === null ? '' : String(item.amount))),
   )
   const [error, setError] = useState<string | null>(null)
 
   const amountLabel = (index: number) => {
-    if (line.items.length === 1) return 'Amount'
-    const recipeId = line.items[index].recipeId
+    if (items.length === 1) return 'Amount'
+    const recipeId = items[index].recipeId
     return `Amount for ${(recipeId && recipeTitles.get(recipeId)) || 'extra'}`
   }
 
@@ -50,7 +53,7 @@ export function LineForm({
     }
     setError(null)
     void onSave(
-      line.items.map((item, index) => ({
+      items.map((item, index) => ({
         id: item.id,
         edit: { name, amount: parsed[index], unit: unit || null },
       })),
@@ -65,7 +68,7 @@ export function LineForm({
         <input value={name} onChange={(e) => setName(e.target.value)} required />
       </label>
       {amounts.map((amount, index) => (
-        <label key={line.items[index].id}>
+        <label key={items[index].id}>
           {amountLabel(index)}
           <input
             inputMode="decimal"
