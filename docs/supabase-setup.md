@@ -90,6 +90,6 @@ The `expiry-digest` function (`supabase/functions/expiry-digest/`) sends each me
           timeout_milliseconds := 30000) $$);
    ```
 
-   To check it: `select * from net._http_response order by created desc limit 5;` shows each run's answer, such as `{"members":1,"sent":1,"failed":0,"removed":0,"retrying":0,"skipped":0}`. If the answers are `401`, open the function's **Details** and turn off **Verify JWT**; that is safe here, because a call only sends digests that are already due. To stop the schedule: `select cron.unschedule('expiry-digest');`.
+   To check it: `select * from net._http_response order by created desc limit 5;` shows each run's answer, such as `{"members":1,"sent":1,"failed":0,"removed":0,"retrying":0,"noBrowser":0,"skipped":0}`. If the answers are `401`, open the function's **Details** and turn off **Verify JWT**; that is safe here, because a call only sends digests that are already due. To stop the schedule: `select cron.unschedule('expiry-digest');`.
 
 The web app needs the same public key as `VITE_VAPID_PUBLIC_KEY` in `.env.local` (and in the host's environment variables) so browsers can subscribe.
