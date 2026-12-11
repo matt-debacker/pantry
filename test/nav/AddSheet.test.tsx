@@ -13,7 +13,7 @@ describe('AddSheet', () => {
   it("lists the current tab's actions first and the rest under Also", () => {
     render(<AddSheet tab="recipes" onPick={vi.fn()} onClose={vi.fn()} />)
     const [here, also] = screen.getAllByRole('list')
-    expect(options(here)).toEqual(['New recipe'])
+    expect(options(here)).toEqual(['New recipe', 'Import from link'])
     expect(options(also)).toEqual(['Scan barcode', 'Add item', 'Add to list'])
   })
 
@@ -52,6 +52,7 @@ describe('AddSheet', () => {
     await user.tab()
     await user.tab()
     expect(screen.getByRole('button', { name: 'New recipe' })).toHaveFocus()
+    await user.tab()
     await user.tab()
     await user.tab()
     expect(screen.getByRole('button', { name: 'Scan barcode' })).toHaveFocus()

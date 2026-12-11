@@ -2,7 +2,7 @@ import { Icon, type IconName } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
 import type { Tab } from './TabBar'
 
-export type AddAction = 'scan' | 'item' | 'recipe' | 'listItem'
+export type AddAction = 'scan' | 'item' | 'recipe' | 'importRecipe' | 'listItem'
 
 /** A pick from the sheet; `id` changes on every pick so the same action can repeat. */
 export interface AddRequest {
@@ -14,6 +14,7 @@ const ACTIONS: { action: AddAction; label: string; icon: IconName; tab: Tab }[] 
   { action: 'scan', label: 'Scan barcode', icon: 'scan', tab: 'pantry' },
   { action: 'item', label: 'Add item', icon: 'jar', tab: 'pantry' },
   { action: 'recipe', label: 'New recipe', icon: 'book', tab: 'recipes' },
+  { action: 'importRecipe', label: 'Import from link', icon: 'link', tab: 'recipes' },
   { action: 'listItem', label: 'Add to list', icon: 'cart', tab: 'shopping' },
 ]
 

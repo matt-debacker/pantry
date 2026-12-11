@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { BUILT_IN_UNITS } from '../../src/inventory/reference'
-import { importRecipeFromLink } from '../../src/recipes/importClient'
+import { importRecipeFromLink, sameLinkKey } from '../../src/recipes/importClient'
 
 const clientReturning = (result: { data: unknown; error: unknown }) => {
   const invoke = vi.fn(async () => result)
@@ -75,5 +75,16 @@ describe('importRecipeFromLink', () => {
     expect(await importRecipeFromLink(empty.client, 'https://x.example', [])).toEqual({
       error: 'failed',
     })
+  })
+})
+
+describe('sameLinkKey', () => {
+  it('treats links to the same page as the same', () => {
+    const key = sameLinkKey('https://food.example/pancakes')
+    expect(sameLinkKey('http://www.Food.example/pancakes/#reviews')).toBe(key)
+    expect(sameLinkKey('https://food.example/waffles')).not.toBe(key)
+    expect(sameLinkKey('https://food.example/p?id=1')).not.toBe(
+      sameLinkKey('https://food.example/p?id=2'),
+    )
   })
 })

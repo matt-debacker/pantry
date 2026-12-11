@@ -1,27 +1,37 @@
 import { useState } from 'react'
 import type { InventoryStore } from '../../src/inventory/store'
-import type { AddRequest } from '../../src/nav/AddSheet'
+import type { Unit } from '../../src/inventory/types'
+import type { AddAction, AddRequest } from '../../src/nav/AddSheet'
+import type { ImportResult } from '../../src/recipes/importClient'
 import { RecipesScreen } from '../../src/recipes/RecipesScreen'
 import type { RecipeStore } from '../../src/recipes/store'
 
-/** The Recipes screen with a stand-in for the Add sheet's New recipe pick. */
+/** The Recipes screen with stand-ins for the Add sheet's New recipe and Import from link picks. */
 export function ScreenWithAdd({
   store,
   inventory,
+  importRecipe,
 }: {
   store: RecipeStore
   inventory: InventoryStore
+  importRecipe?: (url: string, units: Unit[]) => Promise<ImportResult>
 }) {
   const [request, setRequest] = useState<AddRequest | null>(null)
+  const pick = (action: AddAction) => setRequest((prev) => ({ action, id: (prev?.id ?? 0) + 1 }))
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setRequest((prev) => ({ action: 'recipe', id: (prev?.id ?? 0) + 1 }))}
-      >
+      <button type="button" onClick={() => pick('recipe')}>
         New recipe
       </button>
-      <RecipesScreen store={store} inventory={inventory} request={request} />
+      <button type="button" onClick={() => pick('importRecipe')}>
+        Import from link
+      </button>
+      <RecipesScreen
+        store={store}
+        inventory={inventory}
+        request={request}
+        importRecipe={importRecipe}
+      />
     </>
   )
 }

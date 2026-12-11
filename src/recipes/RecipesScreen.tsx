@@ -3,18 +3,22 @@ import type { AddRequest } from '../nav/AddSheet'
 import type { InventoryStore } from '../inventory/store'
 import { useInventory } from '../inventory/useInventory'
 import { cookSummary } from './format'
+import type { ImportResult } from './importClient'
+import { ImportLinkForm } from './ImportLinkForm'
 import { monogram, stockSummary, tintFor } from './look'
 import { RecipeForm } from './RecipeForm'
 import { RecipeView } from './RecipeView'
 import { checkRecipe } from './stock'
 import type { RecipeStore } from './store'
-import type { Cook, Recipe } from './types'
+import type { Unit } from '../inventory/types'
+import type { Cook, Recipe, RecipeInput } from './types'
 import { useRecipes } from './useRecipes'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 
 type View =
   | { name: 'list' }
-  | { name: 'add' }
+  | { name: 'add'; imported?: RecipeInput & { sourceUrl: string } }
+  | { name: 'import' }
   | { name: 'show'; id: string }
   | { name: 'edit'; recipe: Recipe }
 
@@ -22,22 +26,24 @@ export function RecipesScreen({
   store,
   inventory,
   request,
+  importRecipe,
 }: {
   store: RecipeStore
   inventory: InventoryStore
-  /** A pick from the Add sheet: open the new recipe form. */
+  /** A pick from the Add sheet: open the new recipe form or the link import. */
   request?: AddRequest | null
+  /** Reads the recipe at a link; left out where importing isn't available. */
+  importRecipe?: (url: string, units: Unit[]) => Promise<ImportResult>
 }) {
   const recipes = useRecipes(store, inventory)
   const stocked = useInventory(inventory)
-  const [view, setView] = useState<View>(() =>
-    request?.action === 'recipe' ? { name: 'add' } : { name: 'list' },
-  )
-  // A new pick while this screen is already open; a half-filled new recipe is kept.
+  const [view, setView] = useState<View>(() => viewFor(request) ?? { name: 'list' })
+  // A new pick while this screen is already open; a half-filled form of the same kind is kept.
   const [handled, setHandled] = useState(request?.id)
   if (request && request.id !== handled) {
     setHandled(request.id)
-    if (request.action === 'recipe' && view.name !== 'add') setView({ name: 'add' })
+    const next = viewFor(request)
+    if (next && view.name !== next.name) setView(next)
   }
   const toList = () => setView({ name: 'list' })
 
@@ -83,15 +89,30 @@ export function RecipesScreen({
     )
   }
 
+  if (view.name === 'import') {
+    return (
+      <ImportLinkForm
+        recipes={recipes.recipes}
+        importRecipe={importRecipe && ((url) => importRecipe(url, units))}
+        onImported={(imported) => setView({ name: 'add', imported })}
+        onOpen={(id) => setView({ name: 'show', id })}
+        onAddByHand={() => setView({ name: 'add' })}
+        onCancel={toList}
+      />
+    )
+  }
+
   if (view.name === 'add' || view.name === 'edit') {
     const editing = view.name === 'edit' ? view.recipe : undefined
+    const imported = view.name === 'add' ? view.imported : undefined
     return (
       <>
         {error}
         <RecipeForm
-          key={editing?.id ?? 'new'}
+          key={editing?.id ?? imported?.sourceUrl ?? 'new'}
           units={units}
           initial={editing}
+          imported={imported}
           onSubmit={async (input) => {
             const saved = await recipes.saveRecipe(editing?.id ?? null, input)
             if (saved) setView({ name: 'show', id: saved.id })
@@ -148,4 +169,10 @@ export function RecipesScreen({
       )}
     </>
   )
+}
+
+function viewFor(request: AddRequest | null | undefined): View | null {
+  if (request?.action === 'recipe') return { name: 'add' }
+  if (request?.action === 'importRecipe') return { name: 'import' }
+  return null
 }

@@ -15,6 +15,8 @@ import { SupabaseInventoryStore } from './inventory/supabaseStore'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { AddSheet, type AddAction, type AddRequest } from './nav/AddSheet'
 import { TabBar, type Tab } from './nav/TabBar'
+import type { Unit } from './inventory/types'
+import { importRecipeFromLink } from './recipes/importClient'
 import { RecipesScreen } from './recipes/RecipesScreen'
 import { LocalRecipeStore, type RecipeStore } from './recipes/store'
 import { SupabaseRecipeStore } from './recipes/supabaseStore'
@@ -58,7 +60,14 @@ function MainScreens({
         {subtitle}
       </header>
       {shown === 'pantry' && <InventoryScreen store={store} request={request} />}
-      {shown === 'recipes' && <RecipesScreen store={recipes} inventory={store} request={request} />}
+      {shown === 'recipes' && (
+        <RecipesScreen
+          store={recipes}
+          inventory={store}
+          request={request}
+          importRecipe={importRecipe}
+        />
+      )}
       {shown === 'shopping' && (
         <ShoppingScreen store={recipes} inventory={store} request={request} />
       )}
@@ -77,6 +86,12 @@ function MainScreens({
     </>
   )
 }
+
+const client = supabase
+/** Recipe import from a link, which needs the Supabase Edge Function. */
+const importRecipe = client
+  ? (url: string, units: Unit[]) => importRecipeFromLink(client, url, units)
+  : undefined
 
 const TITLES: Record<Tab, string> = {
   pantry: 'Pantry',
