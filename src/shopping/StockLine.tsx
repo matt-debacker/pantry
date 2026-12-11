@@ -66,7 +66,10 @@ export function StockLine({
           )
         }
         onSubmit={async (form) => {
-          if (await inventory.addStock(form)) await onAdded()
+          if (!(await inventory.addStock(form))) return
+          // Saved: close before taking the line off, so a failed removal can't lead to a second add.
+          onClose()
+          await onAdded()
         }}
         onCancel={onClose}
       />

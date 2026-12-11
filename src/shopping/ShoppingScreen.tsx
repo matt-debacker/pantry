@@ -237,9 +237,7 @@ export function ShoppingScreen({
           line={stocking}
           store={inventory}
           inventory={stocked}
-          onAdded={async () => {
-            if (await recipes.removeShoppingItems(itemIds([stocking]))) closeSheet()
-          }}
+          onAdded={() => recipes.removeShoppingItems(itemIds([stocking]))}
           onClose={closeSheet}
         />
       )}

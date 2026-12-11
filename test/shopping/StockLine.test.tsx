@@ -100,6 +100,52 @@ describe('Adding a bought line to the pantry', () => {
     expect(screen.queryByRole('button', { name: 'Scan barcode instead' })).not.toBeInTheDocument()
   })
 
+  it("keeps the list's unit with its amount when a scan finds a known product", async () => {
+    const { store, inventory, user } = await setup({
+      name: 'milk',
+      amount: 2,
+      unit: 'L',
+      recipeId: null,
+    })
+    const milk = await inventory.addProduct({
+      name: 'Oat milk',
+      brand: null,
+      category: 'dairy',
+      barcode: '12345670',
+    })
+    await inventory.addBatch({
+      productId: milk.id,
+      quantity: 1,
+      unit: 'count',
+      location: 'fridge',
+      expiryDate: null,
+    })
+    show(store, inventory)
+    await user.click(await screen.findByRole('button', { name: 'Add 2 L milk to pantry' }))
+    await user.click(screen.getByRole('button', { name: 'Scan barcode instead' }))
+    await user.click(screen.getByRole('button', { name: 'Fake scan' }))
+    const form = await screen.findByRole('form', { name: 'Add item' })
+    expect(within(form).getByLabelText('Name')).toHaveValue('Oat milk')
+    expect(within(form).getByLabelText('Quantity')).toHaveValue(2)
+    expect(within(form).getByLabelText('Unit')).toHaveValue('L')
+  })
+
+  it('closes once the item is saved, even if taking it off the list fails', async () => {
+    const { store, inventory, user } = await setup({
+      name: 'jam',
+      amount: null,
+      unit: null,
+      recipeId: null,
+    })
+    store.removeShoppingItems = () => Promise.reject(new Error('Offline'))
+    show(store, inventory)
+    await user.click(await screen.findByRole('button', { name: 'Add jam to pantry' }))
+    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await inventory.listBatches()).toHaveLength(1)
+  })
+
   it('offers Add to pantry only on bought lines', async () => {
     const { store, inventory } = await setup({
       name: 'jam',

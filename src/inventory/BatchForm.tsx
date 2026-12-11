@@ -95,8 +95,15 @@ export function BatchForm({
     (fromList.quantity === null
       ? lastUnitFor(fromList.name)
       : offered(fromList.unit ?? defaultUnit))
+  // A list amount keeps its own unit even after a scan, so "2 L" can't become "2 g".
+  const listAmountUnit = fromList?.quantity != null ? listUnit : undefined
   const [unit, setUnit] = useState(
-    initial?.unit ?? scannedUnit ?? offered(scan?.pack?.unit) ?? listUnit ?? defaultUnit,
+    initial?.unit ??
+      listAmountUnit ??
+      scannedUnit ??
+      offered(scan?.pack?.unit) ??
+      listUnit ??
+      defaultUnit,
   )
   // A new batch follows the product's last unit until the user picks one themselves.
   // A unit a scan or the list already settled counts as picked, so fixing the name keeps it.
