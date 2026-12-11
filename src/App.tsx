@@ -7,6 +7,8 @@ import { supabaseHouseholdClient, type HouseholdClient } from './household/house
 import { HouseholdScreen } from './household/HouseholdScreen'
 import { supabaseHouseholdSettingsClient } from './household/householdSettingsClient'
 import { supabaseInviteClient } from './household/inviteClient'
+import { DigestSettingsSection } from './digest/DigestSettingsSection'
+import { supabaseDigestClient } from './digest/digestClient'
 import { JoinInviteScreen } from './household/JoinInviteScreen'
 import { capturePendingInvite, clearPendingInvite } from './household/pendingInvite'
 import { InventoryScreen } from './inventory/InventoryScreen'
@@ -143,6 +145,7 @@ export default function App({
     [userId],
   )
   const settings = useMemo(() => (supabase ? supabaseHouseholdSettingsClient(supabase) : null), [])
+  const digest = useMemo(() => (supabase ? supabaseDigestClient(supabase) : null), [])
   const invites = useMemo(
     () => (supabase && userId ? supabaseInviteClient(supabase) : null),
     [userId],
@@ -214,7 +217,9 @@ export default function App({
                         client={settings}
                         onLeft={refresh}
                         onRenamed={refresh}
-                      />
+                      >
+                        {digest && <DigestSettingsSection client={digest} />}
+                      </HouseholdScreen>
                       {signOut}
                     </>
                   ) : null
