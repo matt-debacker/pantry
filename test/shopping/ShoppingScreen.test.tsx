@@ -1,0 +1,167 @@
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { LocalInventoryStore } from '../../src/inventory/store'
+import { LocalRecipeStore } from '../../src/recipes/store'
+import type { ShoppingItemInput } from '../../src/recipes/types'
+import { ShoppingScreen } from '../../src/shopping/ShoppingScreen'
+
+/** The screen over a list holding `items`; a recipeId of 'pancakes' is a saved recipe's. */
+async function setup(items: ShoppingItemInput[] = []) {
+  window.localStorage.clear()
+  const store = new LocalRecipeStore(window.localStorage, 'test')
+  const inventory = new LocalInventoryStore(window.localStorage, 'test')
+  const recipe = await store.saveRecipe(null, { title: 'Pancakes', steps: [], ingredients: [] })
+  await store.addToShoppingList(items.map((i) => ({ ...i, recipeId: i.recipeId && recipe.id })))
+  render(<ShoppingScreen store={store} inventory={inventory} />)
+  return { store, recipe, user: userEvent.setup() }
+}
+
+describe('ShoppingScreen', () => {
+  it('adds a one-off item and shows recipe items with their recipe', async () => {
+    const { user } = await setup([{ name: 'flour', amount: 2, unit: 'cups', recipeId: 'pancakes' }])
+
+    await user.type(await screen.findByLabelText('Item to buy'), '  bread {Enter}')
+    const list = await screen.findByRole('list', { name: 'To buy' })
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['2 cups flourFor Pancakes', 'bread'])
+    expect(screen.getByLabelText('Item to buy')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+  })
+
+  it('says so when a one-off is already on the list', async () => {
+    const { store, user } = await setup([
+      { name: 'bread', amount: null, unit: null, recipeId: null },
+    ])
+    await user.type(await screen.findByLabelText('Item to buy'), 'Bread{Enter}')
+    expect(await screen.findByRole('status')).toHaveTextContent('Bread is already on the list.')
+    expect(screen.getByLabelText('Item to buy')).toHaveValue('')
+    expect(await store.listShoppingList()).toHaveLength(1)
+  })
+
+  it('checks items off into Bought, back again, and clears them', async () => {
+    const { store, user } = await setup([
+      { name: 'milk', amount: null, unit: null, recipeId: null },
+      { name: 'yogurt', amount: null, unit: null, recipeId: null },
+    ])
+    await user.click(await screen.findByRole('checkbox', { name: 'milk' }))
+    const bought = await screen.findByRole('list', { name: 'Bought' })
+    expect(within(bought).getByRole('checkbox', { name: 'milk' })).toBeChecked()
+
+    await user.click(screen.getByRole('checkbox', { name: 'yogurt' }))
+    expect(await screen.findByText('Everything is bought.')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'yogurt' }))
+    expect(await screen.findByRole('list', { name: 'To buy' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Clear bought' }))
+    expect(await store.listShoppingList()).toMatchObject([{ name: 'yogurt' }])
+    expect(screen.queryByRole('list', { name: 'Bought' })).not.toBeInTheDocument()
+  })
+
+  it('checks and removes a merged line as one', async () => {
+    const { store, user } = await setup([
+      { name: 'egg', amount: 2, unit: null, recipeId: 'pancakes' },
+      { name: 'egg', amount: 1, unit: null, recipeId: null },
+    ])
+    await user.click(await screen.findByRole('checkbox', { name: /3 egg/ }))
+    await screen.findByRole('list', { name: 'Bought' })
+    expect((await store.listShoppingList()).every((i) => i.checkedAt !== null)).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Edit 3 egg' }))
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByText(/The list is empty/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await store.listShoppingList()).toEqual([])
+  })
+
+  it("edits a merged line's name, unit and each recipe's amount", async () => {
+    const { store, user } = await setup([
+      { name: 'flour', amount: 2, unit: 'cups', recipeId: 'pancakes' },
+      { name: 'flour', amount: 1, unit: 'cups', recipeId: null },
+    ])
+    await user.click(await screen.findByRole('button', { name: 'Edit 3 cups flour' }))
+    const form = screen.getByRole('form', { name: 'Edit item' })
+    await user.clear(within(form).getByLabelText('Item'))
+    await user.type(within(form).getByLabelText('Item'), 'rye flour')
+    await user.clear(within(form).getByLabelText('Amount for Pancakes'))
+    await user.type(within(form).getByLabelText('Amount for Pancakes'), '1/2')
+    await user.clear(within(form).getByLabelText('Amount for extra'))
+    await user.click(within(form).getByRole('button', { name: 'Save changes' }))
+    expect(within(form).getByRole('alert')).toHaveTextContent('Enter every amount')
+
+    await user.type(within(form).getByLabelText('Amount for extra'), '1')
+    await user.selectOptions(within(form).getByLabelText('Unit'), 'kg')
+    await user.click(within(form).getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByRole('button', { name: 'Edit 1.5 kg rye flour' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect((await store.listShoppingList()).map((i) => [i.name, i.amount, i.unit])).toEqual([
+      ['rye flour', 0.5, 'kg'],
+      ['rye flour', 1, 'kg'],
+    ])
+  })
+
+  it("adds a recipe's missing items, skipping ones already on the list", async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    await store.saveRecipe(null, {
+      title: 'Toast',
+      steps: [],
+      ingredients: [
+        { name: 'bread', amount: null, unit: null, note: null },
+        { name: 'butter', amount: null, unit: null, note: null },
+      ],
+    })
+    await store.saveRecipe(null, { title: 'Water', steps: [], ingredients: [] })
+    render(<ShoppingScreen store={store} inventory={inventory} />)
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Add from a recipe' }))
+    await user.click(screen.getByRole('button', { name: 'Toast' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Added 2 items')
+    expect(screen.getByRole('button', { name: 'Edit bread' })).toHaveTextContent('For Toast')
+
+    await user.click(screen.getByRole('button', { name: 'Add from a recipe' }))
+    await user.click(screen.getByRole('button', { name: 'Toast' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('already on the shopping list')
+    expect(await store.listShoppingList()).toHaveLength(2)
+
+    await user.click(screen.getByRole('button', { name: 'Add from a recipe' }))
+    await user.click(screen.getByRole('button', { name: 'Water' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Everything for Water is in stock.')
+  })
+
+  it('clears the status message after a few seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      window.localStorage.clear()
+      const store = new LocalRecipeStore(window.localStorage, 'test')
+      const inventory = new LocalInventoryStore(window.localStorage, 'test')
+      await store.saveRecipe(null, { title: 'Water', steps: [], ingredients: [] })
+      render(<ShoppingScreen store={store} inventory={inventory} />)
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await user.click(await screen.findByRole('button', { name: 'Add from a recipe' }))
+      await user.click(screen.getByRole('button', { name: 'Water' }))
+      expect(screen.getByRole('status')).toHaveTextContent('Everything for Water is in stock.')
+      act(() => vi.advanceTimersByTime(5000))
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('starts empty with a hint', async () => {
+    await setup()
+    expect(await screen.findByText(/The list is empty/)).toBeInTheDocument()
+  })
+
+  it('shows an error when an item cannot be added', async () => {
+    const { store, user } = await setup()
+    store.addToShoppingList = () => Promise.reject(new Error('Offline'))
+    await user.type(await screen.findByLabelText('Item to buy'), 'bread{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+    expect(screen.getByLabelText('Item to buy')).toHaveValue('bread')
+  })
+})

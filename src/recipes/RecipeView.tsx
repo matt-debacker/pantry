@@ -5,6 +5,7 @@ import type { Unit } from '../inventory/types'
 import { useInventory } from '../inventory/useInventory'
 import { Icon, type IconName } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
+import { addedText } from '../shopping/lines'
 import { CookConfirm } from './CookConfirm'
 import { CookForm } from './CookForm'
 import { cookSummary, formatDate } from './format'
@@ -33,7 +34,8 @@ interface Props {
   /** Logs the cook and takes the confirmed amounts off the inventory. */
   onCook: (input: CookInput, uses: CookUse[]) => Promise<boolean>
   onRemoveCook: (id: string) => void
-  onAddToList: (items: ShoppingItemInput[]) => Promise<boolean>
+  /** Adds the items not on the list yet; resolves to how many, or null when it failed. */
+  onAddToList: (items: ShoppingItemInput[]) => Promise<number | null>
 }
 
 const STATUS_ICONS: Record<StockStatus, IconName> = {
@@ -81,10 +83,10 @@ export function RecipeView(props: Props) {
     adding.current = true
     setBusy(true)
     try {
-      if (await props.onAddToList(toBuy)) {
-        const n = toBuy.length
+      const added = await props.onAddToList(toBuy)
+      if (added !== null) {
         setAddedKey(toBuyKey)
-        setStatus(`Added ${n} item${n === 1 ? '' : 's'} to the shopping list.`)
+        setStatus(addedText(added))
       }
     } finally {
       adding.current = false

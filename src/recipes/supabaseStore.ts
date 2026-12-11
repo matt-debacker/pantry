@@ -3,6 +3,7 @@ import { unwrap } from '../lib/supabaseError'
 import {
   cleanCook,
   cleanRecipe,
+  cleanShoppingEdit,
   cleanShoppingItem,
   cleanUses,
   compareCooks,
@@ -15,6 +16,8 @@ import type {
   IngredientMatch,
   Recipe,
   RecipeInput,
+  ShoppingItem,
+  ShoppingItemChange,
   ShoppingItemInput,
 } from './types'
 
@@ -46,9 +49,24 @@ interface CookRow {
   created_at: string
 }
 
+interface ShoppingRow {
+  id: string
+  name: string
+  amount: number | string | null
+  unit: string | null
+  recipe_id: string | null
+  checked_at: string | null
+  added_by: string | null
+  created_at: string
+}
+
 const RECIPE_COLUMNS =
   'id, title, steps, source_url, created_at, updated_at, recipe_ingredients (position, name, amount, unit, note)'
 const COOK_COLUMNS = 'id, recipe_id, cooked_on, rating, notes, cooked_by, created_at'
+const SHOPPING_COLUMNS = 'id, name, amount, unit, recipe_id, checked_at, added_by, created_at'
+
+/** Postgres numeric comes back as a string; the app wants a number. */
+const toAmount = (amount: number | string | null) => (amount === null ? null : Number(amount))
 
 const toRecipe = (row: RecipeRow): Recipe => ({
   id: row.id,
@@ -58,7 +76,7 @@ const toRecipe = (row: RecipeRow): Recipe => ({
     .sort((a, b) => a.position - b.position)
     .map((i) => ({
       name: i.name,
-      amount: i.amount === null ? null : Number(i.amount),
+      amount: toAmount(i.amount),
       unit: i.unit,
       note: i.note,
     })),
@@ -74,6 +92,17 @@ const toCook = (row: CookRow): Cook => ({
   rating: row.rating,
   notes: row.notes,
   cookedBy: row.cooked_by,
+  createdAt: row.created_at,
+})
+
+const toShoppingItem = (row: ShoppingRow): ShoppingItem => ({
+  id: row.id,
+  name: row.name,
+  amount: toAmount(row.amount),
+  unit: row.unit,
+  recipeId: row.recipe_id,
+  checkedAt: row.checked_at,
+  addedBy: row.added_by,
   createdAt: row.created_at,
 })
 
@@ -196,10 +225,45 @@ export class SupabaseRecipeStore implements RecipeStore {
     )
   }
 
+  async listShoppingList() {
+    const result = await this.client
+      .from('shopping_list_items')
+      .select(SHOPPING_COLUMNS)
+      .order('created_at')
+    return unwrap<ShoppingRow[]>(result).map(toShoppingItem)
+  }
+
+  async editShoppingItems(changes: ShoppingItemChange[]) {
+    if (changes.length === 0) return
+    const edits = changes.map(({ id, edit }) => ({ id, ...cleanShoppingEdit(edit) }))
+    // One call, so a merged line's rows change together or not at all.
+    unwrap(await this.client.rpc('edit_shopping_items', { edits }))
+  }
+
+  async checkShoppingItems(ids: string[], checked: boolean) {
+    if (ids.length === 0) return
+    const checkedAt = checked ? new Date().toISOString() : null
+    unwrap(
+      await this.client.from('shopping_list_items').update({ checked_at: checkedAt }).in('id', ids),
+    )
+  }
+
+  async removeShoppingItems(ids: string[]) {
+    if (ids.length === 0) return
+    unwrap(await this.client.from('shopping_list_items').delete().in('id', ids))
+  }
+
   subscribe(onChange: () => void) {
     // A unique name, so a second subscription (StrictMode, two screens) gets its own channel.
     const channel = this.client.channel(`recipe-changes-${crypto.randomUUID()}`)
-    for (const table of ['recipes', 'recipe_ingredients', 'cook_log', 'ingredient_matches']) {
+    const tables = [
+      'recipes',
+      'recipe_ingredients',
+      'cook_log',
+      'ingredient_matches',
+      'shopping_list_items',
+    ]
+    for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, onChange)
     }
     channel.subscribe()

@@ -1,0 +1,105 @@
+import { useState, type FormEvent } from 'react'
+import type { Unit } from '../inventory/types'
+import { amountToSave } from '../recipes/format'
+import type { ShoppingItemChange } from '../recipes/types'
+import { UnitSelect } from '../recipes/UnitSelect'
+import type { ShoppingLine } from './lines'
+
+/**
+ * Edits a shopping list line: one name and unit, and an amount for each recipe on a merged line
+ * (so each recipe keeps its own share). Deleting removes the whole line.
+ */
+export function LineForm({
+  line,
+  recipeTitles,
+  units,
+  onSave,
+  onDelete,
+  onCancel,
+}: {
+  line: ShoppingLine
+  /** Recipe titles by id, to label each amount on a merged line. */
+  recipeTitles: Map<string, string>
+  units: Unit[]
+  onSave: (changes: ShoppingItemChange[]) => void | Promise<void>
+  onDelete: () => void
+  onCancel: () => void
+}) {
+  const [name, setName] = useState(line.name)
+  const [unit, setUnit] = useState(line.unit ?? '')
+  // The rows as the sheet opened. Live sync can merge another row into the line meanwhile;
+  // that row is left as it is rather than given an amount nobody typed.
+  const [items] = useState(line.items)
+  const [amounts, setAmounts] = useState(() =>
+    items.map((item) => (item.amount === null ? '' : String(item.amount))),
+  )
+  const [error, setError] = useState<string | null>(null)
+
+  const amountLabel = (index: number) => {
+    if (items.length === 1) return 'Amount'
+    const recipeId = items[index].recipeId
+    return `Amount for ${(recipeId && recipeTitles.get(recipeId)) || 'extra'}`
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!name.trim()) return setError('Enter what to buy.')
+    const parsed = amounts.map(amountToSave)
+    if (parsed.some((amount) => Number.isNaN(amount))) {
+      return setError('Enter amounts above 0, or leave them empty.')
+    }
+    if (unit && parsed.some((amount) => amount === null)) {
+      return setError('Enter every amount, or set the unit to no unit.')
+    }
+    setError(null)
+    void onSave(
+      items.map((item, index) => ({
+        id: item.id,
+        edit: { name, amount: parsed[index], unit: unit || null },
+      })),
+    )
+  }
+
+  return (
+    <form className="item-form" onSubmit={submit} aria-label="Edit item" noValidate>
+      <h2>Edit item</h2>
+      <label>
+        Item
+        <input value={name} onChange={(e) => setName(e.target.value)} required />
+      </label>
+      {amounts.map((amount, index) => (
+        <label key={items[index].id}>
+          {amountLabel(index)}
+          <input
+            inputMode="decimal"
+            placeholder="optional"
+            value={amount}
+            onChange={(e) =>
+              setAmounts((all) => all.map((a, i) => (i === index ? e.target.value : a)))
+            }
+          />
+        </label>
+      ))}
+      <label>
+        Unit
+        <UnitSelect label="Unit" units={units} value={unit} onChange={setUnit} />
+      </label>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <div className="actions sheet-footer">
+        <button type="submit" className="primary">
+          Save changes
+        </button>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" className="quiet danger-text" onClick={onDelete}>
+          Delete
+        </button>
+      </div>
+    </form>
+  )
+}
