@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
-import { NotificationsBlockedError } from '../../src/digest/browserPush'
+import { NotificationsBlockedError, type PushSupport } from '../../src/digest/browserPush'
 import { DigestSettingsSection } from '../../src/digest/DigestSettingsSection'
 import type { DigestClient, DigestSettings } from '../../src/digest/digestClient'
 
@@ -26,7 +26,7 @@ function fakeClient(saved: DigestSettings | null = null): DigestClient {
   }
 }
 
-function setup(client = fakeClient(), support: 'ready' | 'install' = 'ready') {
+function setup(client = fakeClient(), support: PushSupport = 'ready') {
   render(<DigestSettingsSection client={client} support={support} />)
   return { client, user: userEvent.setup() }
 }
@@ -80,5 +80,43 @@ describe('DigestSettingsSection', () => {
     setup(fakeClient(), 'install')
     expect(await screen.findByText(/add Pantry to your Home Screen/)).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Send me a daily digest' })).toBeDisabled()
+  })
+
+  it.each([
+    ['unsupported', "This browser can't show notifications"],
+    ['unconfigured', "Notifications aren't set up"],
+  ] as const)(
+    'explains a %s browser and lets a member turn the digest off',
+    async (support, note) => {
+      const { client, user } = setup(
+        fakeClient({ enabled: true, sendHour: 8, timeZone: zone }),
+        support,
+      )
+      expect(await screen.findByText(new RegExp(note))).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Also notify this device' }),
+      ).not.toBeInTheDocument()
+      await user.click(screen.getByRole('checkbox', { name: 'Send me a daily digest' }))
+      expect(client.save).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }))
+    },
+  )
+
+  it('keeps the digest off when saving fails', async () => {
+    const client = fakeClient()
+    vi.mocked(client.save).mockRejectedValue(new Error('Network down'))
+    const { user } = setup(client)
+    const toggle = await screen.findByRole('checkbox', { name: 'Send me a daily digest' })
+    await user.click(toggle)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network down')
+    expect(toggle).not.toBeChecked()
+  })
+
+  it('offers to try again when the settings would not load', async () => {
+    const client = fakeClient()
+    vi.mocked(client.settings).mockRejectedValueOnce(new Error('Offline'))
+    const { user } = setup(client)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('checkbox', { name: 'Send me a daily digest' })).toBeEnabled()
   })
 })

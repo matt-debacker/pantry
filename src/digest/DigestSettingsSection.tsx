@@ -38,6 +38,7 @@ export function DigestSettingsSection({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -51,16 +52,21 @@ export function DigestSettingsSection({
     return () => {
       active = false
     }
-  }, [client, support])
+  }, [client, support, attempt])
 
   if (!settings) {
     return (
       <section className="digest">
         <h3>Daily expiry digest</h3>
         {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
+          <>
+            <p role="alert" className="error">
+              {error}
+            </p>
+            <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+              Try again
+            </button>
+          </>
         )}
       </section>
     )
@@ -82,7 +88,7 @@ export function DigestSettingsSection({
       setSettings(next)
       setStatus(
         next.enabled
-          ? `Your digest arrives around ${hourLabel(next.sendHour)} on days something is expiring.`
+          ? `Your digest arrives around ${hourLabel(next.sendHour)} ${next.timeZone} time, on days something is expiring.`
           : 'Daily digest turned off.',
       )
     } catch (err) {
