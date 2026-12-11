@@ -64,6 +64,18 @@ describe('parseIngredientLine', () => {
     expect(parse('3-2 cloves garlic')).toMatchObject({ amount: 3, note: '3 to 2' })
   })
 
+  it.each(['1-inch piece fresh ginger', '8-ounce can tomatoes', '2–pound roast'])(
+    'leaves a hyphenated size, %j, whole in the name',
+    (line) => {
+      expect(parse(line)).toEqual({ amount: null, unit: null, name: line, note: null })
+    },
+  )
+
+  it('reads a thousands separator', () => {
+    expect(parse('1,000 g flour')).toEqual({ amount: 1000, unit: 'g', name: 'flour', note: null })
+    expect(parse('1,5 kg potatoes').amount).toBe(1.5)
+  })
+
   it.each(['1 (14 oz) can diced tomatoes', '0 cups sugar'])(
     'puts a line it cannot read cleanly, %j, whole into the name',
     (line) => {
