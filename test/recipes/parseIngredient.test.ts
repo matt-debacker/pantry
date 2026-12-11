@@ -54,6 +54,16 @@ describe('parseIngredientLine', () => {
     expect(parse('1 to 2 tbsp honey').amount).toBe(2)
   })
 
+  it('reads "1-1/2" as a mixed number, and uses the larger end of a backwards range', () => {
+    expect(parse('1-1/2 cups flour')).toEqual({
+      amount: 1.5,
+      unit: 'cups',
+      name: 'flour',
+      note: null,
+    })
+    expect(parse('3-2 cloves garlic')).toMatchObject({ amount: 3, note: '3 to 2' })
+  })
+
   it.each(['1 (14 oz) can diced tomatoes', '0 cups sugar'])(
     'puts a line it cannot read cleanly, %j, whole into the name',
     (line) => {
