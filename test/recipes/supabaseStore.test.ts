@@ -157,15 +157,25 @@ describe('SupabaseRecipeStore', () => {
   it('edits, checks off and removes shopping list lines', async () => {
     const builder = query({ data: null, error: null })
     const from = vi.fn(() => builder)
-    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+    const rpc = vi.fn(async () => ({ data: null, error: null }))
+    const store = new SupabaseRecipeStore({ from, rpc } as unknown as SupabaseClient)
 
     await store.checkShoppingItems([], true)
     await store.removeShoppingItems([])
+    await store.editShoppingItems([])
     expect(from).not.toHaveBeenCalled()
+    expect(rpc).not.toHaveBeenCalled()
 
-    await store.editShoppingItem('i1', { name: ' Rye flour ', amount: 3, unit: 'cups' })
-    expect(builder.update).toHaveBeenCalledWith({ name: 'Rye flour', amount: 3, unit: 'cups' })
-    expect(builder.eq).toHaveBeenCalledWith('id', 'i1')
+    await store.editShoppingItems([
+      { id: 'i1', edit: { name: ' Rye flour ', amount: 3, unit: 'cups' } },
+      { id: 'i2', edit: { name: 'Rye flour', amount: 1, unit: 'cups' } },
+    ])
+    expect(rpc).toHaveBeenCalledWith('edit_shopping_items', {
+      edits: [
+        { id: 'i1', name: 'Rye flour', amount: 3, unit: 'cups' },
+        { id: 'i2', name: 'Rye flour', amount: 1, unit: 'cups' },
+      ],
+    })
 
     await store.checkShoppingItems(['i1', 'i2'], true)
     expect(builder.update).toHaveBeenLastCalledWith({ checked_at: expect.any(String) })

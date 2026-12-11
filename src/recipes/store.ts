@@ -11,6 +11,7 @@ import type {
   Recipe,
   RecipeInput,
   ShoppingItem,
+  ShoppingItemChange,
   ShoppingItemEdit,
   ShoppingItemInput,
 } from './types'
@@ -43,8 +44,11 @@ export interface RecipeStore {
   /** The shopping list, oldest first. */
   listShoppingList(): Promise<ShoppingItem[]>
   addToShoppingList(items: ShoppingItemInput[]): Promise<void>
-  /** Changes a line's name, amount and unit; it stays for the same recipe. */
-  editShoppingItem(id: string, edit: ShoppingItemEdit): Promise<void>
+  /**
+   * Changes items' names, amounts and units, all or nothing; each stays for the same recipe.
+   * Items already gone are skipped.
+   */
+  editShoppingItems(changes: ShoppingItemChange[]): Promise<void>
   /** Marks lines bought (checked true) or back to buy. */
   checkShoppingItems(ids: string[], checked: boolean): Promise<void>
   removeShoppingItems(ids: string[]): Promise<void>
@@ -306,9 +310,10 @@ export class LocalRecipeStore implements RecipeStore {
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   }
 
-  async editShoppingItem(id: string, edit: ShoppingItemEdit) {
-    const clean = cleanShoppingEdit(edit)
-    this.changeShoppingItems([id], (item) => ({ ...item, ...clean }))
+  async editShoppingItems(changes: ShoppingItemChange[]) {
+    // Checked before anything is written, so a bad edit changes nothing.
+    const clean = new Map(changes.map(({ id, edit }) => [id, cleanShoppingEdit(edit)]))
+    this.changeShoppingItems([...clean.keys()], (item) => ({ ...item, ...clean.get(item.id) }))
   }
 
   async checkShoppingItems(ids: string[], checked: boolean) {
