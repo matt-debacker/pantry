@@ -44,6 +44,28 @@ export class NotificationsBlockedError extends Error {
   }
 }
 
+const SERVICE_WORKER_WAIT_MS = 10_000
+
+/** The service worker, or an error when there is none (the dev server runs without one). */
+function readyServiceWorker(): Promise<ServiceWorkerRegistration> {
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<never>((_, reject) =>
+      setTimeout(
+        () =>
+          reject(new Error('Notifications need the app to finish loading. Reload and try again.')),
+        SERVICE_WORKER_WAIT_MS,
+      ),
+    ),
+  ])
+}
+
+function sameKey(key: ArrayBuffer | null | undefined, expected: Uint8Array): boolean {
+  if (!key) return false
+  const bytes = new Uint8Array(key)
+  return bytes.length === expected.length && bytes.every((byte, i) => byte === expected[i])
+}
+
 /**
  * Asks to show notifications and subscribes this browser. Call it straight from
  * a tap, since browsers only show the permission prompt for one.
@@ -52,13 +74,18 @@ export async function subscribeThisBrowser(
   publicKey = vapidPublicKey,
 ): Promise<BrowserPushSubscription> {
   if ((await Notification.requestPermission()) !== 'granted') throw new NotificationsBlockedError()
-  const registration = await navigator.serviceWorker.ready
-  const subscription =
-    (await registration.pushManager.getSubscription()) ??
-    (await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: fromBase64Url(publicKey),
-    }))
+  const registration = await readyServiceWorker()
+  const applicationServerKey = fromBase64Url(publicKey)
+  let subscription = await registration.pushManager.getSubscription()
+  // A subscription made with an older key can't receive the digest any more.
+  if (subscription && !sameKey(subscription.options?.applicationServerKey, applicationServerKey)) {
+    await subscription.unsubscribe()
+    subscription = null
+  }
+  subscription ??= await registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey,
+  })
   const { endpoint, keys } = subscription.toJSON()
   if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error('The browser gave no push address')
   return { endpoint, p256dh: keys.p256dh, auth: keys.auth }
