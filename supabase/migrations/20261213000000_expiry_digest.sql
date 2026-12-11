@@ -5,21 +5,17 @@
 -- the members whose hour has come and who have not had today's digest yet, marks
 -- them as done for today and returns their lists. Members with nothing expiring
 -- are marked too but not returned, so nobody gets a late alert the same day.
+-- release_digest hands a claim back when no browser took the digest.
 
 -- Settings ------------------------------------------------------------------
 
 -- True when `zone` is a time zone name Postgres knows, such as 'Europe/London'.
 create or replace function public.is_time_zone(zone text)
 returns boolean
-language plpgsql
-immutable
+language sql
+stable
 as $$
-begin
-  perform now() at time zone zone;
-  return true;
-exception
-  when others then return false;
-end;
+  select exists (select 1 from pg_catalog.pg_timezone_names where name = zone);
 $$;
 
 create table public.digest_settings (
@@ -40,11 +36,25 @@ for each row execute function public.touch_updated_at();
 -- One row per browser that allowed notifications. The endpoint identifies the
 -- browser; p256dh and auth are the keys the push message is encrypted with.
 
+-- True for an https address on a known browser push service, so the digest
+-- function only ever sends requests to those (Chrome/Edge/Android, Firefox,
+-- Windows, Safari).
+create or replace function public.is_push_endpoint(endpoint text)
+returns boolean
+language sql
+immutable
+as $$
+  select char_length(endpoint) <= 1000
+    and substring(endpoint from '^https://([^/:?#]+)/') ~ concat(
+      '^(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com',
+      '|[a-z0-9.-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)$');
+$$;
+
 create table public.push_subscriptions (
-  endpoint text primary key check (endpoint like 'https://%'),
+  endpoint text primary key check (public.is_push_endpoint(endpoint)),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
-  p256dh text not null,
-  auth text not null,
+  p256dh text not null check (char_length(p256dh) <= 200),
+  auth text not null check (char_length(auth) <= 100),
   created_at timestamptz not null default now()
 );
 
@@ -148,11 +158,26 @@ as $$
   where list.items <> '[]';
 $$;
 
+-- Undoes a claim when no browser took the digest (a push service outage, say),
+-- so the next hourly run tries again. A run that dies between claiming and
+-- sending still loses that day's digest: at most one a day matters more.
+create or replace function public.release_digest(member uuid, local_date date)
+returns void
+language sql
+set search_path = public
+as $$
+  update public.digest_settings
+  set last_sent_on = null
+  where user_id = member and last_sent_on = local_date;
+$$;
+
 revoke all on function public.expiring_items(uuid, date) from public, anon, authenticated;
 revoke all on function public.claim_due_digests(timestamptz) from public, anon, authenticated;
+revoke all on function public.release_digest(uuid, date) from public, anon, authenticated;
 do $$ begin
   if exists (select from pg_roles where rolname = 'service_role') then
     grant execute on function public.expiring_items(uuid, date) to service_role;
     grant execute on function public.claim_due_digests(timestamptz) to service_role;
+    grant execute on function public.release_digest(uuid, date) to service_role;
   end if;
 end $$;
