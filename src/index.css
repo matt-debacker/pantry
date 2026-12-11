@@ -1446,6 +1446,16 @@ button.quiet.danger-text {
   background: var(--surface);
 }
 
+.check-target {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: calc(-1 * var(--space-2));
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
 .shopping-line input[type='checkbox'] {
   width: 22px;
   height: 22px;
@@ -1486,4 +1496,8 @@ button.line-text {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.scan-instead {
+  align-self: flex-start;
 }
