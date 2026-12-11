@@ -146,6 +146,20 @@ describe('Adding a bought line to the pantry', () => {
     expect(await inventory.listBatches()).toHaveLength(1)
   })
 
+  it("starts from 1 in the usual unit when the line's unit isn't used for the pantry", async () => {
+    const { store, inventory, user } = await setup({
+      name: 'honey',
+      amount: 2,
+      unit: 'tbsp',
+      recipeId: null,
+    })
+    show(store, inventory)
+    await user.click(await screen.findByRole('button', { name: 'Add 2 tbsp honey to pantry' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    expect(within(form).getByLabelText('Quantity')).toHaveValue(1)
+    expect(within(form).getByLabelText('Unit')).toHaveValue('count')
+  })
+
   it('offers Add to pantry only on bought lines', async () => {
     const { store, inventory } = await setup({
       name: 'jam',

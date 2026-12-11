@@ -76,9 +76,6 @@ export function BatchForm({
     findProduct(products, startName)?.category ??
     fallbackCategory
   const [name, setName] = useState(startName)
-  const [quantity, setQuantity] = useState(
-    initial ? String(initial.quantity) : String(fromList?.quantity ?? 1),
-  )
   const defaultUnit = 'count'
   /** The code, if it's a unit the picker offers. */
   const offered = (code: string | undefined) =>
@@ -97,6 +94,11 @@ export function BatchForm({
       : offered(fromList.unit ?? defaultUnit))
   // A list amount keeps its own unit even after a scan, so "2 L" can't become "2 g".
   const listAmountUnit = fromList?.quantity != null ? listUnit : undefined
+  // The list's amount only makes sense in its own unit. A unit the pantry doesn't use
+  // (2 tbsp) leaves the quantity at 1 in the product's usual unit instead.
+  const [quantity, setQuantity] = useState(
+    initial ? String(initial.quantity) : String((listAmountUnit && fromList?.quantity) || 1),
+  )
   const [unit, setUnit] = useState(
     initial?.unit ??
       listAmountUnit ??
