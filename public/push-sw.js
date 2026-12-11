@@ -41,8 +41,10 @@ self.addEventListener('notificationclick', (event) => {
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
       const open = windows.find((client) => client.url.startsWith(self.location.origin))
       if (!open) return self.clients.openWindow(url)
-      const focused = await open.focus()
-      return open.url === url ? focused : (focused || open).navigate(url)
+      const focused = (await open.focus()) || open
+      if (focused.url === url) return focused
+      // navigate() fails for a tab this worker doesn't control yet; open a new one then.
+      return focused.navigate(url).catch(() => self.clients.openWindow(url))
     }),
   )
 })
