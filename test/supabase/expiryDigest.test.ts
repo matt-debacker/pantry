@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { generateKeyPairSync } from 'node:crypto'
 import {
+  pushResultForStatus,
   runDigest,
   handleDigest,
   type Deps,
@@ -156,6 +157,27 @@ describe('runDigest', () => {
     const deps = fakeDeps([digest('ann')], [target('ann', 'https://a/1')])
     deps.sendPush.mockRejectedValue(new Error('boom'))
     expect(await runDigest(deps)).toMatchObject({ failed: 1, retrying: 1 })
+  })
+
+  it('does not retry a message the push service refused', async () => {
+    const deps = fakeDeps([digest('ann')], [target('ann', 'https://a/1')], {
+      'https://a/1': 'rejected',
+    })
+    expect(await runDigest(deps)).toMatchObject({ failed: 1, retrying: 0 })
+    expect(deps.releaseDigest).not.toHaveBeenCalled()
+  })
+
+  it('sorts push service errors into gone, retry and refused', () => {
+    expect([404, 410, 429, 500, 503, 400, 403, 413].map(pushResultForStatus)).toEqual([
+      'gone',
+      'gone',
+      'failed',
+      'failed',
+      'failed',
+      'rejected',
+      'rejected',
+      'rejected',
+    ])
   })
 
   it('does not retry a member whose only browser was withdrawn', async () => {

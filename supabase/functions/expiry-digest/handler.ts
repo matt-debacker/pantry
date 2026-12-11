@@ -15,8 +15,19 @@ export interface PushTarget {
   auth: string
 }
 
-/** `gone` means the browser has withdrawn the subscription for good. */
-export type PushResult = 'sent' | 'gone' | 'failed'
+/**
+ * `gone`: the browser withdrew the subscription for good.
+ * `failed`: worth another try (push service down, rate limited, network).
+ * `rejected`: the push service refused this message, so trying again won't help.
+ */
+export type PushResult = 'sent' | 'gone' | 'failed' | 'rejected'
+
+/** Sorts a push service's error status into a PushResult. */
+export function pushResultForStatus(status: number): Exclude<PushResult, 'sent'> {
+  if (status === 404 || status === 410) return 'gone'
+  if (status === 429 || status >= 500) return 'failed'
+  return 'rejected'
+}
 
 export interface Deps {
   /** Marks due members as done for today and returns those with something to report. */
@@ -79,7 +90,7 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
   const results = sends.flatMap((send) => send.results)
 
   // Retry a member when a browser failed and none took it. Withdrawn browsers
-  // won't come back, so they don't count.
+  // and refused messages won't do better next hour, so they don't count.
   const toRetry = sends
     .filter(({ results }) => results.some(({ result }) => result === 'failed'))
     .filter(({ results }) => !results.some(({ result }) => result === 'sent'))
@@ -100,7 +111,7 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
   return {
     members: digests.length,
     sent: results.filter(({ result }) => result === 'sent').length,
-    failed: results.filter(({ result }) => result === 'failed').length,
+    failed: results.filter(({ result }) => result === 'failed' || result === 'rejected').length,
     removed: gone.length,
     retrying: toRetry.length,
     noBrowser: sends.filter(({ results }) => results.length === 0).length,

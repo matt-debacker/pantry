@@ -8,7 +8,13 @@ import {
   PushMessageError,
   Urgency,
 } from 'jsr:@negrel/webpush@0.5.0'
-import { handleDigest, type Deps, type DueDigest, type PushTarget } from './handler.ts'
+import {
+  handleDigest,
+  pushResultForStatus,
+  type Deps,
+  type DueDigest,
+  type PushTarget,
+} from './handler.ts'
 import { vapidJwks } from './vapid.ts'
 
 const env = (name: string) => Deno.env.get(name) ?? ''
@@ -53,8 +59,11 @@ const deps: Deps = {
       })
       return 'sent'
     } catch (error) {
-      if (error instanceof PushMessageError && (error.isGone() || error.response.status === 404))
-        return 'gone'
+      if (error instanceof PushMessageError) {
+        const result = pushResultForStatus(error.response.status)
+        if (result !== 'gone') console.error('push refused', error.response.status)
+        return result
+      }
       console.error('push failed', String(error))
       return 'failed'
     }
