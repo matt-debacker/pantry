@@ -216,4 +216,20 @@ describe('RecipeView', () => {
     await screen.findByText('In stock')
     expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeDisabled()
   })
+
+  it('links to the original page, but only for http(s) addresses', async () => {
+    await setup([], { ...recipe, sourceUrl: 'https://www.food.example/pancakes' })
+    expect(screen.getByRole('link', { name: 'View original' })).toHaveAttribute(
+      'href',
+      'https://www.food.example/pancakes',
+    )
+  })
+
+  it.each(['javascript:alert(1)', 'data:text/html,hi', 'not a link'])(
+    'shows no link for the source %j',
+    async (sourceUrl) => {
+      await setup([], { ...recipe, sourceUrl })
+      expect(screen.queryByRole('link', { name: 'View original' })).toBeNull()
+    },
+  )
 })

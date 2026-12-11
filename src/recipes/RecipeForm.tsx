@@ -16,13 +16,15 @@ interface Props {
   units: Unit[]
   /** The recipe being edited; leave out to add a new one. */
   initial?: Recipe
+  /** A recipe read from a link, to check and save as a new one. */
+  imported?: RecipeInput & { sourceUrl: string }
   onSubmit: (input: RecipeInput) => void | Promise<void>
   onCancel: () => void
   onDelete?: () => void
 }
 
 let nextKey = 0
-const draft = (i?: Recipe['ingredients'][number]): IngredientDraft => ({
+const draft = (i?: RecipeInput['ingredients'][number]): IngredientDraft => ({
   key: nextKey++,
   amount: i?.amount === null || i?.amount === undefined ? '' : String(i.amount),
   unit: i?.unit ?? '',
@@ -30,12 +32,13 @@ const draft = (i?: Recipe['ingredients'][number]): IngredientDraft => ({
   note: i?.note ?? '',
 })
 
-export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Props) {
-  const [title, setTitle] = useState(initial?.title ?? '')
+export function RecipeForm({ units, initial, imported, onSubmit, onCancel, onDelete }: Props) {
+  const start = initial ?? imported
+  const [title, setTitle] = useState(start?.title ?? '')
   const [ingredients, setIngredients] = useState<IngredientDraft[]>(() =>
-    initial?.ingredients.length ? initial.ingredients.map(draft) : [draft(), draft()],
+    start?.ingredients.length ? start.ingredients.map(draft) : [draft(), draft()],
   )
-  const [steps, setSteps] = useState(initial?.steps.join('\n') ?? '')
+  const [steps, setSteps] = useState(start?.steps.join('\n') ?? '')
   const [error, setError] = useState<string | null>(null)
   // Stops a double tap from saving a new recipe twice. The ref blocks at once;
   // the state disables the button.
@@ -74,6 +77,7 @@ export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Pro
           unit: row.unit || null,
           note: row.note || null,
         })),
+        sourceUrl: imported?.sourceUrl,
       })
     } finally {
       savingRef.current = false
@@ -81,11 +85,20 @@ export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Pro
     }
   }
 
-  const heading = initial ? `Edit ${initial.title}` : 'New recipe'
+  const heading = initial
+    ? `Edit ${initial.title}`
+    : imported
+      ? 'Check the imported recipe'
+      : 'New recipe'
 
   return (
     <form className="item-form recipe-form" onSubmit={submit} aria-label={heading} noValidate>
       <h2>{heading}</h2>
+      {imported && (
+        <p className="hint">
+          Check the amounts and units. A line the app couldn't split is kept whole in its name.
+        </p>
+      )}
       <label>
         Title
         <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus required />

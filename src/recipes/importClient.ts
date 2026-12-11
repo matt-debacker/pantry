@@ -78,3 +78,14 @@ export async function importRecipeFromLink(
     },
   }
 }
+
+/** A link reduced to what identifies the page: no #fragment, trailing slash or "www.". */
+export function sameLinkKey(link: string): string {
+  try {
+    const url = new URL(link.trim())
+    const host = url.hostname.toLowerCase().replace(/^www\./, '')
+    return `${host}${url.pathname.replace(/\/+$/, '')}${url.search}`
+  } catch {
+    return link.trim()
+  }
+}

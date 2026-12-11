@@ -94,6 +94,7 @@ export function RecipeView(props: Props) {
     }
   }
   const alreadyAdded = addedKey === toBuyKey
+  const original = webLink(recipe.sourceUrl)
 
   return (
     <article className="recipe-view" aria-label={recipe.title}>
@@ -121,6 +122,14 @@ export function RecipeView(props: Props) {
         {summary && <span className={`badge tone-${summary.tone}`}>{summary.text}</span>}
         <span className="meta">{cookSummary(cooks)}</span>
       </p>
+      {original && (
+        <p className="meta recipe-source">
+          <a href={original.href} target="_blank" rel="noopener noreferrer">
+            View original
+          </a>{' '}
+          on {original.hostname.replace(/^www\./, '')}
+        </p>
+      )}
 
       <h3>Ingredients</h3>
       {recipe.ingredients.length === 0 ? (
@@ -244,4 +253,15 @@ export function RecipeView(props: Props) {
       )}
     </article>
   )
+}
+
+/** The recipe's source as a link, only when it is an http(s) address. */
+function webLink(url: string | null): URL | null {
+  if (!url) return null
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed : null
+  } catch {
+    return null
+  }
 }
