@@ -123,6 +123,11 @@ describe('LocalRecipeStore', () => {
     const store = freshStore()
     const saved = await store.saveRecipe(null, { ...pancakes, sourceUrl: 'javascript:alert(1)' })
     expect(saved.sourceUrl).toBeNull()
+    const tidy = await store.saveRecipe(null, {
+      ...pancakes,
+      sourceUrl: 'https://me:secret@food.example/p',
+    })
+    expect(tidy.sourceUrl).toBe('https://food.example/p')
   })
 
   it('refuses to edit a recipe that is gone', async () => {
