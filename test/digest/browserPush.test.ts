@@ -82,13 +82,38 @@ describe('subscribeThisBrowser', () => {
     })
   })
 
-  it('reuses a subscription the browser already has', async () => {
-    const existing = {
+  const existingWith = (key: number[]) =>
+    ({
+      options: { applicationServerKey: Uint8Array.from(key).buffer },
+      unsubscribe: vi.fn(async () => true),
       toJSON: () => ({ endpoint: 'https://push.example/old', keys: { p256dh: 'k', auth: 'a' } }),
-    } as unknown as PushSubscription
-    const pushManager = stubBrowser({ existing })
+    }) as unknown as PushSubscription
+
+  it('reuses a subscription the browser already has with the same key', async () => {
+    const pushManager = stubBrowser({ existing: existingWith([4, 0, 1]) })
     expect((await subscribeThisBrowser(KEY)).endpoint).toBe('https://push.example/old')
     expect(pushManager.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('replaces a subscription made with an older key', async () => {
+    const existing = existingWith([4, 9, 9])
+    const pushManager = stubBrowser({ existing })
+    expect((await subscribeThisBrowser(KEY)).endpoint).toBe('https://push.example/1')
+    expect(existing.unsubscribe).toHaveBeenCalled()
+    expect(pushManager.subscribe).toHaveBeenCalled()
+  })
+
+  it('gives up when no service worker is running', async () => {
+    vi.useFakeTimers()
+    stubBrowser()
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { ready: new Promise(() => {}) },
+    })
+    const result = expect(subscribeThisBrowser(KEY)).rejects.toThrow('Reload and try again')
+    await vi.advanceTimersByTimeAsync(10_000)
+    await result
+    vi.useRealTimers()
   })
 
   it('explains when notifications are blocked', async () => {
