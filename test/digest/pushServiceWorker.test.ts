@@ -72,4 +72,16 @@ describe('push service worker', () => {
     expect(open.navigate).toHaveBeenCalledWith('https://pantry.example/')
     expect(notification.close).toHaveBeenCalled()
   })
+
+  it('opens a new window when the open tab can’t be moved', async () => {
+    const notification = { close: vi.fn(), data: { url: 'https://pantry.example/' } }
+    const open = {
+      url: 'https://pantry.example/recipes',
+      focus: vi.fn(async () => open),
+      navigate: vi.fn(async () => Promise.reject(new TypeError('not controlled'))),
+    }
+    const running = loadWorker([open])
+    await fire(running.listeners.notificationclick, { notification })
+    expect(running.self.clients.openWindow).toHaveBeenCalledWith('https://pantry.example/')
+  })
 })

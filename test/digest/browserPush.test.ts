@@ -116,6 +116,12 @@ describe('subscribeThisBrowser', () => {
     vi.useRealTimers()
   })
 
+  it('rejects a malformed key before asking permission', async () => {
+    stubBrowser()
+    await expect(subscribeThisBrowser('not base64!')).rejects.toThrow()
+    expect(Notification.requestPermission).not.toHaveBeenCalled()
+  })
+
   it('explains when notifications are blocked', async () => {
     stubBrowser({ permission: 'denied' })
     await expect(subscribeThisBrowser(KEY)).rejects.toBeInstanceOf(NotificationsBlockedError)

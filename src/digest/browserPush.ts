@@ -73,9 +73,10 @@ function sameKey(key: ArrayBuffer | null | undefined, expected: Uint8Array): boo
 export async function subscribeThisBrowser(
   publicKey = vapidPublicKey,
 ): Promise<BrowserPushSubscription> {
+  // Decode first, so a bad key fails before the one-time permission prompt.
+  const applicationServerKey = fromBase64Url(publicKey)
   if ((await Notification.requestPermission()) !== 'granted') throw new NotificationsBlockedError()
   const registration = await readyServiceWorker()
-  const applicationServerKey = fromBase64Url(publicKey)
   let subscription = await registration.pushManager.getSubscription()
   // A subscription made with an older key can't receive the digest any more.
   if (subscription && !sameKey(subscription.options?.applicationServerKey, applicationServerKey)) {
