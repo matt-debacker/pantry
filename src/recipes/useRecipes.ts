@@ -11,7 +11,7 @@ import type {
   Recipe,
   RecipeInput,
   ShoppingItem,
-  ShoppingItemEdit,
+  ShoppingItemChange,
   ShoppingItemInput,
 } from './types'
 
@@ -109,11 +109,9 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
       if (fresh.length === 0) return 0
       return (await run(() => store.addToShoppingList(fresh))) ? fresh.length : null
     },
-    /** Changes several items at once, such as each recipe's amount on a merged line. */
-    editShoppingItems: (edits: { id: string; edit: ShoppingItemEdit }[]) =>
-      run(async () => {
-        for (const { id, edit } of edits) await store.editShoppingItem(id, edit)
-      }),
+    /** Changes several items together, such as each recipe's share of a merged line. */
+    editShoppingItems: (changes: ShoppingItemChange[]) =>
+      run(() => store.editShoppingItems(changes)),
     /** Marks shopping list items bought (true) or back to buy. */
     checkShoppingItems: (ids: string[], checked: boolean) =>
       run(() => store.checkShoppingItems(ids, checked)),

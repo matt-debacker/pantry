@@ -171,14 +171,20 @@ describe('LocalRecipeStore', () => {
     expect(flour).toMatchObject({ name: 'flour', recipeId: recipe.id, checkedAt: null })
     expect(bread).toMatchObject({ name: 'bread', recipeId: null, addedBy: null })
 
-    await store.editShoppingItem(flour.id, { name: ' Rye flour ', amount: 3, unit: 'cups' })
+    await store.editShoppingItems([
+      { id: flour.id, edit: { name: ' Rye flour ', amount: 3, unit: 'cups' } },
+    ])
     await store.checkShoppingItems([bread.id, 'gone'], true)
     let list = await store.listShoppingList()
     expect(list[0]).toMatchObject({ name: 'Rye flour', amount: 3, recipeId: recipe.id })
     expect(list[1].checkedAt).not.toBeNull()
     await expect(
-      store.editShoppingItem(flour.id, { name: ' ', amount: null, unit: null }),
+      store.editShoppingItems([
+        { id: bread.id, edit: { name: 'rolls', amount: null, unit: null } },
+        { id: flour.id, edit: { name: ' ', amount: null, unit: null } },
+      ]),
     ).rejects.toThrow('Enter what to buy')
+    expect((await store.listShoppingList())[1].name).toBe('bread')
 
     await store.checkShoppingItems([bread.id], false)
     expect((await store.listShoppingList())[1].checkedAt).toBeNull()

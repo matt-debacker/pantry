@@ -1,14 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import type { Unit } from '../inventory/types'
 import { amountToSave } from '../recipes/format'
-import type { ShoppingItemEdit } from '../recipes/types'
+import type { ShoppingItemChange } from '../recipes/types'
 import { UnitSelect } from '../recipes/UnitSelect'
 import type { ShoppingLine } from './lines'
-
-export interface ItemEdit {
-  id: string
-  edit: ShoppingItemEdit
-}
 
 /**
  * Edits a shopping list line: one name and unit, and an amount for each recipe on a merged line
@@ -26,7 +21,7 @@ export function LineForm({
   /** Recipe titles by id, to label each amount on a merged line. */
   recipeTitles: Map<string, string>
   units: Unit[]
-  onSave: (edits: ItemEdit[]) => void | Promise<void>
+  onSave: (changes: ShoppingItemChange[]) => void | Promise<void>
   onDelete: () => void
   onCancel: () => void
 }) {
