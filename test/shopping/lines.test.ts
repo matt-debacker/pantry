@@ -86,6 +86,8 @@ describe('notYetListed', () => {
           add('flour', 'cups', 'r2'),
           add('flour', 'g', 'r1'),
           add('egg', null, 'r1'),
+          // A different amount is still the same item: its line keeps the amount listed first.
+          { ...add('flour', 'cups', 'r1'), amount: 3 },
         ],
         list,
       ).map((i) => [i.name, i.unit, i.recipeId]),

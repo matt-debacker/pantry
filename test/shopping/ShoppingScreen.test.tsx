@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LocalInventoryStore } from '../../src/inventory/store'
 import { LocalRecipeStore } from '../../src/recipes/store'
@@ -29,6 +29,16 @@ describe('ShoppingScreen', () => {
     ).toEqual(['2 cups flourFor Pancakes', 'bread'])
     expect(screen.getByLabelText('Item to buy')).toHaveValue('')
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+  })
+
+  it('says so when a one-off is already on the list', async () => {
+    const { store, user } = await setup([
+      { name: 'bread', amount: null, unit: null, recipeId: null },
+    ])
+    await user.type(await screen.findByLabelText('Item to buy'), 'Bread{Enter}')
+    expect(await screen.findByRole('status')).toHaveTextContent('Bread is already on the list.')
+    expect(screen.getByLabelText('Item to buy')).toHaveValue('')
+    expect(await store.listShoppingList()).toHaveLength(1)
   })
 
   it('checks items off into Bought, back again, and clears them', async () => {
@@ -121,6 +131,25 @@ describe('ShoppingScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Add from a recipe' }))
     await user.click(screen.getByRole('button', { name: 'Water' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Everything for Water is in stock.')
+  })
+
+  it('clears the status message after a few seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      window.localStorage.clear()
+      const store = new LocalRecipeStore(window.localStorage, 'test')
+      const inventory = new LocalInventoryStore(window.localStorage, 'test')
+      await store.saveRecipe(null, { title: 'Water', steps: [], ingredients: [] })
+      render(<ShoppingScreen store={store} inventory={inventory} />)
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await user.click(await screen.findByRole('button', { name: 'Add from a recipe' }))
+      await user.click(screen.getByRole('button', { name: 'Water' }))
+      expect(screen.getByRole('status')).toHaveTextContent('Everything for Water is in stock.')
+      act(() => vi.advanceTimersByTime(5000))
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('starts empty with a hint', async () => {

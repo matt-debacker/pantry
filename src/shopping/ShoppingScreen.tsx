@@ -12,6 +12,9 @@ import { LineForm } from './LineForm'
 import { StockLine } from './StockLine'
 import { addedText, lineText, shoppingLines, type ShoppingLine } from './lines'
 
+/** How long a status message stays up. */
+const STATUS_MS = 5000
+
 const itemIds = (lines: ShoppingLine[]) => lines.flatMap((line) => line.items.map((i) => i.id))
 
 /**
@@ -40,6 +43,13 @@ export function ShoppingScreen({
     () => shoppingLines(recipes.shoppingList, recipes.recipes),
     [recipes.shoppingList, recipes.recipes],
   )
+
+  // A status message fades after a few seconds, so it can't go stale.
+  useEffect(() => {
+    if (!status) return
+    const timer = setTimeout(() => setStatus(null), STATUS_MS)
+    return () => clearTimeout(timer)
+  }, [status])
 
   const loaded = !recipes.loading && recipes.reference !== null
   useEffect(() => {
@@ -74,7 +84,9 @@ export function ShoppingScreen({
     if (!trimmed || adding) return
     setAdding(true)
     const item = { name: trimmed, amount: null, unit: null, recipeId: null }
-    if (await recipes.addToShoppingList([item])) setName('')
+    const added = await recipes.addToShoppingList([item])
+    if (added !== null) setName('')
+    if (added === 0) setStatus(`${trimmed} is already on the list.`)
     setAdding(false)
   }
 
