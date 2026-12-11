@@ -73,6 +73,18 @@ describe('Import from link', () => {
     expect(screen.getByRole('heading', { name: 'New recipe' })).toBeVisible()
   })
 
+  it.each([
+    ['blocked', "didn't let the app read"],
+    ['unreachable', "Couldn't load that page"],
+    ['signed_out', 'Sign in again'],
+    ['failed', "Couldn't import right now"],
+  ] as const)('explains a %s failure', async (error, text) => {
+    const { user } = await setup(async () => ({ error }))
+    await paste(user, 'https://food.example/x')
+    await user.click(screen.getByRole('button', { name: 'Get recipe' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(text)
+  })
+
   it('asks for a link before trying', async () => {
     const importRecipe = vi.fn(async () => imported)
     const { user } = await setup(importRecipe)
