@@ -49,6 +49,14 @@ describe('shoppingLines', () => {
     ])
   })
 
+  it('keeps an item without an amount apart from one with an amount', () => {
+    const lines = shoppingLines([item('a', { amount: 2 }), item('b', { amount: null })], recipes)
+    expect(lines.map((l) => [l.key, l.amount])).toEqual([
+      ['a', 2],
+      ['b', null],
+    ])
+  })
+
   it('shows a deleted recipe or a one-off without a recipe name', () => {
     const [line] = shoppingLines(
       [item('a', { recipeId: 'gone' }), item('b', { recipeId: null })],

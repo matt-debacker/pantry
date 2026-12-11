@@ -5,14 +5,15 @@ import type { Recipe, ShoppingItem, ShoppingItemInput } from '../recipes/types'
 
 /**
  * One line as the Shopping screen shows it. The same thing needed for two recipes (same
- * name and unit, both still to buy or both bought) is one line, so it is picked up once.
+ * name and unit, both with or without an amount, both still to buy or both bought) is one
+ * line, so it is picked up once.
  */
 export interface ShoppingLine {
   /** Stable while the line exists: its first item's id. */
   key: string
   items: ShoppingItem[]
   name: string
-  /** The amounts added up; null when no item has one. */
+  /** The amounts added up; null when the items have none. */
   amount: number | null
   unit: string | null
   /** Titles of the recipes it is for, in the order they were added; empty for one-offs. */
@@ -45,7 +46,8 @@ export function shoppingLines(items: ShoppingItem[], recipes: Recipe[]): Shoppin
   const lines = new Map<string, ShoppingLine>()
   for (const item of items) {
     const bought = item.checkedAt !== null
-    const group = `${ingredientKey(item.name)}|${item.unit ?? ''}|${bought}`
+    // An item without an amount stays apart, so "2 eggs" can't hide another "eggs".
+    const group = `${ingredientKey(item.name)}|${item.unit ?? ''}|${item.amount === null}|${bought}`
     const line = lines.get(group) ?? {
       key: item.id,
       items: [],
