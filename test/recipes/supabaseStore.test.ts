@@ -61,6 +61,40 @@ describe('SupabaseRecipeStore', () => {
     expect(saved.id).toBe('r1')
   })
 
+  it('saves the link of a new imported recipe, and still returns it if that fails', async () => {
+    const rpc = vi.fn(async () => ({ data: 'r1', error: null }))
+    const link = query({ data: null, error: { message: 'offline' } })
+    const read = query({ data: { ...recipeRow, source_url: null }, error: null })
+    const from = vi.fn().mockReturnValueOnce(link).mockReturnValueOnce(read)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const store = new SupabaseRecipeStore({ rpc, from } as unknown as SupabaseClient)
+
+    const saved = await store.saveRecipe(null, {
+      title: 'Pancakes',
+      steps: [],
+      ingredients: [],
+      sourceUrl: 'https://food.example/p',
+    })
+    expect(link.update).toHaveBeenCalledWith({ source_url: 'https://food.example/p' })
+    expect(link.eq).toHaveBeenCalledWith('id', 'r1')
+    expect(saved.id).toBe('r1')
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('leaves the link alone when editing', async () => {
+    const rpc = vi.fn(async () => ({ data: 'r1', error: null }))
+    const from = vi.fn(() => query({ data: recipeRow, error: null }))
+    const store = new SupabaseRecipeStore({ rpc, from } as unknown as SupabaseClient)
+    await store.saveRecipe('r1', {
+      title: 'X',
+      steps: [],
+      ingredients: [],
+      sourceUrl: 'https://a.b/c',
+    })
+    expect(from).toHaveBeenCalledTimes(1)
+  })
+
   it('throws the database message when saving fails', async () => {
     const store = new SupabaseRecipeStore({
       rpc: vi.fn(async () => ({ data: null, error: { message: 'Recipe not found' } })),

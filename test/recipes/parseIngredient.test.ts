@@ -1,0 +1,115 @@
+import { BUILT_IN_UNITS } from '../../src/inventory/reference'
+import { parseIngredientLine } from '../../src/recipes/parseIngredient'
+
+const parse = (line: string) => parseIngredientLine(line, BUILT_IN_UNITS)
+
+describe('parseIngredientLine', () => {
+  it.each([
+    ['2 cups all-purpose flour, sifted', 2, 'cups', 'all-purpose flour', 'sifted'],
+    ['1 cup milk', 1, 'cups', 'milk', null],
+    ['1 1/2 tablespoons sugar', 1.5, 'tbsp', 'sugar', null],
+    ['½ tsp. salt', 0.5, 'tsp', 'salt', null],
+    ['1½ teaspoons baking powder', 1.5, 'tsp', 'baking powder', null],
+    ['3/4 c sugar', 0.75, 'cups', 'sugar', null],
+    ['1 T olive oil', 1, 'tbsp', 'olive oil', null],
+    ['1 t vanilla', 1, 'tsp', 'vanilla', null],
+    ['200g butter', 200, 'g', 'butter', null],
+    ['1.5 lbs ground beef', 1.5, 'lb', 'ground beef', null],
+    ['8 fl oz cream', 8, 'fl_oz', 'cream', null],
+    ['2 Ounces dark chocolate', 2, 'oz', 'dark chocolate', null],
+    ['3 cloves garlic, minced', 3, 'cloves', 'garlic', 'minced'],
+    ['1 can black beans (drained)', 1, 'cans', 'black beans', 'drained'],
+    ['2 cups of water', 2, 'cups', 'water', null],
+    ['1 package cream cheese', 1, 'packs', 'cream cheese', null],
+  ])('reads %j', (line, amount, unit, name, note) => {
+    expect(parse(line)).toEqual({ amount, unit, name, note })
+  })
+
+  it('reads a plain count with no unit', () => {
+    expect(parse('2 large eggs')).toEqual({ amount: 2, unit: null, name: 'large eggs', note: null })
+  })
+
+  it('reads a line with no amount, splitting off a note', () => {
+    expect(parse('Salt, to taste')).toEqual({
+      amount: null,
+      unit: null,
+      name: 'Salt',
+      note: 'to taste',
+    })
+    expect(parse('fresh parsley')).toEqual({
+      amount: null,
+      unit: null,
+      name: 'fresh parsley',
+      note: null,
+    })
+  })
+
+  it('uses the larger amount of a range and keeps the range as a note', () => {
+    expect(parse('2-3 cloves garlic, minced')).toEqual({
+      amount: 3,
+      unit: 'cloves',
+      name: 'garlic',
+      note: '2 to 3, minced',
+    })
+    expect(parse('1 to 2 tbsp honey').amount).toBe(2)
+  })
+
+  it('reads "1-1/2" as a mixed number, and uses the larger end of a backwards range', () => {
+    expect(parse('1-1/2 cups flour')).toEqual({
+      amount: 1.5,
+      unit: 'cups',
+      name: 'flour',
+      note: null,
+    })
+    expect(parse('3-2 cloves garlic')).toMatchObject({ amount: 3, note: '3 to 2' })
+  })
+
+  it.each(['1-inch piece fresh ginger', '8-ounce can tomatoes', '2–pound roast'])(
+    'leaves a hyphenated size, %j, whole in the name',
+    (line) => {
+      expect(parse(line)).toEqual({ amount: null, unit: null, name: line, note: null })
+    },
+  )
+
+  it('leaves a line whole when the end of a range is not a number', () => {
+    expect(parse('2-1/0 cups flour')).toEqual({
+      amount: null,
+      unit: null,
+      name: '2-1/0 cups flour',
+      note: null,
+    })
+  })
+
+  it('moves a bracket after the unit into the note', () => {
+    expect(parse('1 cup (240 ml) milk, warmed')).toEqual({
+      amount: 1,
+      unit: 'cups',
+      name: 'milk',
+      note: '240 ml, warmed',
+    })
+  })
+
+  it('reads a thousands separator', () => {
+    expect(parse('1,000 g flour')).toEqual({ amount: 1000, unit: 'g', name: 'flour', note: null })
+    expect(parse('1,5 kg potatoes').amount).toBe(1.5)
+  })
+
+  it.each(['1 (14 oz) can diced tomatoes', '0 cups sugar'])(
+    'puts a line it cannot read cleanly, %j, whole into the name',
+    (line) => {
+      expect(parse(line)).toEqual({ amount: null, unit: null, name: line, note: null })
+    },
+  )
+
+  it('reads a unit word with nothing after it as the name, and "t" in a word as no unit', () => {
+    expect(parse('2 cloves')).toEqual({ amount: 2, unit: null, name: 'cloves', note: null })
+    expect(parse('1 tomato')).toEqual({ amount: 1, unit: null, name: 'tomato', note: null })
+  })
+
+  it('keeps names and notes to 200 characters', () => {
+    const long = 'x'.repeat(300)
+    const parsed = parse(`1 cup ${long}, ${long}`)
+    expect(parsed.name).toHaveLength(200)
+    expect(parsed.note).toHaveLength(200)
+  })
+})
