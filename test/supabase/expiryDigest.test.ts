@@ -133,6 +133,31 @@ describe('runDigest', () => {
     expect(deps.removePushTargets).toHaveBeenCalledWith(['https://b/gone'])
   })
 
+  it('hands claims back when removing withdrawn browsers fails', async () => {
+    const deps = fakeDeps(
+      [digest('ann'), digest('bo')],
+      [target('ann', 'https://a/down'), target('bo', 'https://b/gone')],
+      { 'https://a/down': 'failed', 'https://b/gone': 'gone' },
+    )
+    deps.removePushTargets.mockRejectedValue(new Error('database down'))
+    await expect(runDigest(deps)).rejects.toThrow('database down')
+    expect(deps.releaseDigest).toHaveBeenCalledWith(digest('ann'))
+  })
+
+  it('hands every claim back when the browsers can’t be looked up', async () => {
+    const deps = fakeDeps([digest('ann'), digest('cy', 'email')], [])
+    deps.pushTargets.mockRejectedValue(new Error('timeout'))
+    await expect(runDigest(deps)).rejects.toThrow('timeout')
+    expect(deps.releaseDigest).toHaveBeenCalledTimes(1)
+    expect(deps.releaseDigest).toHaveBeenCalledWith(digest('ann'))
+  })
+
+  it('counts a push that throws as failed', async () => {
+    const deps = fakeDeps([digest('ann')], [target('ann', 'https://a/1')])
+    deps.sendPush.mockRejectedValue(new Error('boom'))
+    expect(await runDigest(deps)).toMatchObject({ failed: 1, retrying: 1 })
+  })
+
   it('does not retry a member whose only browser was withdrawn', async () => {
     const deps = fakeDeps([digest('ann')], [target('ann', 'https://a/gone')], {
       'https://a/gone': 'gone',

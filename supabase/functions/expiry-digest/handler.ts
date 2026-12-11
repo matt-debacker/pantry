@@ -52,9 +52,15 @@ const wantsPush = (digest: DueDigest) => digest.channel !== 'email'
 export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
   const digests = await deps.claimDueDigests()
   const pushDigests = digests.filter(wantsPush)
-  const targets = pushDigests.length
-    ? await deps.pushTargets(pushDigests.map((digest) => digest.user_id))
-    : []
+  let targets: PushTarget[] = []
+  try {
+    if (pushDigests.length)
+      targets = await deps.pushTargets(pushDigests.map((digest) => digest.user_id))
+  } catch (error) {
+    // Nothing was sent, so hand every claim back for the next run.
+    await Promise.allSettled(pushDigests.map((digest) => deps.releaseDigest(digest)))
+    throw error
+  }
 
   // A household has a handful of browsers, so all pushes go out at once.
   const sends = await Promise.all(
@@ -62,7 +68,10 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
       const message = digestMessage(digest.items, digest.local_date)
       const mine = targets.filter((target) => target.user_id === digest.user_id)
       const results = await Promise.all(
-        mine.map(async (target) => ({ target, result: await deps.sendPush(target, message) })),
+        mine.map(async (target) => ({
+          target,
+          result: await deps.sendPush(target, message).catch((): PushResult => 'failed'),
+        })),
       )
       return { digest, results }
     }),
@@ -78,12 +87,15 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
   const gone = results
     .filter(({ result }) => result === 'gone')
     .map(({ target }) => target.endpoint)
-  if (gone.length) await deps.removePushTargets(gone)
 
-  // One failed release shouldn't stop the others; the run still reports it.
-  const released = await Promise.allSettled(toRetry.map((digest) => deps.releaseDigest(digest)))
-  const releaseError = released.find((outcome) => outcome.status === 'rejected')
-  if (releaseError) throw releaseError.reason
+  // Cleanup and retries are independent: one failing doesn't stop the other,
+  // and the run still reports the failure.
+  const outcomes = await Promise.allSettled([
+    gone.length ? deps.removePushTargets(gone) : Promise.resolve(),
+    ...toRetry.map((digest) => deps.releaseDigest(digest)),
+  ])
+  const failure = outcomes.find((outcome) => outcome.status === 'rejected')
+  if (failure) throw failure.reason
 
   return {
     members: digests.length,
