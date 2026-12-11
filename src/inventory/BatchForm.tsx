@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { defaultExpiryDate } from './dates'
 import { PackField, type PackDraft } from './PackField'
 import { LOCATION_ICONS } from './locationIcons'
@@ -27,6 +27,13 @@ export interface ScanPrefill extends ScanDetails {
   savedName?: string
 }
 
+export interface ListPrefill {
+  name: string
+  quantity: number | null
+  /** A unit code; null with a quantity means a plain count. */
+  unit: string | null
+}
+
 interface Props {
   reference: Reference
   products: Product[]
@@ -36,6 +43,10 @@ interface Props {
   initial?: StockForm
   /** Details from a barcode scan, for a new batch. */
   scan?: ScanPrefill
+  /** A bought shopping list line, for a new batch: its name, and amount when it has one. */
+  fromList?: ListPrefill
+  /** Shown under the heading, such as a button to scan instead. */
+  action?: ReactNode
   onSubmit: (form: StockForm) => void | Promise<void>
   onCancel: () => void
 }
@@ -46,6 +57,8 @@ export function BatchForm({
   lastUnits = {},
   initial,
   scan,
+  fromList,
+  action,
   onSubmit,
   onCancel,
 }: Props) {
@@ -55,9 +68,17 @@ export function BatchForm({
     reference.categories.find((c) => c.code === code)?.shelfLifeDays ?? 30
   const inventoryUnits = reference.units.filter((u) => u.forInventory)
 
-  const startCategory = initial?.category ?? scan?.category ?? fallbackCategory
-  const [name, setName] = useState(initial?.name ?? scan?.name ?? '')
-  const [quantity, setQuantity] = useState(initial ? String(initial.quantity) : '1')
+  // A scan's name wins over the list's; a barcode nobody knows yet keeps the list's name.
+  const startName = initial?.name ?? (scan?.name || fromList?.name || '')
+  const startCategory =
+    initial?.category ??
+    scan?.category ??
+    findProduct(products, startName)?.category ??
+    fallbackCategory
+  const [name, setName] = useState(startName)
+  const [quantity, setQuantity] = useState(
+    initial ? String(initial.quantity) : String(fromList?.quantity ?? 1),
+  )
   const defaultUnit = 'count'
   /** The code, if it's a unit the picker offers. */
   const offered = (code: string | undefined) =>
@@ -68,12 +89,18 @@ export function BatchForm({
     return offered(product && lastUnits[product.id])
   }
   const scannedUnit = scan && lastUnitFor(scan.savedName ?? scan.name)
+  // A list amount comes in its own unit (no unit is a count); without one, the product's last unit.
+  const listUnit =
+    fromList &&
+    (fromList.quantity === null
+      ? lastUnitFor(fromList.name)
+      : offered(fromList.unit ?? defaultUnit))
   const [unit, setUnit] = useState(
-    initial?.unit ?? scannedUnit ?? offered(scan?.pack?.unit) ?? defaultUnit,
+    initial?.unit ?? scannedUnit ?? offered(scan?.pack?.unit) ?? listUnit ?? defaultUnit,
   )
   // A new batch follows the product's last unit until the user picks one themselves.
-  // A unit a scan already settled counts as picked, so fixing the name keeps it.
-  const [unitTouched, setUnitTouched] = useState(Boolean(initial || scannedUnit))
+  // A unit a scan or the list already settled counts as picked, so fixing the name keeps it.
+  const [unitTouched, setUnitTouched] = useState(Boolean(initial || scannedUnit || listUnit))
   const [location, setLocation] = useState<Location>(initial?.location ?? 'pantry')
   const [category, setCategory] = useState(startCategory)
   const [expiryDate, setExpiryDate] = useState(
@@ -176,6 +203,7 @@ export function BatchForm({
     <form className="item-form" onSubmit={submit} aria-label={heading} noValidate>
       <h2>{heading}</h2>
       {scan && <p className="hint">{scan.note}</p>}
+      {action}
 
       <label>
         Name

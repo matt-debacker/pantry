@@ -9,6 +9,7 @@ import { useRecipes } from '../recipes/useRecipes'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 import { Sheet } from '../ui/Sheet'
 import { LineForm } from './LineForm'
+import { StockLine } from './StockLine'
 import { addedText, lineText, shoppingLines, type ShoppingLine } from './lines'
 
 const itemIds = (lines: ShoppingLine[]) => lines.flatMap((line) => line.items.map((i) => i.id))
@@ -30,8 +31,8 @@ export function ShoppingScreen({
   const recipes = useRecipes(store, inventory)
   const stocked = useInventory(inventory)
   const [name, setName] = useState('')
-  // The line being edited, by key, or the recipe picker.
-  const [sheet, setSheet] = useState<{ edit: string } | 'recipes' | null>(null)
+  // The line being edited or added to the pantry, by key, or the recipe picker.
+  const [sheet, setSheet] = useState<{ edit: string } | { stock: string } | 'recipes' | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const field = useRef<HTMLInputElement>(null)
@@ -56,8 +57,13 @@ export function ShoppingScreen({
   const { units } = recipes.reference
   const recipeTitles = new Map(recipes.recipes.map((r) => [r.id, r.title]))
   // A line deleted or merged away on another phone closes its sheet.
-  const editing =
-    sheet !== null && sheet !== 'recipes' ? lines.find((l) => l.key === sheet.edit) : undefined
+  const lineFor = (key: string | undefined) => lines.find((l) => l.key === key)
+  const editing = lineFor(
+    typeof sheet === 'object' && sheet && 'edit' in sheet ? sheet.edit : undefined,
+  )
+  const stocking = lineFor(
+    typeof sheet === 'object' && sheet && 'stock' in sheet ? sheet.stock : undefined,
+  )
   const closeSheet = () => setSheet(null)
   const toBuy = lines.filter((line) => !line.bought)
   const bought = lines.filter((line) => line.bought)
@@ -99,6 +105,16 @@ export function ShoppingScreen({
           <span className="line-name">{text}</span>
           {line.recipes.length > 0 && <span className="meta">For {line.recipes.join(', ')}</span>}
         </button>
+        {line.bought && (
+          <button
+            type="button"
+            className="quiet"
+            aria-label={`Add ${text} to pantry`}
+            onClick={() => setSheet({ stock: line.key })}
+          >
+            Add to pantry
+          </button>
+        )}
       </li>
     )
   }
@@ -198,6 +214,19 @@ export function ShoppingScreen({
             onCancel={closeSheet}
           />
         </Sheet>
+      )}
+
+      {stocking && (
+        <StockLine
+          key={stocking.key}
+          line={stocking}
+          store={inventory}
+          inventory={stocked}
+          onAdded={async () => {
+            if (await recipes.removeShoppingItems(itemIds([stocking]))) closeSheet()
+          }}
+          onClose={closeSheet}
+        />
       )}
     </>
   )

@@ -85,6 +85,14 @@ export function useInventory(store: InventoryStore) {
     return store.subscribe?.(() => void reload())
   }, [store, reload])
 
+  // The unit of each product's newest batch, so adding it again defaults to that unit.
+  const lastUnits = useMemo(() => {
+    const units: Record<string, string> = {}
+    const oldestFirst = [...state.batches].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    for (const b of oldestFirst) units[b.productId] = b.unit
+    return units
+  }, [state.batches])
+
   const stocked = useMemo<StockedBatch[]>(() => {
     const byId = new Map(state.products.map((p) => [p.id, p]))
     return state.batches.flatMap((b) => {
@@ -165,6 +173,7 @@ export function useInventory(store: InventoryStore) {
     reference: state.reference,
     products: state.products,
     batches: stocked,
+    lastUnits,
     loading,
     error,
     addStock: (form: StockForm) =>

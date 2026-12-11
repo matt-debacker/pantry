@@ -1487,3 +1487,7 @@ button.line-text {
   align-items: center;
   justify-content: space-between;
 }
+
+.scan-instead {
+  align-self: flex-start;
+}
