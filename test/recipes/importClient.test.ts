@@ -47,6 +47,22 @@ describe('importRecipeFromLink', () => {
     })
   })
 
+  it('drops blank ingredient lines', async () => {
+    const { client } = clientReturning({
+      data: {
+        recipe: {
+          title: 'X',
+          sourceUrl: 'https://x.example',
+          ingredients: ['1 egg', '  '],
+          steps: [],
+        },
+      },
+      error: null,
+    })
+    const result = await importRecipeFromLink(client, 'https://x.example', BUILT_IN_UNITS)
+    expect('recipe' in result && result.recipe.ingredients).toHaveLength(1)
+  })
+
   it.each(['no_recipe', 'blocked', 'unreachable', 'invalid_url', 'signed_out'])(
     'passes on the function failure %s',
     async (code) => {
@@ -73,6 +89,15 @@ describe('importRecipeFromLink', () => {
     })
     const malformed = clientReturning({ data: { recipe: { title: 'X' } }, error: null })
     expect(await importRecipeFromLink(malformed.client, 'https://x.example', [])).toEqual({
+      error: 'failed',
+    })
+    const odd1 = clientReturning({
+      data: {
+        recipe: { title: 'X', sourceUrl: 'https://x.example', ingredients: [null], steps: [] },
+      },
+      error: null,
+    })
+    expect(await importRecipeFromLink(odd1.client, 'https://x.example', [])).toEqual({
       error: 'failed',
     })
     const empty = clientReturning({ data: {}, error: null })

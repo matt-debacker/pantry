@@ -123,6 +123,11 @@ describe('LocalRecipeStore', () => {
     const store = freshStore()
     const saved = await store.saveRecipe(null, { ...pancakes, sourceUrl: 'javascript:alert(1)' })
     expect(saved.sourceUrl).toBeNull()
+    const long = await store.saveRecipe(null, {
+      ...pancakes,
+      sourceUrl: `https://food.example/${'a'.repeat(2100)}`,
+    })
+    expect(long.sourceUrl).toBeNull()
     const tidy = await store.saveRecipe(null, {
       ...pancakes,
       sourceUrl: 'https://me:secret@food.example/p',

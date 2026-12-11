@@ -28,6 +28,19 @@ interface FunctionRecipe {
   sourceUrl: string
 }
 
+const isTextList = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string')
+
+/** Whether the function's answer has the shape this app relies on. */
+function isWellFormed(recipe: Partial<FunctionRecipe> | undefined): recipe is FunctionRecipe {
+  return (
+    typeof recipe?.title === 'string' &&
+    typeof recipe.sourceUrl === 'string' &&
+    isTextList(recipe.ingredients) &&
+    isTextList(recipe.steps)
+  )
+}
+
 /** The failure code in an Edge Function error response, or "failed". */
 async function failureFrom(error: unknown): Promise<ImportFailure> {
   const response = (error as { context?: unknown }).context
@@ -53,14 +66,14 @@ export async function importRecipeFromLink(
   )
   if (error) return { error: await failureFrom(error) }
   const recipe = data?.recipe
-  if (!recipe || !Array.isArray(recipe.ingredients) || !Array.isArray(recipe.steps)) {
-    return { error: 'failed' }
-  }
+  if (!isWellFormed(recipe)) return { error: 'failed' }
   return {
     recipe: {
       title: recipe.title,
       steps: recipe.steps,
-      ingredients: recipe.ingredients.map((line) => parseIngredientLine(line, units)),
+      ingredients: recipe.ingredients
+        .filter((line) => line.trim())
+        .map((line) => parseIngredientLine(line, units)),
       sourceUrl: recipe.sourceUrl,
     },
   }
