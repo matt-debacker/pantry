@@ -181,6 +181,18 @@ describe('handleImport', () => {
     })
   })
 
+  it('reports a sign-in check that fails as unreachable, not signed out', async () => {
+    const { deps: d, fetched } = deps({})
+    d.isSignedIn = async () => {
+      throw new TypeError('auth down')
+    }
+    expect(await call({ url: 'https://food.example/x' }, d)).toEqual({
+      status: 502,
+      json: { error: 'unreachable' },
+    })
+    expect(fetched).toEqual([])
+  })
+
   it('reads at most 5 MB of a page', async () => {
     const chunk = new TextEncoder().encode('x'.repeat(1_000_000))
     let sent = 0
@@ -202,12 +214,24 @@ describe('handleImport', () => {
 })
 
 describe('isPrivateAddress', () => {
-  it.each(['10.1.2.3', '::1', '::', 'fd12::1', 'fe80::1', '::ffff:127.0.0.1', 'ff02::1', 'junk'])(
-    'treats %s as private',
-    (ip) => {
-      expect(isPrivateAddress(ip)).toBe(true)
-    },
-  )
+  it.each([
+    '10.1.2.3',
+    '192.0.2.1',
+    '198.18.0.1',
+    '198.51.100.7',
+    '203.0.113.9',
+    '::1',
+    '::',
+    'fd12::1',
+    'fe80::1',
+    '::ffff:127.0.0.1',
+    '64:ff9b::a00:1',
+    '2002:a00:1::1',
+    'ff02::1',
+    'junk',
+  ])('treats %s as private', (ip) => {
+    expect(isPrivateAddress(ip)).toBe(true)
+  })
 
   it.each(['93.184.216.34', '2606:2800:220:1::1'])('treats %s as public', (ip) => {
     expect(isPrivateAddress(ip)).toBe(false)

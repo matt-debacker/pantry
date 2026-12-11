@@ -108,6 +108,14 @@ describe('extractRecipe', () => {
     expect(extractRecipe(page({ ...pancakes, recipeIngredient: [] }))).toBeNull()
   })
 
+  it('gives up on hostile nesting instead of overflowing the stack', () => {
+    const deep = '['.repeat(50_000) + ']'.repeat(50_000)
+    expect(extractRecipe(page(deep, pancakes))?.title).toBe('Fluffy Pancakes')
+    let nested: unknown = pancakes
+    for (let i = 0; i < 30; i++) nested = { child: nested }
+    expect(extractRecipe(page(nested))).toBeNull()
+  })
+
   it('reads a script tag with extra attributes and single quotes', () => {
     const html = `<script id="x" type='application/ld+json' class="y">${JSON.stringify(pancakes)}</script>`
     expect(extractRecipe(html)?.title).toBe('Fluffy Pancakes')
