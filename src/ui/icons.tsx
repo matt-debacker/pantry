@@ -20,6 +20,13 @@ const PATHS = {
       <path d="M10 20v-5h4v5" />
     </>
   ),
+  cart: (
+    <>
+      <path d="M3 4h2.5l2.2 11h10.6L20.5 7.5H6.4" />
+      <circle cx="9.5" cy="19" r="1.5" />
+      <circle cx="17" cy="19" r="1.5" />
+    </>
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
   scan: (
     <>

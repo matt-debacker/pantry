@@ -14,7 +14,7 @@ describe('AddSheet', () => {
     render(<AddSheet tab="recipes" onPick={vi.fn()} onClose={vi.fn()} />)
     const [here, also] = screen.getAllByRole('list')
     expect(options(here)).toEqual(['New recipe'])
-    expect(options(also)).toEqual(['Scan barcode', 'Add item'])
+    expect(options(also)).toEqual(['Scan barcode', 'Add item', 'Add to list'])
   })
 
   it('shows every action in one list on a tab with none of its own', () => {
@@ -28,7 +28,7 @@ describe('AddSheet', () => {
     render(<AddSheet tab="pantry" onPick={onPick} onClose={vi.fn()} />)
     expect(screen.getByRole('button', { name: 'Scan barcode' })).toHaveFocus()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Add item' }))
-    expect(onPick).toHaveBeenCalledWith('item')
+    expect(onPick).toHaveBeenCalledWith('item', 'pantry')
   })
 
   it('closes on Escape and on a tap outside the sheet, but not inside it', async () => {
@@ -53,9 +53,10 @@ describe('AddSheet', () => {
     await user.tab()
     expect(screen.getByRole('button', { name: 'New recipe' })).toHaveFocus()
     await user.tab()
+    await user.tab()
     expect(screen.getByRole('button', { name: 'Scan barcode' })).toHaveFocus()
     await user.tab({ shift: true })
-    expect(screen.getByRole('button', { name: 'New recipe' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Add to list' })).toHaveFocus()
     unmount()
     expect(opener).toHaveFocus()
     opener.remove()
@@ -66,7 +67,7 @@ describe('AddSheet', () => {
     render(<AddSheet tab="pantry" onPick={vi.fn()} onClose={vi.fn()} />)
     ;(document.activeElement as HTMLElement).blur()
     await user.tab({ shift: true })
-    expect(screen.getByRole('button', { name: 'New recipe' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Add to list' })).toHaveFocus()
   })
 
   it('leaves focus with the field the picked screen focuses', async () => {

@@ -10,6 +10,7 @@ import { checkRecipe } from './stock'
 import type { RecipeStore } from './store'
 import type { Cook, Recipe } from './types'
 import { useRecipes } from './useRecipes'
+import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 
 type View =
   | { name: 'list' }
@@ -56,18 +57,7 @@ export function RecipesScreen({
   )
 
   if (recipes.loading || !recipes.reference) {
-    return (
-      <>
-        {error}
-        {recipes.loading ? (
-          <p role="status">Loading…</p>
-        ) : (
-          <button type="button" onClick={recipes.retry}>
-            Try again
-          </button>
-        )}
-      </>
-    )
+    return <LoadingOrRetry loading={recipes.loading} error={error} onRetry={recipes.retry} />
   }
   const { units } = recipes.reference
 

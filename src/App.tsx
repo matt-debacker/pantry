@@ -18,6 +18,7 @@ import { TabBar, type Tab } from './nav/TabBar'
 import { RecipesScreen } from './recipes/RecipesScreen'
 import { LocalRecipeStore, type RecipeStore } from './recipes/store'
 import { SupabaseRecipeStore } from './recipes/supabaseStore'
+import { ShoppingScreen } from './shopping/ShoppingScreen'
 
 /**
  * The signed-in (or browser-only) app: a screen title, the current tab's screen, and the bottom
@@ -40,9 +41,9 @@ function MainScreens({
   const [request, setRequest] = useState<AddRequest | null>(null)
   const picks = useRef(0)
   const closeSheet = useCallback(() => setAdding(false), [])
-  const pick = (action: AddAction) => {
+  const pick = (action: AddAction, home: Tab) => {
     setAdding(false)
-    setTab(action === 'recipe' ? 'recipes' : 'pantry')
+    setTab(home)
     setRequest({ action, id: ++picks.current })
   }
   const select = (next: Tab) => {
@@ -58,10 +59,17 @@ function MainScreens({
       </header>
       {shown === 'pantry' && <InventoryScreen store={store} request={request} />}
       {shown === 'recipes' && <RecipesScreen store={recipes} inventory={store} request={request} />}
+      {shown === 'shopping' && (
+        <ShoppingScreen store={recipes} inventory={store} request={request} />
+      )}
       {shown === 'household' && household}
       <TabBar
         current={shown}
-        tabs={household ? ['pantry', 'recipes', 'household'] : ['pantry', 'recipes']}
+        tabs={
+          household
+            ? ['pantry', 'recipes', 'shopping', 'household']
+            : ['pantry', 'recipes', 'shopping']
+        }
         onSelect={select}
         onAdd={() => setAdding(true)}
       />
@@ -70,7 +78,12 @@ function MainScreens({
   )
 }
 
-const TITLES: Record<Tab, string> = { pantry: 'Pantry', recipes: 'Recipes', household: 'Household' }
+const TITLES: Record<Tab, string> = {
+  pantry: 'Pantry',
+  recipes: 'Recipes',
+  shopping: 'Shopping list',
+  household: 'Household',
+}
 
 export default function App({
   store,

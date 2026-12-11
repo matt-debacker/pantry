@@ -9,6 +9,7 @@ import type {
   IngredientMatch,
   Recipe,
   RecipeInput,
+  ShoppingItem,
   ShoppingItemInput,
 } from './types'
 
@@ -17,17 +18,19 @@ interface State {
   recipes: Recipe[]
   cooks: Cook[]
   matches: IngredientMatch[]
+  shoppingList: ShoppingItem[]
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong')
 
-/** Loads the household's recipes and cook log, and keeps them in step with other devices. */
+/** Loads the household's recipes, cook log and shopping list, and keeps them in step with other devices. */
 export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
   const [state, setState] = useState<State>({
     reference: null,
     recipes: [],
     cooks: [],
     matches: [],
+    shoppingList: [],
   })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -41,10 +44,11 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
       store.listRecipes(),
       store.listCooks(),
       store.listMatches(),
+      store.listShoppingList(),
     ]).then(
-      ([reference, recipes, cooks, matches]) => {
+      ([reference, recipes, cooks, matches, shoppingList]) => {
         if (request !== latest.current) return
-        setState({ reference, recipes, cooks, matches })
+        setState({ reference, recipes, cooks, matches, shoppingList })
         setError(null)
         setLoading(false)
       },
@@ -95,6 +99,10 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
     /** Cooks a recipe: logs it, remembers the matches and subtracts the uses from stock. */
     cookRecipe: (input: CookInput, uses: CookUse[]) => run(() => store.cookRecipe(input, uses)),
     addToShoppingList: (items: ShoppingItemInput[]) => run(() => store.addToShoppingList(items)),
+    /** Marks shopping list items bought (true) or back to buy. */
+    checkShoppingItems: (ids: string[], checked: boolean) =>
+      run(() => store.checkShoppingItems(ids, checked)),
+    removeShoppingItems: (ids: string[]) => run(() => store.removeShoppingItems(ids)),
     removeCook: (id: string) => run(() => store.removeCook(id)),
   }
 }

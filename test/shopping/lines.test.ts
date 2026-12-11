@@ -1,0 +1,69 @@
+import { BUILT_IN_UNITS } from '../../src/inventory/reference'
+import type { Recipe, ShoppingItem } from '../../src/recipes/types'
+import { lineText, shoppingLines } from '../../src/shopping/lines'
+
+const recipe = (id: string, title: string) => ({ id, title }) as Recipe
+const item = (id: string, fields: Partial<ShoppingItem>): ShoppingItem => ({
+  id,
+  name: 'flour',
+  amount: null,
+  unit: null,
+  recipeId: null,
+  checkedAt: null,
+  addedBy: null,
+  createdAt: '2026-12-10T00:00:00Z',
+  ...fields,
+})
+
+describe('shoppingLines', () => {
+  const recipes = [recipe('r1', 'Pancakes'), recipe('r2', 'Bread')]
+
+  it('merges the same name and unit across recipes, adding up the amounts', () => {
+    const [flour, eggs] = shoppingLines(
+      [
+        item('a', { amount: 2, unit: 'cups', recipeId: 'r1' }),
+        item('b', { name: 'eggs', amount: 3 }),
+        item('c', { name: ' Flour ', amount: 1, unit: 'cups', recipeId: 'r2' }),
+      ],
+      recipes,
+    )
+    expect(flour).toMatchObject({ key: 'a', name: 'flour', amount: 3, unit: 'cups' })
+    expect(flour.recipes).toEqual(['Pancakes', 'Bread'])
+    expect(flour.items.map((i) => i.id)).toEqual(['a', 'c'])
+    expect(eggs).toMatchObject({ key: 'b', amount: 3, recipes: [] })
+  })
+
+  it('keeps different units, and bought and to-buy items, on separate lines', () => {
+    const lines = shoppingLines(
+      [
+        item('a', { amount: 2, unit: 'cups' }),
+        item('b', { amount: 500, unit: 'g' }),
+        item('c', { amount: 1, unit: 'cups', checkedAt: '2026-12-10T01:00:00Z' }),
+      ],
+      recipes,
+    )
+    expect(lines.map((l) => [l.key, l.bought])).toEqual([
+      ['a', false],
+      ['b', false],
+      ['c', true],
+    ])
+  })
+
+  it('shows a deleted recipe or a one-off without a recipe name', () => {
+    const [line] = shoppingLines(
+      [item('a', { recipeId: 'gone' }), item('b', { recipeId: null })],
+      recipes,
+    )
+    expect(line.recipes).toEqual([])
+    expect(line.amount).toBeNull()
+  })
+})
+
+describe('lineText', () => {
+  it('reads an amount with its unit, a plain count, or just the name', () => {
+    const units = BUILT_IN_UNITS
+    expect(lineText({ name: 'flour', amount: 2, unit: 'cups' }, units)).toBe('2 cups flour')
+    expect(lineText({ name: 'eggs', amount: 0.1 + 0.2, unit: null }, units)).toBe('0.3 eggs')
+    expect(lineText({ name: 'bread', amount: null, unit: null }, units)).toBe('bread')
+  })
+})
