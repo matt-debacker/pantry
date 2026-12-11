@@ -11,6 +11,9 @@ import { Sheet } from '../ui/Sheet'
 import { LineForm } from './LineForm'
 import { addedText, lineText, shoppingLines, type ShoppingLine } from './lines'
 
+/** How long a status message stays up. */
+const STATUS_MS = 5000
+
 const itemIds = (lines: ShoppingLine[]) => lines.flatMap((line) => line.items.map((i) => i.id))
 
 /**
@@ -39,6 +42,13 @@ export function ShoppingScreen({
     () => shoppingLines(recipes.shoppingList, recipes.recipes),
     [recipes.shoppingList, recipes.recipes],
   )
+
+  // A status message fades after a few seconds, so it can't go stale.
+  useEffect(() => {
+    if (!status) return
+    const timer = setTimeout(() => setStatus(null), STATUS_MS)
+    return () => clearTimeout(timer)
+  }, [status])
 
   const loaded = !recipes.loading && recipes.reference !== null
   useEffect(() => {
