@@ -106,6 +106,7 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
      */
     addToShoppingList: async (items: ShoppingItemInput[]): Promise<number | null> => {
       const fresh = notYetListed(items, state.shoppingList)
+      if (fresh.length === 0) return 0
       return (await run(() => store.addToShoppingList(fresh))) ? fresh.length : null
     },
     /** Changes several items at once, such as each recipe's amount on a merged line. */
