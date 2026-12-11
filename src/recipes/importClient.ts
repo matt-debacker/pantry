@@ -53,7 +53,9 @@ export async function importRecipeFromLink(
   )
   if (error) return { error: await failureFrom(error) }
   const recipe = data?.recipe
-  if (!recipe) return { error: 'failed' }
+  if (!recipe || !Array.isArray(recipe.ingredients) || !Array.isArray(recipe.steps)) {
+    return { error: 'failed' }
+  }
   return {
     recipe: {
       title: recipe.title,

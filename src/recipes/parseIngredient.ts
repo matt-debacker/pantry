@@ -124,8 +124,12 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
 
   const unit = leadingUnit(rest, unitLookup(units))
   if (unit) rest = unit.rest
-  const { name, note } = nameAndNote(rest)
+  // "1 cup (240 ml) milk": the bracket after the unit is a note, not part of the name.
+  const bracket = unit && /^\(([^()]+)\)\s*(.+)$/.exec(rest)
+  if (bracket) rest = bracket[2]
+  const { name, note: tail } = nameAndNote(rest)
   if (!name) return whole
+  const note = [bracket?.[1], tail].filter(Boolean).join(', ') || null
   const range = isRange ? `${match[1]} to ${match[2]}` : null
   return {
     name: fit(name)!,
