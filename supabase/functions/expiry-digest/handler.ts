@@ -35,6 +35,8 @@ export interface DigestRunSummary {
   removed: number
   /** Members whose every browser failed, left for the next run to retry. */
   retrying: number
+  /** Members due a push digest who have no browser signed up, so got nothing. */
+  noBrowser: number
   /** Members who chose email only, which isn't built yet. */
   skipped: number
 }
@@ -73,12 +75,15 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
     .filter(({ results }) => results.some(({ result }) => result === 'failed'))
     .filter(({ results }) => !results.some(({ result }) => result === 'sent'))
     .map(({ digest }) => digest)
-  await Promise.all(toRetry.map((digest) => deps.releaseDigest(digest)))
-
   const gone = results
     .filter(({ result }) => result === 'gone')
     .map(({ target }) => target.endpoint)
   if (gone.length) await deps.removePushTargets(gone)
+
+  // One failed release shouldn't stop the others; the run still reports it.
+  const released = await Promise.allSettled(toRetry.map((digest) => deps.releaseDigest(digest)))
+  const releaseError = released.find((outcome) => outcome.status === 'rejected')
+  if (releaseError) throw releaseError.reason
 
   return {
     members: digests.length,
@@ -86,6 +91,7 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
     failed: results.filter(({ result }) => result === 'failed').length,
     removed: gone.length,
     retrying: toRetry.length,
+    noBrowser: sends.filter(({ results }) => results.length === 0).length,
     skipped: digests.length - pushDigests.length,
   }
 }

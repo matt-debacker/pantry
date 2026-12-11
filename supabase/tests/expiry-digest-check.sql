@@ -61,6 +61,11 @@ select pg_temp.expect_no_rows($q$update digest_settings set enabled = false
 select pg_temp.expect_error($q$insert into digest_settings (user_id)
   values ('d3d3d3d3-0000-0000-0000-0000000000d3')$q$, 'row-level security');
 select pg_temp.expect_error($q$select claim_due_digests()$q$, 'permission denied');
+select pg_temp.expect_error($q$select expiring_items(auth.uid(), current_date)$q$, 'permission denied');
+select pg_temp.expect_error($q$select release_digest(auth.uid(), current_date)$q$, 'permission denied');
+select pg_temp.expect_error(
+  $q$insert into push_subscriptions (endpoint, p256dh, auth) values ('https://fcm.googleapis.com/fcm/send/x', 'k', 'a')$q$,
+  'row-level security');
 
 -- D2 signs in on D1's browser: the subscription moves to D2.
 select save_push_subscription('https://fcm.googleapis.com/fcm/send/d1', 'new-key', 'new-secret');

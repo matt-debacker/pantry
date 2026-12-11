@@ -130,5 +130,8 @@ describe('isThisBrowserSubscribed', () => {
     expect(await isThisBrowserSubscribed()).toBe(false)
     stubBrowser({ permission: 'default', existing: {} as PushSubscription })
     expect(await isThisBrowserSubscribed()).toBe(false)
+    Reflect.deleteProperty(navigator, 'serviceWorker')
+    vi.unstubAllGlobals()
+    expect(await isThisBrowserSubscribed()).toBe(false)
   })
 })
