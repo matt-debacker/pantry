@@ -95,7 +95,11 @@ export function cleanRecipe(input: RecipeInput): RecipeInput {
 export function cleanSourceUrl(url: string | null | undefined): string | null {
   try {
     const parsed = new URL(url ?? '')
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
+    // A saved link shouldn't carry a password someone pasted into it.
+    parsed.username = ''
+    parsed.password = ''
+    return parsed.href
   } catch {
     return null
   }
