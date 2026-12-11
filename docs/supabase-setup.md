@@ -93,3 +93,5 @@ The `expiry-digest` function (`supabase/functions/expiry-digest/`) sends each me
    To check it: `select * from net._http_response order by created desc limit 5;` shows each run's answer, such as `{"members":1,"sent":1,"failed":0,"removed":0,"skipped":0}`. If the answers are `401`, open the function's **Details** and turn off **Verify JWT**; that is safe here, because a call only sends digests that are already due. To stop the schedule: `select cron.unschedule('expiry-digest');`.
 
 The web app needs the same public key as `VITE_VAPID_PUBLIC_KEY` in `.env.local` (and in the host's environment variables) so browsers can subscribe.
+
+Members turn the digest on under **Household > Daily expiry digest**, which asks the browser for permission and saves the hour in their own time zone. On iPhone and iPad, web push only works once Pantry is added to the Home Screen (iOS 16.4 or later) and opened from there. `npm run dev` doesn't run the service worker, so to try notifications locally use `npm run build && npm run preview -- --port 5173` (port 5173 keeps sign-in working).
