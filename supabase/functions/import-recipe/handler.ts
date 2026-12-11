@@ -9,6 +9,8 @@ export type ImportResponse =
 export interface Deps {
   /** Fetches without following redirects; the handler checks each hop itself. */
   fetch: (url: string, init: RequestInit) => Promise<Response>
+  /** The A and AAAA addresses of a host name; empty or a rejection when it doesn't resolve. */
+  resolveHost: (host: string) => Promise<string[]>
   /** Whether the request's Authorization header belongs to a signed-in user. */
   isSignedIn: (authorization: string) => Promise<boolean>
 }
@@ -62,8 +64,9 @@ export async function handleImport(request: Request, deps: Deps): Promise<Respon
 }
 
 /**
- * The URL when it is an http(s) address on the public web. Addresses on a
- * private network are refused so the function can't be used to reach them.
+ * The URL when it is an http(s) address on the public web, judging by its
+ * text. Addresses on a private network are refused so the function can't be
+ * used to reach them; fetchPage also checks what a name resolves to.
  */
 export function publicWebUrl(text: string, base?: URL): URL | null {
   let url: URL
@@ -74,13 +77,21 @@ export function publicWebUrl(text: string, base?: URL): URL | null {
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
   if (url.username || url.password) return null
-  const host = url.hostname.toLowerCase()
+  // "localhost." is the same host as "localhost".
+  const host = url.hostname.toLowerCase().replace(/\.$/, '')
   if (!host.includes('.') || host.startsWith('[')) return null
   if (/\.(localhost|local|internal|lan|home|arpa)$/.test(host)) return null
-  const ip = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/)
-  if (ip) {
-    const [a, b] = [Number(ip[1]), Number(ip[2])]
-    const isPrivate =
+  if (/^[\d.]+$/.test(host) && isPrivateAddress(host)) return null
+  return url
+}
+
+/** Whether an IPv4 or IPv6 address is loopback, private, link-local or otherwise not public. */
+export function isPrivateAddress(address: string): boolean {
+  const ip = address.toLowerCase()
+  const v4 = /^(?:::ffff:)?(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip)
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])]
+    return (
       a === 0 ||
       a === 10 ||
       a === 127 ||
@@ -89,9 +100,25 @@ export function publicWebUrl(text: string, base?: URL): URL | null {
       (a === 172 && b >= 16 && b <= 31) ||
       (a === 192 && b === 168) ||
       a >= 224
-    if (isPrivate) return null
+    )
   }
-  return url
+  if (!ip.includes(':')) return true
+  return (
+    ip === '::' ||
+    ip === '::1' ||
+    ip.startsWith('::ffff:') ||
+    /^f[cd]/.test(ip) ||
+    /^fe[89ab]/.test(ip) ||
+    ip.startsWith('ff')
+  )
+}
+
+/** Whether a URL's host resolves only to public addresses (an IP literal is already checked). */
+async function resolvesPublicly(url: URL, deps: Deps): Promise<boolean> {
+  const host = url.hostname.replace(/\.$/, '')
+  if (/^[\d.]+$/.test(host)) return true
+  const addresses = await deps.resolveHost(host).catch(() => [])
+  return addresses.length > 0 && !addresses.some(isPrivateAddress)
 }
 
 async function fetchPage(
@@ -100,6 +127,9 @@ async function fetchPage(
 ): Promise<{ html: string } | { error: ImportError }> {
   let url = start
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    // Checked at every hop, since a redirect can point anywhere. The fetch
+    // resolves the name again, so a fast DNS change could still slip through.
+    if (!(await resolvesPublicly(url, deps))) return { error: 'unreachable' }
     let response: Response
     try {
       response = await deps.fetch(url.href, {
@@ -111,6 +141,7 @@ async function fetchPage(
       return { error: 'unreachable' }
     }
     if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel().catch(() => {})
       const location = response.headers.get('Location')
       const next = location ? publicWebUrl(location, url) : null
       if (!next) return { error: 'unreachable' }

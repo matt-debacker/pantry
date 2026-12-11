@@ -13,4 +13,12 @@ async function isSignedIn(authorization: string): Promise<boolean> {
   return response.ok
 }
 
-Deno.serve((request) => handleImport(request, { fetch, isSignedIn }))
+async function resolveHost(host: string): Promise<string[]> {
+  const lookups = await Promise.allSettled([
+    Deno.resolveDns(host, 'A'),
+    Deno.resolveDns(host, 'AAAA'),
+  ])
+  return lookups.flatMap((lookup) => (lookup.status === 'fulfilled' ? lookup.value : []))
+}
+
+Deno.serve((request) => handleImport(request, { fetch, isSignedIn, resolveHost }))
