@@ -43,7 +43,9 @@ export function RecipesScreen({
   if (request && request.id !== handled) {
     setHandled(request.id)
     const next = viewFor(request)
-    if (next && view.name !== next.name) setView(next)
+    // A blank new recipe replaces an imported draft; otherwise a half-filled form is kept.
+    const replacesImported = next?.name === 'add' && view.name === 'add' && view.imported
+    if (next && (view.name !== next.name || replacesImported)) setView(next)
   }
   const toList = () => setView({ name: 'list' })
 

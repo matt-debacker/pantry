@@ -63,6 +63,17 @@ describe('Import from link', () => {
     expect(saved.ingredients[1].name).toBe('milk')
   })
 
+  it('opens a blank form when New recipe is picked over an imported draft', async () => {
+    const { user } = await setup(async () => imported)
+    await paste(user, LINK)
+    await user.click(screen.getByRole('button', { name: 'Get recipe' }))
+    expect(await screen.findByLabelText('Title')).toHaveValue('Pancakes')
+
+    await user.click(screen.getByRole('button', { name: 'New recipe' }))
+    expect(screen.getByRole('heading', { name: 'New recipe' })).toBeVisible()
+    expect(screen.getByLabelText('Title')).toHaveValue('')
+  })
+
   it('says why a page could not be imported, and offers to add it by hand', async () => {
     const { user } = await setup(async () => ({ error: 'no_recipe' }))
     await paste(user, 'https://blog.example/story')
