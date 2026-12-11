@@ -91,6 +91,7 @@ describe('runDigest', () => {
       failed: 0,
       removed: 0,
       retrying: 0,
+      noBrowser: 0,
       skipped: 0,
     })
     expect(deps.sendPush).toHaveBeenCalledWith(
@@ -114,6 +115,22 @@ describe('runDigest', () => {
     expect(deps.removePushTargets).toHaveBeenCalledWith(['https://a/gone'])
     expect(deps.releaseDigest).toHaveBeenCalledTimes(1)
     expect(deps.releaseDigest).toHaveBeenCalledWith(digest('ann'))
+  })
+
+  it('counts a member with no browser signed up', async () => {
+    const deps = fakeDeps([digest('ann')], [])
+    expect(await runDigest(deps)).toMatchObject({ members: 1, sent: 0, noBrowser: 1, retrying: 0 })
+  })
+
+  it('removes withdrawn browsers even when handing a claim back fails', async () => {
+    const deps = fakeDeps(
+      [digest('ann'), digest('bo')],
+      [target('ann', 'https://a/down'), target('bo', 'https://b/gone')],
+      { 'https://a/down': 'failed', 'https://b/gone': 'gone' },
+    )
+    deps.releaseDigest.mockRejectedValue(new Error('database down'))
+    await expect(runDigest(deps)).rejects.toThrow('database down')
+    expect(deps.removePushTargets).toHaveBeenCalledWith(['https://b/gone'])
   })
 
   it('does not retry a member whose only browser was withdrawn', async () => {
