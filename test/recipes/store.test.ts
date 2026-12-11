@@ -119,6 +119,12 @@ describe('LocalRecipeStore', () => {
     expect((await store.saveRecipe(null, pancakes)).sourceUrl).toBeNull()
   })
 
+  it('drops a source link that is not an http(s) address', async () => {
+    const store = freshStore()
+    const saved = await store.saveRecipe(null, { ...pancakes, sourceUrl: 'javascript:alert(1)' })
+    expect(saved.sourceUrl).toBeNull()
+  })
+
   it('refuses to edit a recipe that is gone', async () => {
     const store = freshStore()
     await expect(store.saveRecipe('missing', pancakes)).rejects.toThrow('Recipe not found')

@@ -96,6 +96,8 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
       whole ? `${whole} ${VULGAR_FRACTIONS[fraction]}` : VULGAR_FRACTIONS[fraction],
     )
     .replace(/(\d)⁄(\d)/g, '$1/$2')
+    // "1-1/2 cups" is a mixed number, not the range 1 to 1/2.
+    .replace(/^(\d+)-(\d+\/\d+)/, '$1 $2')
     .replace(/\s+/g, ' ')
     .trim()
   const whole: Ingredient = { name: fit(text) ?? '', amount: null, unit: null, note: null }
@@ -107,7 +109,7 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
   }
   const [low, high] = [parseAmount(match[1]), match[2] ? parseAmount(match[2]) : NaN]
   // For a range, buy and use the larger amount, and keep the range as a note.
-  const amount = Number.isNaN(high) ? low : high
+  const amount = Number.isNaN(high) ? low : Math.max(low, high)
   if (!(amount > 0)) return whole
   let rest = text.slice(match[0].length)
   if (rest.startsWith('(')) return whole

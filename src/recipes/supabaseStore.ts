@@ -3,6 +3,7 @@ import { unwrap } from '../lib/supabaseError'
 import {
   cleanCook,
   cleanRecipe,
+  cleanSourceUrl,
   cleanShoppingEdit,
   cleanShoppingItem,
   cleanUses,
@@ -133,12 +134,13 @@ export class SupabaseRecipeStore implements RecipeStore {
         ingredients: clean.ingredients,
       }),
     )
-    if (id === null && input.sourceUrl) {
+    const sourceUrl = cleanSourceUrl(input.sourceUrl)
+    if (id === null && sourceUrl) {
       // The recipe is already saved; losing its link isn't worth failing the save
       // (and a retry would save it twice).
       const linked = await this.client
         .from('recipes')
-        .update({ source_url: input.sourceUrl })
+        .update({ source_url: sourceUrl })
         .eq('id', savedId)
       if (linked.error) console.warn('Could not save the recipe link', linked.error)
     }

@@ -91,6 +91,16 @@ export function cleanRecipe(input: RecipeInput): RecipeInput {
   return { title, steps, ingredients }
 }
 
+/** An imported recipe's link when it is an http(s) address, otherwise null. */
+export function cleanSourceUrl(url: string | null | undefined): string | null {
+  try {
+    const parsed = new URL(url ?? '')
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null
+  } catch {
+    return null
+  }
+}
+
 /** Checks a cook the way the database does, and trims its notes. */
 export function cleanCook(input: CookInput): CookInput {
   if (!isISODate(input.cookedOn)) throw new Error('Pick the date you cooked it')
@@ -176,7 +186,7 @@ export class LocalRecipeStore implements RecipeStore {
       const recipe: Recipe = {
         ...clean,
         id: crypto.randomUUID(),
-        sourceUrl: input.sourceUrl || null,
+        sourceUrl: cleanSourceUrl(input.sourceUrl),
         createdAt: now,
         updatedAt: now,
       }
