@@ -46,9 +46,12 @@ export function ImportLinkForm(props: Props) {
 
   const matching = (link: string) =>
     recipes.find((r) => r.sourceUrl && sameLinkKey(r.sourceUrl) === sameLinkKey(link))
-  const existing =
-    (url.trim() ? matching(url) : undefined) ?? (held ? matching(held.sourceUrl) : undefined)
-  const duplicate = existing && existing.id !== copyOf ? existing : undefined
+  // A saved match for the typed link, or for the address the page reported, unless the
+  // person already chose to import a copy of it.
+  const notCopied = (recipe: Recipe | undefined) => (recipe?.id === copyOf ? undefined : recipe)
+  const duplicate =
+    notCopied(url.trim() ? matching(url) : undefined) ??
+    notCopied(held ? matching(held.sourceUrl) : undefined)
 
   function cancel() {
     attempt.current++

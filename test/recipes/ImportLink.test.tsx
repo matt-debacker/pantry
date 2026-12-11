@@ -19,11 +19,18 @@ const imported: ImportResult = {
   },
 }
 
-async function setup(importRecipe?: (url: string) => Promise<ImportResult>, savedTitle?: string) {
+async function setup(
+  importRecipe?: (url: string) => Promise<ImportResult>,
+  savedTitle?: string,
+  alsoSaved: { title: string; sourceUrl: string }[] = [],
+) {
   window.localStorage.clear()
   const store = new LocalRecipeStore(window.localStorage, 'test')
   if (savedTitle) {
     await store.saveRecipe(null, { title: savedTitle, steps: [], ingredients: [], sourceUrl: LINK })
+  }
+  for (const saved of alsoSaved) {
+    await store.saveRecipe(null, { ...saved, steps: [], ingredients: [] })
   }
   const inventory = new LocalInventoryStore(window.localStorage, 'test')
   render(<ScreenWithAdd store={store} inventory={inventory} importRecipe={importRecipe} />)
@@ -115,6 +122,18 @@ describe('Import from link', () => {
     await user.click(screen.getByRole('button', { name: 'Import a copy' }))
     await user.click(screen.getByRole('button', { name: 'Get recipe' }))
     expect(await screen.findByRole('heading', { name: 'Check the imported recipe' })).toBeVisible()
+  })
+
+  it('warns again when the page reports another saved recipe after a copy was chosen', async () => {
+    const { user } = await setup(async () => imported, 'Reported match', [
+      { title: 'Typed match', sourceUrl: 'https://other.example/x' },
+    ])
+    await paste(user, 'https://other.example/x')
+    await user.click(await screen.findByRole('button', { name: 'Import a copy' }))
+    await user.click(screen.getByRole('button', { name: 'Get recipe' }))
+
+    expect(await screen.findByText('You already have Reported match from this link.')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Check the imported recipe' })).toBeNull()
   })
 
   it('opens the recipe already imported from the link', async () => {
