@@ -1,11 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { InventoryStore } from '../inventory/store'
+import { useInventory } from '../inventory/useInventory'
 import type { AddRequest } from '../nav/AddSheet'
+import { checkRecipe, missingItems } from '../recipes/stock'
 import type { RecipeStore } from '../recipes/store'
+import type { Recipe } from '../recipes/types'
 import { useRecipes } from '../recipes/useRecipes'
-import { Icon } from '../ui/icons'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
-import { lineText, shoppingLines, type ShoppingLine } from './lines'
+import { Sheet } from '../ui/Sheet'
+import { LineForm } from './LineForm'
+import { addedText, lineText, shoppingLines, type ShoppingLine } from './lines'
+
+/** How long a status message stays up. */
+const STATUS_MS = 5000
 
 const itemIds = (lines: ShoppingLine[]) => lines.flatMap((line) => line.items.map((i) => i.id))
 
@@ -24,13 +31,24 @@ export function ShoppingScreen({
   request?: AddRequest | null
 }) {
   const recipes = useRecipes(store, inventory)
+  const stocked = useInventory(inventory)
   const [name, setName] = useState('')
+  // The line being edited, by key, or the recipe picker.
+  const [sheet, setSheet] = useState<{ edit: string } | 'recipes' | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const field = useRef<HTMLInputElement>(null)
   const lines = useMemo(
     () => shoppingLines(recipes.shoppingList, recipes.recipes),
     [recipes.shoppingList, recipes.recipes],
   )
+
+  // A status message fades after a few seconds, so it can't go stale.
+  useEffect(() => {
+    if (!status) return
+    const timer = setTimeout(() => setStatus(null), STATUS_MS)
+    return () => clearTimeout(timer)
+  }, [status])
 
   const loaded = !recipes.loading && recipes.reference !== null
   useEffect(() => {
@@ -46,6 +64,11 @@ export function ShoppingScreen({
     return <LoadingOrRetry loading={recipes.loading} error={error} onRetry={recipes.retry} />
   }
   const { units } = recipes.reference
+  const recipeTitles = new Map(recipes.recipes.map((r) => [r.id, r.title]))
+  // A line deleted or merged away on another phone closes its sheet.
+  const editing =
+    sheet !== null && sheet !== 'recipes' ? lines.find((l) => l.key === sheet.edit) : undefined
+  const closeSheet = () => setSheet(null)
   const toBuy = lines.filter((line) => !line.bought)
   const bought = lines.filter((line) => line.bought)
 
@@ -55,32 +78,38 @@ export function ShoppingScreen({
     if (!trimmed || adding) return
     setAdding(true)
     const item = { name: trimmed, amount: null, unit: null, recipeId: null }
-    if (await recipes.addToShoppingList([item])) setName('')
+    const added = await recipes.addToShoppingList([item])
+    if (added !== null) setName('')
+    if (added === 0) setStatus(`${trimmed} is already on the list.`)
     setAdding(false)
+  }
+
+  async function addFromRecipe(recipe: Recipe) {
+    setSheet(null)
+    const missing = missingItems(recipe, checkRecipe(recipe, stocked.batches, units))
+    if (missing.length === 0) return setStatus(`Everything for ${recipe.title} is in stock.`)
+    const added = await recipes.addToShoppingList(missing)
+    if (added !== null) setStatus(addedText(added))
   }
 
   const row = (line: ShoppingLine) => {
     const text = lineText(line, units)
     return (
       <li key={line.key} className={line.bought ? 'shopping-line bought' : 'shopping-line'}>
-        <label>
-          <input
-            type="checkbox"
-            checked={line.bought}
-            onChange={() => void recipes.checkShoppingItems(itemIds([line]), !line.bought)}
-          />
-          <span className="line-text">
-            <span className="line-name">{text}</span>
-            {line.recipes.length > 0 && <span className="meta">For {line.recipes.join(', ')}</span>}
-          </span>
-        </label>
+        <input
+          type="checkbox"
+          aria-label={text}
+          checked={line.bought}
+          onChange={() => void recipes.checkShoppingItems(itemIds([line]), !line.bought)}
+        />
         <button
           type="button"
-          className="icon-button"
-          aria-label={`Remove ${text}`}
-          onClick={() => void recipes.removeShoppingItems(itemIds([line]))}
+          className="line-text"
+          aria-label={`Edit ${text}`}
+          onClick={() => setSheet({ edit: line.key })}
         >
-          <Icon name="cross" size={18} />
+          <span className="line-name">{text}</span>
+          {line.recipes.length > 0 && <span className="meta">For {line.recipes.join(', ')}</span>}
         </button>
       </li>
     )
@@ -101,6 +130,16 @@ export function ShoppingScreen({
           Add
         </button>
       </form>
+      <div className="toolbar">
+        <button
+          type="button"
+          disabled={recipes.recipes.length === 0 || stocked.loading}
+          onClick={() => setSheet('recipes')}
+        >
+          Add from a recipe
+        </button>
+      </div>
+      {status && <p role="status">{status}</p>}
 
       {lines.length === 0 && (
         <p className="hint">
@@ -133,6 +172,44 @@ export function ShoppingScreen({
             {bought.map(row)}
           </ul>
         </section>
+      )}
+
+      {sheet === 'recipes' && (
+        <Sheet label="Add from a recipe" onClose={closeSheet}>
+          <h2>Add from a recipe</h2>
+          <p className="hint">Adds what the recipe needs and the pantry doesn&apos;t have.</p>
+          <ul className="sheet-options">
+            {recipes.recipes.map((recipe) => (
+              <li key={recipe.id}>
+                <button
+                  type="button"
+                  className="sheet-option"
+                  onClick={() => void addFromRecipe(recipe)}
+                >
+                  {recipe.title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
+
+      {editing && (
+        <Sheet label="Edit item" onClose={closeSheet} closeOn="buttons" className="form-sheet">
+          <LineForm
+            key={editing.key}
+            line={editing}
+            recipeTitles={recipeTitles}
+            units={units}
+            onSave={async (edits) => {
+              if (await recipes.editShoppingItems(edits)) closeSheet()
+            }}
+            onDelete={async () => {
+              if (await recipes.removeShoppingItems(itemIds([editing]))) closeSheet()
+            }}
+            onCancel={closeSheet}
+          />
+        </Sheet>
       )}
     </>
   )

@@ -1,6 +1,6 @@
 import { BUILT_IN_UNITS } from '../../src/inventory/reference'
 import type { Recipe, ShoppingItem } from '../../src/recipes/types'
-import { lineText, shoppingLines } from '../../src/shopping/lines'
+import { addedText, lineText, notYetListed, shoppingLines } from '../../src/shopping/lines'
 
 const recipe = (id: string, title: string) => ({ id, title }) as Recipe
 const item = (id: string, fields: Partial<ShoppingItem>): ShoppingItem => ({
@@ -49,6 +49,14 @@ describe('shoppingLines', () => {
     ])
   })
 
+  it('keeps an item without an amount apart from one with an amount', () => {
+    const lines = shoppingLines([item('a', { amount: 2 }), item('b', { amount: null })], recipes)
+    expect(lines.map((l) => [l.key, l.amount])).toEqual([
+      ['a', 2],
+      ['b', null],
+    ])
+  })
+
   it('shows a deleted recipe or a one-off without a recipe name', () => {
     const [line] = shoppingLines(
       [item('a', { recipeId: 'gone' }), item('b', { recipeId: null })],
@@ -56,6 +64,44 @@ describe('shoppingLines', () => {
     )
     expect(line.recipes).toEqual([])
     expect(line.amount).toBeNull()
+  })
+})
+
+describe('notYetListed', () => {
+  it('skips items already to buy for the same recipe, name and unit', () => {
+    const list = [
+      item('a', { name: 'Flour', unit: 'cups', recipeId: 'r1' }),
+      item('b', { name: 'egg', recipeId: 'r1', checkedAt: '2026-12-10T01:00:00Z' }),
+    ]
+    const add = (name: string, unit: string | null, recipeId: string | null) => ({
+      name,
+      amount: 1,
+      unit,
+      recipeId,
+    })
+    expect(
+      notYetListed(
+        [
+          add('flour ', 'cups', 'r1'),
+          add('flour', 'cups', 'r2'),
+          add('flour', 'g', 'r1'),
+          add('egg', null, 'r1'),
+          // A different amount is still the same item: its line keeps the amount listed first.
+          { ...add('flour', 'cups', 'r1'), amount: 3 },
+        ],
+        list,
+      ).map((i) => [i.name, i.unit, i.recipeId]),
+    ).toEqual([
+      ['flour', 'cups', 'r2'],
+      ['flour', 'g', 'r1'],
+      ['egg', null, 'r1'],
+    ])
+  })
+
+  it('words how many were added', () => {
+    expect(addedText(1)).toBe('Added 1 item to the shopping list.')
+    expect(addedText(3)).toBe('Added 3 items to the shopping list.')
+    expect(addedText(0)).toBe('Those items are already on the shopping list.')
   })
 })
 

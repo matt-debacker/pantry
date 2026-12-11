@@ -17,7 +17,7 @@ import type {
   Recipe,
   RecipeInput,
   ShoppingItem,
-  ShoppingItemEdit,
+  ShoppingItemChange,
   ShoppingItemInput,
 } from './types'
 
@@ -224,9 +224,11 @@ export class SupabaseRecipeStore implements RecipeStore {
     return unwrap<ShoppingRow[]>(result).map(toShoppingItem)
   }
 
-  async editShoppingItem(id: string, edit: ShoppingItemEdit) {
-    const clean = cleanShoppingEdit(edit)
-    unwrap(await this.client.from('shopping_list_items').update(clean).eq('id', id))
+  async editShoppingItems(changes: ShoppingItemChange[]) {
+    if (changes.length === 0) return
+    const edits = changes.map(({ id, edit }) => ({ id, ...cleanShoppingEdit(edit) }))
+    // One call, so a merged line's rows change together or not at all.
+    unwrap(await this.client.rpc('edit_shopping_items', { edits }))
   }
 
   async checkShoppingItems(ids: string[], checked: boolean) {

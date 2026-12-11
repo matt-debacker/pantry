@@ -50,6 +50,12 @@ export interface ShoppingItemInput {
 /** The parts of a shopping list line that can be changed after it is added. */
 export type ShoppingItemEdit = Pick<ShoppingItemInput, 'name' | 'amount' | 'unit'>
 
+/** An edit to one row of the shopping list. */
+export interface ShoppingItemChange {
+  id: string
+  edit: ShoppingItemEdit
+}
+
 /** A line on the household's shopping list. */
 export interface ShoppingItem extends ShoppingItemInput {
   id: string

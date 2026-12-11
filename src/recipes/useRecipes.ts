@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { InventoryStore } from '../inventory/store'
 import type { Reference } from '../inventory/types'
+import { notYetListed } from '../shopping/lines'
 import type { RecipeStore } from './store'
 import type {
   Cook,
@@ -10,6 +11,7 @@ import type {
   Recipe,
   RecipeInput,
   ShoppingItem,
+  ShoppingItemChange,
   ShoppingItemInput,
 } from './types'
 
@@ -98,7 +100,18 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
     logCook: (input: CookInput) => run(() => store.logCook(input)),
     /** Cooks a recipe: logs it, remembers the matches and subtracts the uses from stock. */
     cookRecipe: (input: CookInput, uses: CookUse[]) => run(() => store.cookRecipe(input, uses)),
-    addToShoppingList: (items: ShoppingItemInput[]) => run(() => store.addToShoppingList(items)),
+    /**
+     * Adds the items not already on the list to buy for the same recipe. Returns how many were
+     * added, or null when it failed.
+     */
+    addToShoppingList: async (items: ShoppingItemInput[]): Promise<number | null> => {
+      const fresh = notYetListed(items, state.shoppingList)
+      if (fresh.length === 0) return 0
+      return (await run(() => store.addToShoppingList(fresh))) ? fresh.length : null
+    },
+    /** Changes several items together, such as each recipe's share of a merged line. */
+    editShoppingItems: (changes: ShoppingItemChange[]) =>
+      run(() => store.editShoppingItems(changes)),
     /** Marks shopping list items bought (true) or back to buy. */
     checkShoppingItems: (ids: string[], checked: boolean) =>
       run(() => store.checkShoppingItems(ids, checked)),
