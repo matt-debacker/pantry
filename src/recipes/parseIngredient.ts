@@ -96,6 +96,8 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
       whole ? `${whole} ${VULGAR_FRACTIONS[fraction]}` : VULGAR_FRACTIONS[fraction],
     )
     .replace(/(\d)⁄(\d)/g, '$1/$2')
+    // "1,000 g" is a thousand, not 1.000.
+    .replace(/^(\d{1,3}),(\d{3})(?!\d)/, '$1$2')
     // "1-1/2 cups" is a mixed number, not the range 1 to 1/2.
     .replace(/^(\d+)-(\d+\/\d+)/, '$1 $2')
     .replace(/\s+/g, ' ')
@@ -112,7 +114,8 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
   const amount = Number.isNaN(high) ? low : Math.max(low, high)
   if (!(amount > 0)) return whole
   let rest = text.slice(match[0].length)
-  if (rest.startsWith('(')) return whole
+  // "(14 oz) can" and "8-ounce can" put the size before the item; leave those whole to fix.
+  if (/^[(\-–]/.test(rest)) return whole
 
   const unit = leadingUnit(rest, unitLookup(units))
   if (unit) rest = unit.rest
