@@ -47,6 +47,19 @@ export interface ShoppingItemInput {
   recipeId: string | null
 }
 
+/** The parts of a shopping list line that can be changed after it is added. */
+export type ShoppingItemEdit = Pick<ShoppingItemInput, 'name' | 'amount' | 'unit'>
+
+/** A line on the household's shopping list. */
+export interface ShoppingItem extends ShoppingItemInput {
+  id: string
+  /** When it was bought; null while it is still to buy. */
+  checkedAt: string | null
+  /** The member who added it; null in the browser-only store or once they leave. */
+  addedBy: string | null
+  createdAt: string
+}
+
 /** A remembered choice: this ingredient name is this inventory product. */
 export interface IngredientMatch {
   /** The ingredient's name, normalized by ingredientKey. */

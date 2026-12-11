@@ -4,7 +4,7 @@ import { SupabaseRecipeStore } from '../../src/recipes/supabaseStore'
 /** A chainable stand-in for the query builder that resolves to `result`. */
 function query(result: { data: unknown; error: unknown }) {
   const builder: Record<string, unknown> = {}
-  for (const method of ['select', 'eq', 'insert', 'delete', 'order', 'single']) {
+  for (const method of ['select', 'eq', 'in', 'insert', 'update', 'delete', 'order', 'single']) {
     builder[method] = vi.fn(() => builder)
   }
   builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve)
@@ -119,6 +119,65 @@ describe('SupabaseRecipeStore', () => {
     ])
   })
 
+  it('lists the shopping list oldest first, with amounts as numbers', async () => {
+    const builder = query({
+      data: [
+        {
+          id: 'i1',
+          name: 'flour',
+          amount: '2.000',
+          unit: 'cups',
+          recipe_id: 'r1',
+          checked_at: null,
+          added_by: 'u1',
+          created_at: '2026-12-01T00:00:00Z',
+        },
+      ],
+      error: null,
+    })
+    const from = vi.fn(() => builder)
+    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+
+    expect(await store.listShoppingList()).toEqual([
+      {
+        id: 'i1',
+        name: 'flour',
+        amount: 2,
+        unit: 'cups',
+        recipeId: 'r1',
+        checkedAt: null,
+        addedBy: 'u1',
+        createdAt: '2026-12-01T00:00:00Z',
+      },
+    ])
+    expect(from).toHaveBeenCalledWith('shopping_list_items')
+    expect(builder.order).toHaveBeenCalledWith('created_at')
+  })
+
+  it('edits, checks off and removes shopping list lines', async () => {
+    const builder = query({ data: null, error: null })
+    const from = vi.fn(() => builder)
+    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+
+    await store.checkShoppingItems([], true)
+    await store.removeShoppingItems([])
+    expect(from).not.toHaveBeenCalled()
+
+    await store.editShoppingItem('i1', { name: ' Rye flour ', amount: 3, unit: 'cups' })
+    expect(builder.update).toHaveBeenCalledWith({ name: 'Rye flour', amount: 3, unit: 'cups' })
+    expect(builder.eq).toHaveBeenCalledWith('id', 'i1')
+
+    await store.checkShoppingItems(['i1', 'i2'], true)
+    expect(builder.update).toHaveBeenLastCalledWith({ checked_at: expect.any(String) })
+    expect(builder.in).toHaveBeenCalledWith('id', ['i1', 'i2'])
+    await store.checkShoppingItems(['i1'], false)
+    expect(builder.update).toHaveBeenLastCalledWith({ checked_at: null })
+
+    await store.removeShoppingItems(['i2'])
+    expect(builder.delete).toHaveBeenCalled()
+    expect(builder.in).toHaveBeenLastCalledWith('id', ['i2'])
+  })
+
   it('deletes recipes and cooks by id', async () => {
     const builder = query({ data: null, error: null })
     const from = vi.fn(() => builder)
@@ -140,7 +199,7 @@ describe('SupabaseRecipeStore', () => {
     expect(from).not.toHaveBeenCalled()
   })
 
-  it('subscribes on its own channel to recipe, ingredient and cook changes', () => {
+  it('subscribes on its own channel to recipe, cook and shopping list changes', () => {
     const channel = { on: vi.fn(), subscribe: vi.fn() }
     channel.on.mockReturnValue(channel)
     const client = { channel: vi.fn(() => channel), removeChannel: vi.fn() }
@@ -155,10 +214,12 @@ describe('SupabaseRecipeStore', () => {
       'recipe_ingredients',
       'cook_log',
       'ingredient_matches',
+      'shopping_list_items',
       'recipes',
       'recipe_ingredients',
       'cook_log',
       'ingredient_matches',
+      'shopping_list_items',
     ])
     stop()
     expect(client.removeChannel).toHaveBeenCalledWith(channel)
