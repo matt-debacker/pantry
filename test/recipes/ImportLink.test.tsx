@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LocalInventoryStore } from '../../src/inventory/store'
 import type { ImportResult } from '../../src/recipes/importClient'
@@ -99,6 +99,33 @@ describe('Import from link', () => {
     await paste(user, LINK)
     await user.click(await screen.findByRole('button', { name: 'Open it' }))
     expect(await screen.findByRole('heading', { name: 'Our pancakes' })).toBeVisible()
+  })
+
+  it('ignores a page that arrives after Cancel', async () => {
+    let finish: (result: ImportResult) => void = () => {}
+    const importRecipe = vi.fn(() => new Promise<ImportResult>((resolve) => (finish = resolve)))
+    const { user } = await setup(importRecipe)
+    await paste(user, LINK)
+    await user.click(screen.getByRole('button', { name: 'Get recipe' }))
+    expect(await screen.findByText('Reading the page…')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await act(async () => finish(imported))
+    expect(screen.queryByRole('heading', { name: 'Check the imported recipe' })).toBeNull()
+    expect(await screen.findByText(/No recipes yet/)).toBeVisible()
+  })
+
+  it('also catches a duplicate by the address the page reports', async () => {
+    const importRecipe = vi.fn(async () => imported)
+    const { user } = await setup(importRecipe, 'Our pancakes')
+    await paste(user, 'https://short.example/p1')
+    await user.click(screen.getByRole('button', { name: 'Get recipe' }))
+
+    expect(await screen.findByText('You already have Our pancakes from this link.')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Check the imported recipe' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Import a copy' }))
+    expect(await screen.findByRole('heading', { name: 'Check the imported recipe' })).toBeVisible()
+    expect(screen.getByLabelText('Title')).toHaveValue('Pancakes')
   })
 
   it('explains that importing needs Supabase in the browser-only app', async () => {

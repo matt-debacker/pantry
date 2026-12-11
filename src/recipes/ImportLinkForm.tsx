@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { sameLinkKey, type ImportFailure, type ImportResult } from './importClient'
 import type { Recipe, RecipeInput } from './types'
 
@@ -31,26 +31,55 @@ export function ImportLinkForm(props: Props) {
   // The recipe already saved from this link, once the person chose to import a copy anyway.
   const [copyOf, setCopyOf] = useState<string | null>(null)
   const busyRef = useRef(false)
+  // Counts imports started and cancelled, so an answer that arrives after Cancel (or after
+  // leaving the screen) is dropped instead of opening the form on its own.
+  const attempt = useRef(0)
+  useEffect(
+    () => () => {
+      attempt.current++
+    },
+    [],
+  )
+  // A recipe the page returned for a link that matches a saved one, held back until
+  // the person chooses "Import a copy".
+  const [held, setHeld] = useState<(RecipeInput & { sourceUrl: string }) | null>(null)
 
-  const existing = url.trim()
-    ? recipes.find((r) => r.sourceUrl && sameLinkKey(r.sourceUrl) === sameLinkKey(url))
-    : undefined
+  const matching = (link: string) =>
+    recipes.find((r) => r.sourceUrl && sameLinkKey(r.sourceUrl) === sameLinkKey(link))
+  const existing =
+    (url.trim() ? matching(url) : undefined) ?? (held ? matching(held.sourceUrl) : undefined)
   const duplicate = existing && existing.id !== copyOf ? existing : undefined
+
+  function cancel() {
+    attempt.current++
+    props.onCancel()
+  }
+
+  function importCopy(id: string) {
+    setCopyOf(id)
+    if (held) props.onImported(held)
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!importRecipe || busyRef.current || duplicate) return
     if (!url.trim()) return setFailure('invalid_url')
+    const mine = ++attempt.current
     busyRef.current = true
     setBusy(true)
     setFailure(null)
+    setHeld(null)
     try {
       const result = await importRecipe(url.trim())
-      if ('recipe' in result) props.onImported(result.recipe)
-      else setFailure(result.error)
+      if (mine !== attempt.current) return
+      if (!('recipe' in result)) return setFailure(result.error)
+      // The page's own address (after redirects or tidying) can match a saved recipe the typed one didn't.
+      const saved = matching(result.recipe.sourceUrl)
+      if (saved && saved.id !== copyOf) setHeld(result.recipe)
+      else props.onImported(result.recipe)
     } finally {
       busyRef.current = false
-      setBusy(false)
+      if (mine === attempt.current) setBusy(false)
     }
   }
 
@@ -70,6 +99,7 @@ export function ImportLinkForm(props: Props) {
             onChange={(e) => {
               setUrl(e.target.value)
               setFailure(null)
+              setHeld(null)
             }}
             autoFocus
             disabled={busy}
@@ -85,7 +115,7 @@ export function ImportLinkForm(props: Props) {
             <button type="button" onClick={() => props.onOpen(duplicate.id)}>
               Open it
             </button>
-            <button type="button" onClick={() => setCopyOf(duplicate.id)}>
+            <button type="button" onClick={() => importCopy(duplicate.id)}>
               Import a copy
             </button>
           </div>
@@ -108,7 +138,7 @@ export function ImportLinkForm(props: Props) {
             Add by hand
           </button>
         )}
-        <button type="button" onClick={props.onCancel}>
+        <button type="button" onClick={cancel}>
           Cancel
         </button>
       </div>
