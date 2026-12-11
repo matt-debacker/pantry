@@ -28,7 +28,7 @@ const cook: Cook = {
   createdAt: '2026-12-01T12:00:00Z',
 }
 
-async function setup(cooks: Cook[] = [], shown: Recipe = recipe, added = true) {
+async function setup(cooks: Cook[] = [], shown: Recipe = recipe, added: number | null = 1) {
   window.localStorage.clear()
   const inventory = new LocalInventoryStore(window.localStorage, 'view-test')
   const flour = await inventory.addProduct({ name: 'Flour', brand: null, category: 'dry_goods' })
@@ -197,8 +197,14 @@ describe('RecipeView', () => {
     ])
   })
 
+  it('says so when the missing items are already on the list', async () => {
+    const { user } = await setup([], recipe, 0)
+    await user.click(await screen.findByRole('button', { name: 'Add missing to shopping list' }))
+    expect(screen.getByRole('status')).toHaveTextContent('already on the shopping list')
+  })
+
   it('shows no message and allows another try when adding fails', async () => {
-    const { user } = await setup([], recipe, false)
+    const { user } = await setup([], recipe, null)
     await user.click(await screen.findByRole('button', { name: 'Add missing to shopping list' }))
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeEnabled()

@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { UNIT_GROUPS } from '../inventory/reference'
 import type { Unit } from '../inventory/types'
-import { parseAmount } from './format'
+import { amountToSave } from './format'
+import { UnitSelect } from './UnitSelect'
 import type { Recipe, RecipeInput } from './types'
 
 interface IngredientDraft {
@@ -56,9 +56,7 @@ export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Pro
     if (unnamed !== -1) return setError(`Enter a name for ingredient ${unnamed + 1}, or remove it.`)
     const filled = ingredients.filter((row) => !blank(row))
     for (const row of filled) {
-      // Checked as saved: rounded to 3 decimals, like the database column.
-      const amount = Math.round(parseAmount(row.amount) * 1000) / 1000
-      if (row.amount.trim() && !(Number.isFinite(amount) && amount > 0))
+      if (Number.isNaN(amountToSave(row.amount)))
         return setError(`Enter an amount above 0 for ${row.name.trim()}, or leave it empty.`)
       if (row.unit && !row.amount.trim())
         return setError(`Enter an amount for ${row.name.trim()}, or clear its unit.`)
@@ -72,7 +70,7 @@ export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Pro
         steps: steps.split('\n'),
         ingredients: filled.map((row) => ({
           name: row.name,
-          amount: row.amount.trim() ? Math.round(parseAmount(row.amount) * 1000) / 1000 : null,
+          amount: amountToSave(row.amount),
           unit: row.unit || null,
           note: row.note || null,
         })),
@@ -104,24 +102,12 @@ export function RecipeForm({ units, initial, onSubmit, onCancel, onDelete }: Pro
               value={row.amount}
               onChange={(e) => change(row.key, { amount: e.target.value })}
             />
-            <select
-              aria-label={`Unit ${index + 1}`}
+            <UnitSelect
+              label={`Unit ${index + 1}`}
+              units={units}
               value={row.unit}
-              onChange={(e) => change(row.key, { unit: e.target.value })}
-            >
-              <option value="">no unit</option>
-              {UNIT_GROUPS.map((group) => (
-                <optgroup key={group.dimension} label={group.label}>
-                  {units
-                    .filter((u) => u.dimension === group.dimension)
-                    .map((u) => (
-                      <option key={u.code} value={u.code}>
-                        {u.label}
-                      </option>
-                    ))}
-                </optgroup>
-              ))}
-            </select>
+              onChange={(unit) => change(row.key, { unit })}
+            />
             <input
               aria-label={`Ingredient ${index + 1}`}
               placeholder="flour"

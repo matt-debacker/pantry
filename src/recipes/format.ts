@@ -30,3 +30,13 @@ export function parseAmount(text: string): number {
   }
   return /^\d*\.?\d+$/.test(value) ? Number(value) : NaN
 }
+
+/**
+ * A typed amount as it will be saved: null when left empty, otherwise rounded to 3 decimals like
+ * the database column. NaN when it isn't an amount above 0.
+ */
+export function amountToSave(text: string): number | null {
+  if (!text.trim()) return null
+  const amount = Math.round(parseAmount(text) * 1000) / 1000
+  return Number.isFinite(amount) && amount > 0 ? amount : NaN
+}

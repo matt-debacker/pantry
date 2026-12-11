@@ -1,7 +1,7 @@
 import { formatAmount } from '../inventory/reference'
 import type { Unit } from '../inventory/types'
 import { ingredientKey } from '../recipes/matching'
-import type { Recipe, ShoppingItem } from '../recipes/types'
+import type { Recipe, ShoppingItem, ShoppingItemInput } from '../recipes/types'
 
 /**
  * One line as the Shopping screen shows it. The same thing needed for two recipes (same
@@ -18,6 +18,25 @@ export interface ShoppingLine {
   /** Titles of the recipes it is for, in the order they were added; empty for one-offs. */
   recipes: string[]
   bought: boolean
+}
+
+/** Which of the same item counts as already listed: same recipe, name and unit. */
+const sameItemKey = (item: ShoppingItemInput) =>
+  `${item.recipeId ?? ''}|${ingredientKey(item.name)}|${item.unit ?? ''}`
+
+/**
+ * The items not already on the list to buy for the same recipe, so adding a recipe's missing
+ * ingredients twice doesn't list them twice. Bought items don't count: they may need buying again.
+ */
+export function notYetListed(items: ShoppingItemInput[], list: ShoppingItem[]) {
+  const listed = new Set(list.filter((i) => i.checkedAt === null).map(sameItemKey))
+  return items.filter((item) => !listed.has(sameItemKey(item)))
+}
+
+/** "Added 2 items to the shopping list.", or that they were all there already. */
+export function addedText(count: number): string {
+  if (count === 0) return 'Those items are already on the shopping list.'
+  return `Added ${count} item${count === 1 ? '' : 's'} to the shopping list.`
 }
 
 /** Groups the list into lines, in the order their first item was added. */

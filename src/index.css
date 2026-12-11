@@ -1440,18 +1440,10 @@ button.quiet.danger-text {
   align-items: center;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
-  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
-}
-
-.shopping-line label {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 44px;
 }
 
 .shopping-line input[type='checkbox'] {
@@ -1461,9 +1453,20 @@ button.quiet.danger-text {
   accent-color: var(--herb);
 }
 
-.line-text {
+/* The line's text is the button that opens its edit sheet. */
+button.line-text {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  align-items: flex-start;
+  min-height: 48px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  color: inherit;
 }
 
 .line-text .meta {

@@ -1,4 +1,4 @@
-import { cookSummary, formatDate, parseAmount } from '../../src/recipes/format'
+import { amountToSave, cookSummary, formatDate, parseAmount } from '../../src/recipes/format'
 import type { Cook } from '../../src/recipes/types'
 
 const cook = (cookedOn: string, rating: number | null): Cook => ({
@@ -52,5 +52,14 @@ describe('formatDate', () => {
     expect(formatDate('2026-12-01')).toBe(
       new Date(2026, 11, 1).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
     )
+  })
+})
+
+describe('amountToSave', () => {
+  it('reads an empty field as no amount and rounds to 3 decimals', () => {
+    expect(amountToSave('  ')).toBeNull()
+    expect(amountToSave('1/3')).toBe(0.333)
+    expect(amountToSave('0')).toBeNaN()
+    expect(amountToSave('lots')).toBeNaN()
   })
 })
