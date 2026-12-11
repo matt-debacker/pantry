@@ -93,6 +93,7 @@ export async function subscribeThisBrowser(
 
 /** Whether this browser already shows Pantry's notifications. */
 export async function isThisBrowserSubscribed(): Promise<boolean> {
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) return false
   if (Notification.permission !== 'granted') return false
   const registration = await navigator.serviceWorker.getRegistration()
   return Boolean(await registration?.pushManager.getSubscription())
