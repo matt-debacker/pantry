@@ -49,8 +49,10 @@ export async function handleImport(request: Request, deps: Deps): Promise<Respon
   if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
 
   const authorization = request.headers.get('Authorization')
-  if (!authorization || !(await deps.isSignedIn(authorization)))
-    return reply({ error: 'signed_out' })
+  const signedIn = authorization ? await deps.isSignedIn(authorization).catch(() => null) : false
+  // Auth itself couldn't be reached: not the caller's fault, so not "signed out".
+  if (signedIn === null) return reply({ error: 'unreachable' })
+  if (!signedIn) return reply({ error: 'signed_out' })
 
   const body: unknown = await request.json().catch(() => null)
   const text = body && typeof body === 'object' && 'url' in body ? body.url : null
@@ -59,7 +61,12 @@ export async function handleImport(request: Request, deps: Deps): Promise<Respon
 
   const page = await fetchPage(url, deps)
   if ('error' in page) return reply(page)
-  const recipe = extractRecipe(page.html)
+  let recipe: ImportedRecipe | null
+  try {
+    recipe = extractRecipe(page.html)
+  } catch {
+    recipe = null
+  }
   return reply(recipe ? { recipe: { ...recipe, sourceUrl: url.href } } : { error: 'no_recipe' })
 }
 
@@ -88,9 +95,9 @@ export function publicWebUrl(text: string, base?: URL): URL | null {
 /** Whether an IPv4 or IPv6 address is loopback, private, link-local or otherwise not public. */
 export function isPrivateAddress(address: string): boolean {
   const ip = address.toLowerCase()
-  const v4 = /^(?:::ffff:)?(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip)
+  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip)
   if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])]
+    const [a, b, c] = [Number(v4[1]), Number(v4[2]), Number(v4[3])]
     return (
       a === 0 ||
       a === 10 ||
@@ -98,15 +105,22 @@ export function isPrivateAddress(address: string): boolean {
       (a === 100 && b >= 64 && b <= 127) ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 0 && (c === 0 || c === 2)) ||
       (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      (a === 198 && b === 51 && c === 100) ||
+      (a === 203 && b === 0 && c === 113) ||
       a >= 224
     )
   }
   if (!ip.includes(':')) return true
+  // Forms that carry an IPv4 address (mapped, NAT64, 6to4) are refused outright.
   return (
     ip === '::' ||
     ip === '::1' ||
     ip.startsWith('::ffff:') ||
+    ip.startsWith('64:ff9b:') ||
+    ip.startsWith('2002:') ||
     /^f[cd]/.test(ip) ||
     /^fe[89ab]/.test(ip) ||
     ip.startsWith('ff')

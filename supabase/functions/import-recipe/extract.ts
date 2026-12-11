@@ -45,11 +45,15 @@ function hasType(node: JsonObject, type: string): boolean {
   return types.some((t) => typeof t === 'string' && t.replace(/^.*[/:]/, '') === type)
 }
 
+// Real pages nest a Recipe a few levels down; this stops hostile nesting overflowing the stack.
+const MAX_DEPTH = 20
+
 /** Finds the first Recipe node, looking through arrays, @graph and nesting such as mainEntity. */
-function findRecipe(data: Json): JsonObject | null {
+function findRecipe(data: Json, depth = 0): JsonObject | null {
+  if (depth > MAX_DEPTH) return null
   if (Array.isArray(data)) {
     for (const item of data) {
-      const found = findRecipe(item)
+      const found = findRecipe(item, depth + 1)
       if (found) return found
     }
     return null
@@ -57,7 +61,7 @@ function findRecipe(data: Json): JsonObject | null {
   if (!isObject(data)) return null
   if (hasType(data, 'Recipe')) return data
   for (const value of Object.values(data)) {
-    const found = findRecipe(value)
+    const found = findRecipe(value, depth + 1)
     if (found) return found
   }
   return null
@@ -113,7 +117,8 @@ function textList(value: Json | undefined): string[] {
  * Steps from recipeInstructions, which sites write as one text, a list of
  * texts, HowToStep objects, or HowToSection objects holding steps.
  */
-function instructionSteps(value: Json | undefined): string[] {
+function instructionSteps(value: Json | undefined, depth = 0): string[] {
+  if (depth > MAX_DEPTH) return []
   if (typeof value === 'string') {
     // One block of text: split it on line breaks or HTML paragraphs.
     return value
@@ -121,9 +126,9 @@ function instructionSteps(value: Json | undefined): string[] {
       .map(cleanText)
       .filter(Boolean)
   }
-  if (Array.isArray(value)) return value.flatMap(instructionSteps)
+  if (Array.isArray(value)) return value.flatMap((item) => instructionSteps(item, depth + 1))
   if (!isObject(value)) return []
-  if (value.itemListElement !== undefined) return instructionSteps(value.itemListElement)
+  if (value.itemListElement !== undefined) return instructionSteps(value.itemListElement, depth + 1)
   const text = cleanText(value.text) || cleanText(value.name)
   return text ? [text] : []
 }
