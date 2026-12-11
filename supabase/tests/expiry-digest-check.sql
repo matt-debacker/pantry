@@ -28,11 +28,24 @@ insert into batches (product_id, quantity, unit, location, expiry_date)
     ('Jam', 0, '2030-01-02')) as b (name, quantity, expiry_date) on b.name = p.name;
 insert into digest_settings (enabled, send_hour, time_zone)
   values (true, 8, 'America/New_York');
-select save_push_subscription('https://push.example/d1', 'key', 'secret');
+select save_push_subscription('https://fcm.googleapis.com/fcm/send/d1', 'key', 'secret');
 
 select pg_temp.expect_error(
   $q$insert into digest_settings (user_id, time_zone) values ('d1d1d1d1-0000-0000-0000-0000000000d1', 'Mars/Olympus')$q$,
   'digest_settings_time_zone_check');
+
+select pg_temp.expect_error(
+  $q$select save_push_subscription('https://evil.example/fcm.googleapis.com/', 'k', 'a')$q$,
+  'push_subscriptions_endpoint_check');
+select pg_temp.expect_error(
+  $q$insert into digest_settings (user_id, time_zone) values ('d1d1d1d1-0000-0000-0000-0000000000d1', 'UTC+5')$q$,
+  'digest_settings_time_zone_check');
+select save_push_subscription('https://web.push.apple.com/QGx', 'key', 'secret');
+select save_push_subscription('https://updates.push.services.mozilla.com/wpush/v2/x', 'key', 'secret');
+do $$ begin
+  assert (select count(*) from push_subscriptions) = 3, 'Apple, Mozilla and Google push services accepted';
+end $$;
+delete from push_subscriptions where endpoint not like 'https://fcm%';
 
 -- D2 shares nothing with D1 and has an empty pantry ---------------------------
 set request.jwt.claim.sub = 'd2d2d2d2-0000-0000-0000-0000000000d2';
@@ -50,7 +63,7 @@ select pg_temp.expect_error($q$insert into digest_settings (user_id)
 select pg_temp.expect_error($q$select claim_due_digests()$q$, 'permission denied');
 
 -- D2 signs in on D1's browser: the subscription moves to D2.
-select save_push_subscription('https://push.example/d1', 'new-key', 'new-secret');
+select save_push_subscription('https://fcm.googleapis.com/fcm/send/d1', 'new-key', 'new-secret');
 do $$ begin
   assert (select p256dh from push_subscriptions) = 'new-key', 'D2 now owns the browser';
 end $$;
@@ -103,6 +116,36 @@ end $$;
 do $$ begin
   assert (select string_agg(user_id::text, ',') from claim_due_digests('2030-01-11 06:00+00'))
          = 'd2d2d2d2-0000-0000-0000-0000000000d2', 'only D2 the next morning';
+end $$;
+
+-- Releasing a claim (no browser took it) lets the next run try again, once.
+select release_digest('d2d2d2d2-0000-0000-0000-0000000000d2', '2030-01-11');
+do $$ begin
+  assert (select count(*) from claim_due_digests('2030-01-11 07:00+00')) = 1, 'retried after release';
+  assert (select count(*) from claim_due_digests('2030-01-11 08:00+00')) = 0, 'and only once';
+end $$;
+
+-- D3 lives in Auckland, already on the 11th when UTC is on the 10th, wants both.
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = 'd3d3d3d3-0000-0000-0000-0000000000d3';
+select create_household('Kiwis');
+insert into products (name, category) values ('Kiwifruit', 'produce');
+insert into batches (product_id, quantity, unit, location, expiry_date)
+  select id, 3, 'count', 'fridge', '2030-01-14' from products where name = 'Kiwifruit';
+insert into digest_settings (enabled, send_hour, time_zone, channel)
+  values (true, 9, 'Pacific/Auckland', 'both');
+reset role;
+set role service_role;
+do $$
+declare
+  sent record;
+begin
+  -- 20:00 UTC on the 10th is 9 AM on the 11th in Auckland (summer time, +13).
+  select * into strict sent from claim_due_digests('2030-01-10 20:00+00')
+    where user_id = 'd3d3d3d3-0000-0000-0000-0000000000d3';
+  assert sent.local_date = '2030-01-11' and sent.channel = 'both', 'Auckland date, both channels';
+  assert sent.items -> 0 ->> 'name' = 'Kiwifruit', 'kiwifruit is 3 days out there';
 end $$;
 
 -- A disabled member gets nothing.
