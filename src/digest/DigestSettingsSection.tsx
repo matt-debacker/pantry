@@ -103,8 +103,10 @@ export function DigestSettingsSection({
   }
 
   const canSubscribe = support === 'ready'
-  // Turning on needs this browser's permission first, from the same tap.
-  const turnOn = () => void save({ enabled: true }, canSubscribe && !subscribedHere)
+  // Turning on needs this browser's permission first, from the same tap. It
+  // always saves this browser, even one already signed up, since someone else
+  // may have signed it up; saving again reuses its subscription.
+  const turnOn = () => void save({ enabled: true }, canSubscribe)
 
   return (
     <section className="digest">

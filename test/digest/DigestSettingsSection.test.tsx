@@ -46,6 +46,13 @@ describe('DigestSettingsSection', () => {
     expect(screen.getByRole('combobox', { name: 'Time' })).toHaveValue('8')
   })
 
+  it('saves this browser on turn-on even when it is already signed up, perhaps by someone else', async () => {
+    browser.subscribed = true
+    const { client, user } = setup()
+    await user.click(await screen.findByRole('checkbox', { name: 'Send me a daily digest' }))
+    expect(client.savePushSubscription).toHaveBeenCalledWith(here)
+  })
+
   it('changes the hour and turns the digest off', async () => {
     browser.subscribed = true
     const { client, user } = setup(fakeClient({ enabled: true, sendHour: 8, timeZone: 'UTC' }))
