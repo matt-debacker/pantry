@@ -30,6 +30,17 @@ describe('digestMessage', () => {
     })
   })
 
+  it('keeps a long digest short enough for a push message', () => {
+    const many = Array.from({ length: 300 }, (_, i) => ({
+      name: `${'Very long product name '.repeat(5)}${i}`,
+      expiry_date: `2030-01-${String(7 + (i % 7)).padStart(2, '0')}`,
+    }))
+    const message = digestMessage(many, '2030-01-10')
+    expect(message.title).toBe('Pantry: 129 expired, 171 expiring soon')
+    expect(message.body.length).toBeLessThanOrEqual(1000)
+    expect(message.body.split('\n')[0]).toMatch(/^Expired: .{39}…, .* and 124 more$/)
+  })
+
   it('leaves out a count that is zero', () => {
     expect(digestMessage([{ name: 'Milk', expiry_date: '2030-01-12' }], '2030-01-10').title).toBe(
       'Pantry: 1 expiring soon',
@@ -64,6 +75,7 @@ function fakeDeps(
     pushTargets: vi.fn(async (ids: string[]) => targets.filter((t) => ids.includes(t.user_id))),
     sendPush: vi.fn(async (t: PushTarget) => (results[t.endpoint] ?? 'sent') as 'sent'),
     removePushTargets: vi.fn(async () => {}),
+    releaseDigest: vi.fn(async () => {}),
   } satisfies Deps
 }
 
@@ -78,6 +90,7 @@ describe('runDigest', () => {
       sent: 3,
       failed: 0,
       removed: 0,
+      retrying: 0,
       skipped: 0,
     })
     expect(deps.sendPush).toHaveBeenCalledWith(
@@ -86,14 +99,29 @@ describe('runDigest', () => {
     )
   })
 
-  it('removes browsers that withdrew their subscription and counts failures', async () => {
+  it('removes withdrawn browsers and retries a member none of whose browsers took it', async () => {
     const deps = fakeDeps(
-      [digest('ann')],
-      [target('ann', 'https://a/gone'), target('ann', 'https://a/down')],
-      { 'https://a/gone': 'gone', 'https://a/down': 'failed' },
+      [digest('ann'), digest('bo')],
+      [
+        target('ann', 'https://a/gone'),
+        target('ann', 'https://a/down'),
+        target('bo', 'https://b/down'),
+        target('bo', 'https://b/1'),
+      ],
+      { 'https://a/gone': 'gone', 'https://a/down': 'failed', 'https://b/down': 'failed' },
     )
-    expect(await runDigest(deps)).toMatchObject({ sent: 0, failed: 1, removed: 1 })
+    expect(await runDigest(deps)).toMatchObject({ sent: 1, failed: 2, removed: 1, retrying: 1 })
     expect(deps.removePushTargets).toHaveBeenCalledWith(['https://a/gone'])
+    expect(deps.releaseDigest).toHaveBeenCalledTimes(1)
+    expect(deps.releaseDigest).toHaveBeenCalledWith(digest('ann'))
+  })
+
+  it('does not retry a member whose only browser was withdrawn', async () => {
+    const deps = fakeDeps([digest('ann')], [target('ann', 'https://a/gone')], {
+      'https://a/gone': 'gone',
+    })
+    expect(await runDigest(deps)).toMatchObject({ removed: 1, retrying: 0 })
+    expect(deps.releaseDigest).not.toHaveBeenCalled()
   })
 
   it('skips email-only members and does nothing when no one is due', async () => {

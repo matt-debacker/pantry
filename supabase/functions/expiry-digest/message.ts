@@ -13,6 +13,21 @@ export interface DigestMessage {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+// Push messages are limited to about 4 KB, and notifications show only a few
+// lines anyway, so each line names a few products and the body stays short.
+const NAMES_PER_LINE = 5
+const MAX_NAME_LENGTH = 40
+const MAX_BODY_LENGTH = 1000
+
+function namesLine(label: string, names: Set<string>): string {
+  const shown = [...names]
+    .slice(0, NAMES_PER_LINE)
+    .map((name) =>
+      name.length > MAX_NAME_LENGTH ? `${name.slice(0, MAX_NAME_LENGTH - 1)}…` : name,
+    )
+  const more = names.size - shown.length
+  return `${label}: ${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+}
 
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS)
@@ -46,6 +61,6 @@ export function digestMessage(items: DigestItem[], localDate: string): DigestMes
   ]
     .filter(Boolean)
     .join(', ')
-  const body = [...groups].map(([label, names]) => `${label}: ${[...names].join(', ')}`)
-  return { title: `Pantry: ${title}`, body: body.join('\n'), url: '/' }
+  const body = [...groups].map(([label, names]) => namesLine(label, names)).join('\n')
+  return { title: `Pantry: ${title}`, body: body.slice(0, MAX_BODY_LENGTH), url: '/' }
 }
