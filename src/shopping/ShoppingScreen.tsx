@@ -102,12 +102,15 @@ export function ShoppingScreen({
     const text = lineText(line, units)
     return (
       <li key={line.key} className={line.bought ? 'shopping-line bought' : 'shopping-line'}>
-        <input
-          type="checkbox"
-          aria-label={text}
-          checked={line.bought}
-          onChange={() => void recipes.checkShoppingItems(itemIds([line]), !line.bought)}
-        />
+        {/* The label widens the checkbox's tap target to 44px. */}
+        <label className="check-target">
+          <input
+            type="checkbox"
+            aria-label={text}
+            checked={line.bought}
+            onChange={() => void recipes.checkShoppingItems(itemIds([line]), !line.bought)}
+          />
+        </label>
         <button
           type="button"
           className="line-text"
