@@ -62,6 +62,14 @@ const deps: Deps = {
   removePushTargets: async (endpoints) => {
     unwrap(await supabase.from('push_subscriptions').delete().in('endpoint', endpoints))
   },
+  releaseDigest: async (digest) => {
+    unwrap(
+      await supabase.rpc('release_digest', {
+        member: digest.user_id,
+        local_date: digest.local_date,
+      }),
+    )
+  },
 }
 
 Deno.serve((request) => handleDigest(request, deps))

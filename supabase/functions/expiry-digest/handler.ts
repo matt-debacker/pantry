@@ -24,6 +24,8 @@ export interface Deps {
   pushTargets: (userIds: string[]) => Promise<PushTarget[]>
   sendPush: (target: PushTarget, message: DigestMessage) => Promise<PushResult>
   removePushTargets: (endpoints: string[]) => Promise<void>
+  /** Hands a member's claim back so the next hourly run tries again. */
+  releaseDigest: (digest: DueDigest) => Promise<void>
 }
 
 export interface DigestRunSummary {
@@ -31,6 +33,8 @@ export interface DigestRunSummary {
   sent: number
   failed: number
   removed: number
+  /** Members whose every browser failed, left for the next run to retry. */
+  retrying: number
   /** Members who chose email only, which isn't built yet. */
   skipped: number
 }
@@ -40,7 +44,8 @@ const wantsPush = (digest: DueDigest) => digest.channel !== 'email'
 /**
  * One hourly run: claims the due digests and pushes each to every browser its
  * member has allowed. Safe to call any number of times, since a member is
- * claimed at most once a day.
+ * claimed at most once a day. Delivery is at most once: if the run dies after
+ * claiming, that day's digest is lost rather than risking two.
  */
 export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
   const digests = await deps.claimDueDigests()
@@ -49,14 +54,26 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
     ? await deps.pushTargets(pushDigests.map((digest) => digest.user_id))
     : []
 
-  const results = await Promise.all(
-    pushDigests.flatMap((digest) => {
+  // A household has a handful of browsers, so all pushes go out at once.
+  const sends = await Promise.all(
+    pushDigests.map(async (digest) => {
       const message = digestMessage(digest.items, digest.local_date)
-      return targets
-        .filter((target) => target.user_id === digest.user_id)
-        .map(async (target) => ({ target, result: await deps.sendPush(target, message) }))
+      const mine = targets.filter((target) => target.user_id === digest.user_id)
+      const results = await Promise.all(
+        mine.map(async (target) => ({ target, result: await deps.sendPush(target, message) })),
+      )
+      return { digest, results }
     }),
   )
+  const results = sends.flatMap((send) => send.results)
+
+  // Retry a member when a browser failed and none took it. Withdrawn browsers
+  // won't come back, so they don't count.
+  const toRetry = sends
+    .filter(({ results }) => results.some(({ result }) => result === 'failed'))
+    .filter(({ results }) => !results.some(({ result }) => result === 'sent'))
+    .map(({ digest }) => digest)
+  await Promise.all(toRetry.map((digest) => deps.releaseDigest(digest)))
 
   const gone = results
     .filter(({ result }) => result === 'gone')
@@ -68,6 +85,7 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
     sent: results.filter(({ result }) => result === 'sent').length,
     failed: results.filter(({ result }) => result === 'failed').length,
     removed: gone.length,
+    retrying: toRetry.length,
     skipped: digests.length - pushDigests.length,
   }
 }
