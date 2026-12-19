@@ -11,7 +11,7 @@ vi.mock('../src/barcode/ScannerScreen', () => ({
 describe('App', () => {
   it('renders the app heading', () => {
     render(<App />)
-    expect(screen.getByRole('heading', { name: 'Shelf To Table' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Pantry' })).toBeInTheDocument()
   })
 })
 

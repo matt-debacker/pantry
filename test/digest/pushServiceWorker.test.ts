@@ -29,7 +29,9 @@ async function fire(listener: Listener, event: Record<string, unknown>) {
 describe('push service worker', () => {
   it('shows the digest, keeping its link inside Shelf To Table', async () => {
     const { listeners, self } = loadWorker()
-    const data = { json: () => ({ title: 'Shelf To Table: 1 expired', body: 'Expired: Milk', url: '/' }) }
+    const data = {
+      json: () => ({ title: 'Shelf To Table: 1 expired', body: 'Expired: Milk', url: '/' }),
+    }
     await fire(listeners.push, { data })
     expect(self.registration.showNotification).toHaveBeenCalledWith('Shelf To Table: 1 expired', {
       body: 'Expired: Milk',

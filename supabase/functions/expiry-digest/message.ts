@@ -62,5 +62,9 @@ export function digestMessage(items: DigestItem[], localDate: string): DigestMes
     .filter(Boolean)
     .join(', ')
   const body = [...groups].map(([label, names]) => namesLine(label, names)).join('\n')
-  return { title: `Shelf To Table: ${title}`, body: [...body].slice(0, MAX_BODY_LENGTH).join(''), url: '/' }
+  return {
+    title: `Shelf To Table: ${title}`,
+    body: [...body].slice(0, MAX_BODY_LENGTH).join(''),
+    url: '/',
+  }
 }
