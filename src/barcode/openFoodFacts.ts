@@ -31,7 +31,7 @@ const FIELDS = [
 ].join(',')
 const API = 'https://world.openfoodfacts.org/api/v2/product'
 /** Open Food Facts asks clients to name themselves; browsers can't set User-Agent. */
-const APP_NAME = 'Pantry'
+const APP_NAME = 'ShelfToTable'
 /** Past this, a lookup counts as unavailable so the scan can fall back to manual entry. */
 const TIMEOUT_MS = 8000
 

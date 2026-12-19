@@ -11,7 +11,7 @@ function readMessage(data) {
   }
 }
 
-// Only ever opens a page of Pantry itself.
+// Only ever opens a page of Shelf To Table itself.
 function samePageUrl(url) {
   try {
     const target = new URL(url || '/', self.location.origin)
@@ -24,7 +24,7 @@ function samePageUrl(url) {
 self.addEventListener('push', (event) => {
   const message = readMessage(event.data)
   event.waitUntil(
-    self.registration.showNotification(message.title || 'Pantry', {
+    self.registration.showNotification(message.title || 'Shelf To Table', {
       body: message.body || 'Some food is expiring soon.',
       icon: '/favicon.svg',
       // A newer digest replaces an older one still on screen.

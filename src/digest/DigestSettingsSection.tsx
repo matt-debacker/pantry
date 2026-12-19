@@ -19,9 +19,9 @@ const message = (err: unknown, fallback: string) =>
 
 const SUPPORT_NOTES: Record<Exclude<PushSupport, 'ready'>, string> = {
   install:
-    'On iPhone and iPad, add Pantry to your Home Screen first: tap Share, then Add to Home Screen. Open Pantry from there to turn this on.',
+    'On iPhone and iPad, add Shelf To Table to your Home Screen first: tap Share, then Add to Home Screen. Open Shelf To Table from there to turn this on.',
   unsupported: "This browser can't show notifications. Try Chrome, Edge, Firefox or Safari.",
-  unconfigured: "Notifications aren't set up for this copy of Pantry yet.",
+  unconfigured: "Notifications aren't set up for this copy of Shelf To Table yet.",
 }
 
 /** The signed-in member's daily expiry digest: on or off, and when it arrives. */

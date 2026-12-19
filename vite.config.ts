@@ -19,8 +19,8 @@ export default defineConfig({
         importScripts: ['push-sw.js'],
       },
       manifest: {
-        name: 'Pantry',
-        short_name: 'Pantry',
+        name: 'Shelf To Table',
+        short_name: 'Shelf To Table',
         description: 'Shared household pantry, fridge and freezer tracker',
         theme_color: '#2f6b3a',
         background_color: '#fbf7f0',
