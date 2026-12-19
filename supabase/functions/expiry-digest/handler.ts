@@ -9,14 +9,17 @@ export interface DueDigest {
 }
 
 export interface PushTarget {
+  /** A web push address, or an iPhone's device token when `kind` is 'apns'. */
   endpoint: string
   user_id: string
   p256dh: string
   auth: string
+  /** Defaults to 'web'. */
+  kind?: 'web' | 'apns'
 }
 
 /**
- * `gone`: the browser withdrew the subscription for good.
+ * `gone`: the browser or phone withdrew the subscription for good.
  * `failed`: worth another try (push service down, rate limited, network).
  * `rejected`: the push service refused this message, so trying again won't help.
  */

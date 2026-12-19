@@ -13,6 +13,8 @@ export type PushSupport = 'ready' | 'install' | 'unsupported' | 'unconfigured'
 const vapidPublicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY ?? ''
 
 export function pushSupport(publicKey = vapidPublicKey): PushSupport {
+  // The iOS app uses the phone's own push service, which needs no key or Home Screen install.
+  if (platform.nativePush) return 'ready'
   if (!publicKey) return 'unconfigured'
   const hasPush = 'serviceWorker' in navigator && 'PushManager' in window
   if (platform.isAppleMobile() && !platform.isInstalled()) return 'install'
@@ -83,6 +85,7 @@ export async function subscribeThisBrowser(
 
 /** Whether this browser already shows Shelf To Table's notifications. */
 export async function isThisBrowserSubscribed(): Promise<boolean> {
+  if (platform.nativePush) return platform.nativePush.isEnabled()
   if (!('Notification' in window) || !('serviceWorker' in navigator)) return false
   if (Notification.permission !== 'granted') return false
   const registration = await navigator.serviceWorker.getRegistration()
