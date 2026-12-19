@@ -8,16 +8,10 @@ import type { RecipeInput } from './types'
  * Edge Function; "failed" covers anything else, such as being offline.
  */
 export type ImportFailure =
-  | 'invalid_url'
-  | 'signed_out'
-  | 'unreachable'
-  | 'blocked'
-  | 'no_recipe'
-  | 'failed'
+  'invalid_url' | 'signed_out' | 'unreachable' | 'blocked' | 'no_recipe' | 'failed'
 
 export type ImportResult =
-  | { recipe: RecipeInput & { sourceUrl: string } }
-  | { error: ImportFailure }
+  { recipe: RecipeInput & { sourceUrl: string } } | { error: ImportFailure }
 
 const KNOWN_FAILURES: ImportFailure[] = [
   'invalid_url',

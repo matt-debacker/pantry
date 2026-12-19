@@ -309,15 +309,13 @@ export class LocalRecipeStore implements RecipeStore {
     if (clean.some((item) => item.recipeId !== null && !recipes.has(item.recipeId))) {
       throw new Error('Recipe not found')
     }
-    const added = clean.map(
-      (item): ShoppingItem => ({
-        ...item,
-        id: crypto.randomUUID(),
-        checkedAt: null,
-        addedBy: null,
-        createdAt: new Date().toISOString(),
-      }),
-    )
+    const added = clean.map((item): ShoppingItem => ({
+      ...item,
+      id: crypto.randomUUID(),
+      checkedAt: null,
+      addedBy: null,
+      createdAt: new Date().toISOString(),
+    }))
     this.write('shoppingList', [...this.read<ShoppingItem>('shoppingList'), ...added])
   }
 
