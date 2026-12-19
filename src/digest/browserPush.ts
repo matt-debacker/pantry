@@ -1,3 +1,4 @@
+import { platform } from '../platform'
 import type { BrowserPushSubscription } from './digestClient'
 
 /**
@@ -11,22 +12,10 @@ export type PushSupport = 'ready' | 'install' | 'unsupported' | 'unconfigured'
 
 const vapidPublicKey = import.meta.env.VITE_VAPID_PUBLIC_KEY ?? ''
 
-function isAppleMobile(): boolean {
-  // iPadOS reports itself as a Mac, but Macs have no touch screen.
-  return (
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
-  )
-}
-
-function isInstalled(): boolean {
-  return window.matchMedia?.('(display-mode: standalone)').matches ?? false
-}
-
 export function pushSupport(publicKey = vapidPublicKey): PushSupport {
   if (!publicKey) return 'unconfigured'
   const hasPush = 'serviceWorker' in navigator && 'PushManager' in window
-  if (isAppleMobile() && !isInstalled()) return 'install'
+  if (platform.isAppleMobile() && !platform.isInstalled()) return 'install'
   return hasPush && 'Notification' in window ? 'ready' : 'unsupported'
 }
 

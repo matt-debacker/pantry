@@ -1,3 +1,4 @@
+import { platform } from '../platform'
 import { planProductUse } from '../inventory/consume'
 import { BUILT_IN_UNITS } from '../inventory/reference'
 import type { Batch, Product, StockedBatch } from '../inventory/types'
@@ -160,7 +161,7 @@ export class LocalRecipeStore implements RecipeStore {
   private readonly storage: Storage
   private readonly prefix: string
 
-  constructor(storage: Storage = window.localStorage, prefix = 'pantry') {
+  constructor(storage: Storage = platform.storage(), prefix = 'pantry') {
     this.storage = storage
     this.prefix = prefix
   }
@@ -308,13 +309,15 @@ export class LocalRecipeStore implements RecipeStore {
     if (clean.some((item) => item.recipeId !== null && !recipes.has(item.recipeId))) {
       throw new Error('Recipe not found')
     }
-    const added = clean.map((item): ShoppingItem => ({
-      ...item,
-      id: crypto.randomUUID(),
-      checkedAt: null,
-      addedBy: null,
-      createdAt: new Date().toISOString(),
-    }))
+    const added = clean.map(
+      (item): ShoppingItem => ({
+        ...item,
+        id: crypto.randomUUID(),
+        checkedAt: null,
+        addedBy: null,
+        createdAt: new Date().toISOString(),
+      }),
+    )
     this.write('shoppingList', [...this.read<ShoppingItem>('shoppingList'), ...added])
   }
 

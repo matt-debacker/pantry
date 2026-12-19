@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { Household } from './householdClient'
+import { platform } from '../platform'
 import { initials } from './initials'
 import { onAppFocus } from './onAppFocus'
 import type { HouseholdSettingsClient, Invite, Member } from './householdSettingsClient'
@@ -7,7 +8,7 @@ import type { HouseholdSettingsClient, Invite, Member } from './householdSetting
 const message = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback
 
-const inviteLink = (code: string) => `${window.location.origin}/join/${code}`
+const inviteLink = (code: string) => platform.inviteLink(code)
 
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })

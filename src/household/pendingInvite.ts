@@ -1,3 +1,5 @@
+import { platform } from '../platform'
+
 const KEY = 'pantry.pendingInvite'
 
 /** The invite code in a `/join/<code>` path, or null for any other path. */
@@ -15,7 +17,7 @@ export function inviteCodeFromPath(pathname: string): string | null {
 // Storage can be unavailable (private browsing, blocked cookies); the invite is then just lost.
 export function getPendingInvite(): string | null {
   try {
-    return localStorage.getItem(KEY)
+    return platform.storage().getItem(KEY)
   } catch {
     return null
   }
@@ -23,7 +25,7 @@ export function getPendingInvite(): string | null {
 
 export function clearPendingInvite() {
   try {
-    localStorage.removeItem(KEY)
+    platform.storage().removeItem(KEY)
   } catch {
     // Nothing saved to clear.
   }
@@ -35,13 +37,13 @@ export function clearPendingInvite() {
  * pending code, if any.
  */
 export function capturePendingInvite(): string | null {
-  const code = inviteCodeFromPath(window.location.pathname)
+  const code = inviteCodeFromPath(platform.launchPath())
   if (!code) return getPendingInvite()
   try {
-    localStorage.setItem(KEY, code)
+    platform.storage().setItem(KEY, code)
   } catch {
     // Still handled for this visit below.
   }
-  window.history.replaceState(null, '', '/')
+  platform.resetLaunchPath()
   return code
 }
