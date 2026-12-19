@@ -27,7 +27,7 @@ Supabase only lets you edit email templates once a custom SMTP sender is set up 
 Then, in **Authentication > Emails > Templates**, edit both **Magic link** and **Confirm signup** so they include the code as well as the link, for example:
 
 ```html
-<h2>Sign in to Pantry</h2>
+<h2>Sign in to Shelf To Table</h2>
 <p><a href="{{ .ConfirmationURL }}">Tap here to sign in</a></p>
 <p>Or enter this code in the app: <strong>{{ .Token }}</strong></p>
 ```
@@ -94,4 +94,4 @@ The `expiry-digest` function (`supabase/functions/expiry-digest/`) sends each me
 
 The web app needs the same public key as `VITE_VAPID_PUBLIC_KEY` in `.env.local` (and in the host's environment variables) so browsers can subscribe.
 
-Members turn the digest on under **Household > Daily expiry digest**, which asks the browser for permission and saves the hour in their own time zone. On iPhone and iPad, web push only works once Pantry is added to the Home Screen (iOS 16.4 or later) and opened from there. `npm run dev` doesn't run the service worker, so to try notifications locally use `npm run build && npm run preview -- --port 5173` (port 5173 keeps sign-in working).
+Members turn the digest on under **Household > Daily expiry digest**, which asks the browser for permission and saves the hour in their own time zone. On iPhone and iPad, web push only works once Shelf To Table is added to the Home Screen (iOS 16.4 or later) and opened from there. `npm run dev` doesn't run the service worker, so to try notifications locally use `npm run build && npm run preview -- --port 5173` (port 5173 keeps sign-in working).

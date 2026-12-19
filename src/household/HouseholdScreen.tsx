@@ -97,7 +97,7 @@ export function HouseholdScreen({
     setNotice(null)
     if (navigator.share) {
       try {
-        const text = `Join ${household.name} on Pantry to share our pantry, fridge and freezer.`
+        const text = `Join ${household.name} on Shelf To Table to share our pantry, fridge and freezer.`
         await navigator.share({ title: `Join ${household.name}`, text, url })
         return
       } catch (err) {

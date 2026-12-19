@@ -246,7 +246,7 @@ export default function App({
 function AppHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="app-header">
-      <h1>Pantry</h1>
+      <h1>Shelf To Table</h1>
       {children}
     </header>
   )

@@ -4,7 +4,7 @@ import type { BrowserPushSubscription } from './digestClient'
 /**
  * Whether this browser can get the digest:
  * - `ready`: push works here.
- * - `install`: an iPhone or iPad that only allows push once Pantry is on the Home Screen.
+ * - `install`: an iPhone or iPad that only allows push once Shelf To Table is on the Home Screen.
  * - `unsupported`: no web push in this browser.
  * - `unconfigured`: the app was built without a VAPID public key.
  */
@@ -28,7 +28,7 @@ function fromBase64Url(text: string): Uint8Array<ArrayBuffer> {
 export class NotificationsBlockedError extends Error {
   constructor() {
     super(
-      "Notifications are blocked for Pantry. Allow them in your browser's site settings, then try again.",
+      "Notifications are blocked for Shelf To Table. Allow them in your browser's site settings, then try again.",
     )
   }
 }
@@ -81,7 +81,7 @@ export async function subscribeThisBrowser(
   return { endpoint, p256dh: keys.p256dh, auth: keys.auth }
 }
 
-/** Whether this browser already shows Pantry's notifications. */
+/** Whether this browser already shows Shelf To Table's notifications. */
 export async function isThisBrowserSubscribed(): Promise<boolean> {
   if (!('Notification' in window) || !('serviceWorker' in navigator)) return false
   if (Notification.permission !== 'granted') return false

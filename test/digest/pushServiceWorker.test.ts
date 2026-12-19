@@ -27,11 +27,13 @@ async function fire(listener: Listener, event: Record<string, unknown>) {
 }
 
 describe('push service worker', () => {
-  it('shows the digest, keeping its link inside Pantry', async () => {
+  it('shows the digest, keeping its link inside Shelf To Table', async () => {
     const { listeners, self } = loadWorker()
-    const data = { json: () => ({ title: 'Pantry: 1 expired', body: 'Expired: Milk', url: '/' }) }
+    const data = {
+      json: () => ({ title: 'Shelf To Table: 1 expired', body: 'Expired: Milk', url: '/' }),
+    }
     await fire(listeners.push, { data })
-    expect(self.registration.showNotification).toHaveBeenCalledWith('Pantry: 1 expired', {
+    expect(self.registration.showNotification).toHaveBeenCalledWith('Shelf To Table: 1 expired', {
       body: 'Expired: Milk',
       icon: '/favicon.svg',
       tag: 'expiry-digest',
@@ -50,12 +52,12 @@ describe('push service worker', () => {
     const { listeners, self } = loadWorker()
     await fire(listeners.push, { data: { json: () => JSON.parse('not json') } })
     expect(self.registration.showNotification).toHaveBeenCalledWith(
-      'Pantry',
+      'Shelf To Table',
       expect.objectContaining({ body: 'Some food is expiring soon.' }),
     )
   })
 
-  it('opens Pantry when tapped, or focuses and moves an open window', async () => {
+  it('opens Shelf To Table when tapped, or focuses and moves an open window', async () => {
     const notification = { close: vi.fn(), data: { url: 'https://pantry.example/' } }
     const closed = loadWorker()
     await fire(closed.listeners.notificationclick, { notification })

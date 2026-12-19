@@ -25,7 +25,7 @@ describe('digestMessage', () => {
       '2030-01-10',
     )
     expect(message).toEqual({
-      title: 'Pantry: 2 expired, 4 expiring soon',
+      title: 'Shelf To Table: 2 expired, 4 expiring soon',
       body: 'Expired: Bread, Jam\nToday: Milk\nTomorrow: Eggs\nIn 3 days: Cheese',
       url: '/',
     })
@@ -37,17 +37,17 @@ describe('digestMessage', () => {
       expiry_date: `2030-01-${String(7 + (i % 7)).padStart(2, '0')}`,
     }))
     const message = digestMessage(many, '2030-01-10')
-    expect(message.title).toBe('Pantry: 129 expired, 171 expiring soon')
+    expect(message.title).toBe('Shelf To Table: 129 expired, 171 expiring soon')
     expect(message.body.length).toBeLessThanOrEqual(1000)
     expect(message.body.split('\n')[0]).toMatch(/^Expired: .{39}…, .* and 124 more$/)
   })
 
   it('leaves out a count that is zero', () => {
     expect(digestMessage([{ name: 'Milk', expiry_date: '2030-01-12' }], '2030-01-10').title).toBe(
-      'Pantry: 1 expiring soon',
+      'Shelf To Table: 1 expiring soon',
     )
     expect(digestMessage([{ name: 'Milk', expiry_date: '2030-01-01' }], '2030-01-10').title).toBe(
-      'Pantry: 1 expired',
+      'Shelf To Table: 1 expired',
     )
   })
 })

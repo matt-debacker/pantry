@@ -1,4 +1,4 @@
-/** Pantry's outline icons, drawn on a 24px grid with a 1.75px rounded stroke. */
+/** Shelf To Table's outline icons, drawn on a 24px grid with a 1.75px rounded stroke. */
 const PATHS = {
   jar: (
     <>

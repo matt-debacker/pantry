@@ -83,9 +83,9 @@ describe('DigestSettingsSection', () => {
     expect(toggle).not.toBeChecked()
   })
 
-  it('asks iPhone users to add Pantry to the Home Screen before turning it on', async () => {
+  it('asks iPhone users to add Shelf To Table to the Home Screen before turning it on', async () => {
     setup(fakeClient(), 'install')
-    expect(await screen.findByText(/add Pantry to your Home Screen/)).toBeInTheDocument()
+    expect(await screen.findByText(/add Shelf To Table to your Home Screen/)).toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'Send me a daily digest' })).toBeDisabled()
   })
 
