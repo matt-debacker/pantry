@@ -81,7 +81,7 @@ describe('apnsPayload', () => {
 describe('apnsResultForResponse', () => {
   it('sorts Apple’s answers', () => {
     expect(apnsResultForResponse(410, 'Unregistered')).toBe('gone')
-    expect(apnsResultForResponse(400, 'BadDeviceToken')).toBe('gone')
+    expect(apnsResultForResponse(400, 'BadDeviceToken')).toBe('rejected')
     expect(apnsResultForResponse(429, 'TooManyRequests')).toBe('failed')
     expect(apnsResultForResponse(503, undefined)).toBe('failed')
     expect(apnsResultForResponse(403, 'ExpiredProviderToken')).toBe('failed')
@@ -118,12 +118,22 @@ describe('createApnsSender', () => {
     expect(fetchFn.mock.calls[1][0]).toBe('https://api.sandbox.push.apple.com/3/device/abcd')
   })
 
-  it('calls a token gone when neither host knows it', async () => {
+  it('keeps a token neither host accepts, since a wrong key or bundle ID looks the same', async () => {
     const fetchFn = vi.fn(async (..._args: Parameters<typeof fetch>) =>
       answer(400, 'BadDeviceToken'),
     )
-    expect(await createApnsSender(config, fetchFn)('abcd', message)).toBe('gone')
+    expect(await createApnsSender(config, fetchFn)('abcd', message)).toBe('rejected')
     expect(fetchFn).toHaveBeenCalledTimes(2)
+  })
+
+  it('signs once for a burst of sends', async () => {
+    const fetchFn = vi.fn(async (..._args: Parameters<typeof fetch>) => answer(200))
+    const send = createApnsSender(config, fetchFn)
+    await Promise.all([send('a1', message), send('b2', message), send('c3', message)])
+    const tokens = fetchFn.mock.calls.map(
+      (call) => ((call[1]?.headers ?? {}) as Record<string, string>).authorization,
+    )
+    expect(new Set(tokens).size).toBe(1)
   })
 
   it('reports gone, failed and rejected answers', async () => {

@@ -73,8 +73,9 @@ export function apnsResultForResponse(
   status: number,
   reason: string | undefined,
 ): Exclude<PushResult, 'sent'> {
-  // The phone no longer wants this app's notifications, or the token was never valid.
-  if (status === 410 || reason === 'Unregistered' || reason === 'BadDeviceToken') return 'gone'
+  // The phone no longer wants this app's notifications. (BadDeviceToken is not here: a wrong
+  // key or bundle ID can cause it too, and that must not wipe good tokens.)
+  if (status === 410 || reason === 'Unregistered') return 'gone'
   // An expired provider token is replaced on the next run; Apple is also the one that rate limits.
   if (status === 429 || status >= 500 || reason === 'ExpiredProviderToken') return 'failed'
   return 'rejected'
@@ -91,12 +92,17 @@ export function createApnsSender(
   fetchFn: typeof fetch = fetch,
   now: () => number = Date.now,
 ): (token: string, message: DigestMessage) => Promise<PushResult> {
-  let cached: { jwt: string; at: number } | null = null
+  // Holds the promise, so a burst of sends shares one signing instead of each making a token.
+  let cached: { jwt: Promise<string>; at: number } | null = null
 
-  async function jwt(): Promise<string> {
+  function jwt(): Promise<string> {
     const seconds = Math.floor(now() / 1000)
     if (!cached || seconds - cached.at > JWT_LIFETIME_SECONDS) {
-      cached = { jwt: await apnsJwt(config, seconds), at: seconds }
+      const current = { jwt: apnsJwt(config, seconds), at: seconds }
+      current.jwt.catch(() => {
+        if (cached === current) cached = null
+      })
+      cached = current
     }
     return cached.jwt
   }

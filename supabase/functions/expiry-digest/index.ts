@@ -49,7 +49,10 @@ const deps: Deps = {
         .from('push_subscriptions')
         .select('endpoint, user_id, p256dh, auth')
         .in('user_id', userIds),
-      supabase.from('device_tokens').select('token, user_id').in('user_id', userIds),
+      // Without APNs set up there is nothing to send iPhone tokens with, so don't count them.
+      sendApns
+        ? supabase.from('device_tokens').select('token, user_id').in('user_id', userIds)
+        : { data: [], error: null },
     ])
     return [
       ...(unwrap<PushTarget[]>(web) ?? []),
