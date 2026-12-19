@@ -2,7 +2,10 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { HouseholdScreen } from '../../src/household/HouseholdScreen'
-import type { HouseholdSettingsClient, Invite } from '../../src/household/householdSettingsClient'
+import type {
+  HouseholdSettingsClient,
+  Invite,
+} from '@shelftotable/core/household/householdSettingsClient'
 
 const smiths = { id: 'h1', name: 'The Smiths' }
 const invite: Invite = { id: 'i1', code: 'abc', createdBy: 'u2', expiresAt: '2030-01-08T00:00:00Z' }

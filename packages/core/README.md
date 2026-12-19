@@ -1,0 +1,14 @@
+# @shelftotable/core
+
+Shared logic and data access for Shelf To Table, with no React and no browser APIs, so the web app and a native shell can both use it.
+
+- `inventory/`: units and amounts (`reference`), expiry dates, consumption planning, types, the inventory store and its Supabase version.
+- `recipes/`: ingredient parsing and matching, stock checks, formatting, types, the recipe store and its Supabase version, link import.
+- `shopping/`: shopping line helpers.
+- `barcode/`: barcode parsing, Open Food Facts lookup, scan lookup.
+- `household/`, `digest/`: Supabase clients for households, invites and digest settings.
+- `lib/supabaseError`: turns Supabase errors into plain errors.
+
+Import by path, for example `@shelftotable/core/inventory/consume`.
+
+Rule: nothing in here may touch `window`, `document`, `navigator` or `localStorage`. Anything that needs the device goes through `src/platform` in the app and is passed in (the local stores take their `Storage` as an argument).

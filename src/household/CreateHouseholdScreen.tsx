@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import type { Household, HouseholdClient } from './householdClient'
+import type { Household, HouseholdClient } from '@shelftotable/core/household/householdClient'
 
 /** Shown after the first sign-in, before the person belongs to a household. */
 export function CreateHouseholdScreen({

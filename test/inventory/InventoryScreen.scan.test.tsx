@@ -1,8 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { defaultExpiryDate } from '../../src/inventory/dates'
+import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { ScreenWithAdd } from './ScreenWithAdd'
-import { LocalInventoryStore } from '../../src/inventory/store'
+import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 
 // The real scanner needs a camera; this one "scans" whatever code the test types.
 vi.mock('../../src/barcode/ScannerScreen', () => ({

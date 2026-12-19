@@ -1,0 +1,13 @@
+{
+  "name": "@shelftotable/core",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Shared logic and data access for Shelf To Table: units, matching, recipes, stores and Supabase clients. No React and no browser APIs, so any app shell can use it.",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0"
+  }
+}

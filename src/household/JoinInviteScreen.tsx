@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { InviteClient, InvitePreview } from './inviteClient'
+import type { InviteClient, InvitePreview } from '@shelftotable/core/household/inviteClient'
 
 type State =
   | { status: 'loading' }

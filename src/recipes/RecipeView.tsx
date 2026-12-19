@@ -1,16 +1,16 @@
 import { useMemo, useRef, useState } from 'react'
-import { formatAmount } from '../inventory/reference'
-import type { InventoryStore } from '../inventory/store'
-import type { Unit } from '../inventory/types'
+import { formatAmount } from '@shelftotable/core/inventory/reference'
+import type { InventoryStore } from '@shelftotable/core/inventory/store'
+import type { Unit } from '@shelftotable/core/inventory/types'
 import { useInventory } from '../inventory/useInventory'
 import { Icon, type IconName } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
-import { addedText } from '../shopping/lines'
+import { addedText } from '@shelftotable/core/shopping/lines'
 import { CookConfirm } from './CookConfirm'
 import { CookForm } from './CookForm'
-import { cookSummary, formatDate } from './format'
-import { stockSummary, tintFor } from './look'
-import { checkRecipe, missingItems, type StockStatus } from './stock'
+import { cookSummary, formatDate } from '@shelftotable/core/recipes/format'
+import { stockSummary, tintFor } from '@shelftotable/core/recipes/look'
+import { checkRecipe, missingItems, type StockStatus } from '@shelftotable/core/recipes/stock'
 import type {
   Cook,
   CookInput,
@@ -19,7 +19,7 @@ import type {
   IngredientMatch,
   Recipe,
   ShoppingItemInput,
-} from './types'
+} from '@shelftotable/core/recipes/types'
 
 interface Props {
   recipe: Recipe

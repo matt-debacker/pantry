@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { JoinInviteScreen } from '../../src/household/JoinInviteScreen'
-import type { InviteClient, InvitePreview } from '../../src/household/inviteClient'
+import type { InviteClient, InvitePreview } from '@shelftotable/core/household/inviteClient'
 
 const valid: InvitePreview = {
   householdName: 'The Joneses',

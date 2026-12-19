@@ -1,8 +1,8 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { LocalInventoryStore } from '../../src/inventory/store'
-import { LocalRecipeStore } from '../../src/recipes/store'
-import type { ShoppingItemInput } from '../../src/recipes/types'
+import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
+import { LocalRecipeStore } from '@shelftotable/core/recipes/store'
+import type { ShoppingItemInput } from '@shelftotable/core/recipes/types'
 import { ShoppingScreen } from '../../src/shopping/ShoppingScreen'
 
 /** The screen over a list holding `items`; a recipeId of 'pancakes' is a saved recipe's. */

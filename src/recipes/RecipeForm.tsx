@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent } from 'react'
-import type { Unit } from '../inventory/types'
-import { amountToSave } from './format'
+import type { Unit } from '@shelftotable/core/inventory/types'
+import { amountToSave } from '@shelftotable/core/recipes/format'
 import { UnitSelect } from './UnitSelect'
-import type { Recipe, RecipeInput } from './types'
+import type { Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
 
 interface IngredientDraft {
   key: number

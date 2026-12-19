@@ -1,7 +1,7 @@
-import { BUILT_IN_UNITS } from '../../src/inventory/reference'
-import type { StockedBatch } from '../../src/inventory/types'
-import { checkRecipe, missingItems, nameMatches } from '../../src/recipes/stock'
-import type { Ingredient, Recipe } from '../../src/recipes/types'
+import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
+import type { StockedBatch } from '@shelftotable/core/inventory/types'
+import { checkRecipe, missingItems, nameMatches } from '@shelftotable/core/recipes/stock'
+import type { Ingredient, Recipe } from '@shelftotable/core/recipes/types'
 
 const batch = (name: string, quantity: number, unit: string): StockedBatch => ({
   id: `${name}-${unit}`,

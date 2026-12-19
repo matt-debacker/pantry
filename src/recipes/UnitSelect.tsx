@@ -1,5 +1,5 @@
-import { UNIT_GROUPS } from '../inventory/reference'
-import type { Unit } from '../inventory/types'
+import { UNIT_GROUPS } from '@shelftotable/core/inventory/reference'
+import type { Unit } from '@shelftotable/core/inventory/types'
 
 /** A unit picker grouped by kind (weight, volume, count), with "no unit" first. */
 export function UnitSelect({

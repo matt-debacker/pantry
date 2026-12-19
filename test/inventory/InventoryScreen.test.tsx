@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ScreenWithAdd } from './ScreenWithAdd'
-import { LocalInventoryStore } from '../../src/inventory/store'
+import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import type { StockForm } from '../../src/inventory/useInventory'
 
 type ItemInput = StockForm

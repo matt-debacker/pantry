@@ -1,7 +1,7 @@
 import { platform } from '../platform'
-import { compareByExpiry, expiryStatus } from './dates'
-import { formatAmount, unitFactor } from './reference'
-import type { Location, PackContents, StockedBatch, Unit } from './types'
+import { compareByExpiry, expiryStatus } from '@shelftotable/core/inventory/dates'
+import { formatAmount, unitFactor } from '@shelftotable/core/inventory/reference'
+import type { Location, PackContents, StockedBatch, Unit } from '@shelftotable/core/inventory/types'
 
 export type SortKey = 'expiry' | 'name'
 

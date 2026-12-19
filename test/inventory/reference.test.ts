@@ -8,7 +8,7 @@ import {
   formatAmount,
   unitLabel,
   usEquivalent,
-} from '../../src/inventory/reference'
+} from '@shelftotable/core/inventory/reference'
 
 describe('built-in reference data', () => {
   it('matches the units listed by the latest units migration', () => {

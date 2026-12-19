@@ -1,6 +1,6 @@
-import { BUILT_IN_UNITS } from '../../src/inventory/reference'
-import type { Recipe, ShoppingItem } from '../../src/recipes/types'
-import { addedText, lineText, notYetListed, shoppingLines } from '../../src/shopping/lines'
+import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
+import type { Recipe, ShoppingItem } from '@shelftotable/core/recipes/types'
+import { addedText, lineText, notYetListed, shoppingLines } from '@shelftotable/core/shopping/lines'
 
 const recipe = (id: string, title: string) => ({ id, title }) as Recipe
 const item = (id: string, fields: Partial<ShoppingItem>): ShoppingItem => ({

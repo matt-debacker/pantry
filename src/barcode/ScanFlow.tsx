@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { ScanPrefill } from '../inventory/BatchForm'
-import type { InventoryStore } from '../inventory/store'
+import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import { Sheet } from '../ui/Sheet'
-import { lookupBarcode, type BarcodeResult } from './lookup'
+import { lookupBarcode, type BarcodeResult } from '@shelftotable/core/barcode/lookup'
 import { toPrefill } from './prefill'
 import { ScannerScreen } from './ScannerScreen'
 

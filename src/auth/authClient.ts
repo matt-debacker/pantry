@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { platform } from '../platform'
-import { toError } from '../lib/supabaseError'
+import { toError } from '@shelftotable/core/lib/supabaseError'
 
 /**
  * The sign-in actions the screens need. Wrapping Supabase Auth behind this

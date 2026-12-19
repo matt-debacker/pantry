@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { InventoryStore } from '../inventory/store'
-import type { Reference } from '../inventory/types'
-import { notYetListed } from '../shopping/lines'
-import type { RecipeStore } from './store'
+import type { InventoryStore } from '@shelftotable/core/inventory/store'
+import type { Reference } from '@shelftotable/core/inventory/types'
+import { notYetListed } from '@shelftotable/core/shopping/lines'
+import type { RecipeStore } from '@shelftotable/core/recipes/store'
 import type {
   Cook,
   CookInput,
@@ -13,7 +13,7 @@ import type {
   ShoppingItem,
   ShoppingItemChange,
   ShoppingItemInput,
-} from './types'
+} from '@shelftotable/core/recipes/types'
 
 interface State {
   reference: Reference | null

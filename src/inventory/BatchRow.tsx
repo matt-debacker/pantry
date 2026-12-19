@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import { describeExpiry, expiryStatus } from './dates'
+import { describeExpiry, expiryStatus } from '@shelftotable/core/inventory/dates'
 import { describeAmount } from './pantryView'
-import { unitFactor, unitLabel } from './reference'
-import { LOCATION_LABELS, type StockedBatch, type Unit } from './types'
+import { unitFactor, unitLabel } from '@shelftotable/core/inventory/reference'
+import { LOCATION_LABELS, type StockedBatch, type Unit } from '@shelftotable/core/inventory/types'
 
 type Item = StockedBatch
 

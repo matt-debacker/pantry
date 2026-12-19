@@ -1,5 +1,5 @@
-import { monogram, stockSummary, tintFor } from '../../src/recipes/look'
-import type { IngredientStock, StockStatus } from '../../src/recipes/stock'
+import { monogram, stockSummary, tintFor } from '@shelftotable/core/recipes/look'
+import type { IngredientStock, StockStatus } from '@shelftotable/core/recipes/stock'
 
 const stock = (...statuses: StockStatus[]): IngredientStock[] =>
   statuses.map((status) => ({

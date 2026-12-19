@@ -1,4 +1,3 @@
-import { platform } from '../platform'
 import { planConsumption } from './consume'
 import { BUILT_IN_REFERENCE } from './reference'
 import type { Batch, BatchInput, Product, ProductInput, Reference, StockedBatch } from './types'
@@ -39,7 +38,7 @@ export class LocalInventoryStore implements InventoryStore {
   private readonly storage: Storage
   private readonly prefix: string
 
-  constructor(storage: Storage = platform.storage(), prefix = 'pantry') {
+  constructor(storage: Storage, prefix = 'pantry') {
     this.storage = storage
     this.prefix = prefix
   }

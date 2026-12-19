@@ -1,9 +1,14 @@
 import { useMemo, useRef, useState } from 'react'
-import { compareByExpiry } from '../inventory/dates'
-import { formatAmount } from '../inventory/reference'
-import type { StockedBatch, Unit } from '../inventory/types'
-import { cookUses, planCook, type LineChange, type PlanLine } from './matching'
-import type { CookUse, IngredientMatch, Recipe } from './types'
+import { compareByExpiry } from '@shelftotable/core/inventory/dates'
+import { formatAmount } from '@shelftotable/core/inventory/reference'
+import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
+import {
+  cookUses,
+  planCook,
+  type LineChange,
+  type PlanLine,
+} from '@shelftotable/core/recipes/matching'
+import type { CookUse, IngredientMatch, Recipe } from '@shelftotable/core/recipes/types'
 
 interface Props {
   recipe: Recipe

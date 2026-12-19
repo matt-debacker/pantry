@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { InventoryStore } from './store'
+import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type {
   Batch,
   Location,
@@ -8,7 +8,7 @@ import type {
   ProductInput,
   Reference,
   StockedBatch,
-} from './types'
+} from '@shelftotable/core/inventory/types'
 
 /** What the batch form collects. The product is picked or created by name. */
 export interface StockForm {

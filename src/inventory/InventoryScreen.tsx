@@ -4,8 +4,8 @@ import { ScanFlow } from '../barcode/ScanFlow'
 import { Sheet } from '../ui/Sheet'
 import { BatchForm, type ScanPrefill } from './BatchForm'
 import { BatchList } from './BatchList'
-import type { InventoryStore } from './store'
-import type { StockedBatch } from './types'
+import type { InventoryStore } from '@shelftotable/core/inventory/store'
+import type { StockedBatch } from '@shelftotable/core/inventory/types'
 import { useInventory } from './useInventory'
 
 type View =

@@ -1,5 +1,5 @@
 import type { ScanPrefill } from '../inventory/BatchForm'
-import type { BarcodeResult } from './lookup'
+import type { BarcodeResult } from '@shelftotable/core/barcode/lookup'
 
 /** Turns a lookup into what the add form fills in. */
 export function toPrefill(result: BarcodeResult): ScanPrefill {

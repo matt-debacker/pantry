@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { BUILT_IN_UNITS } from '../../src/inventory/reference'
-import type { ShoppingItem } from '../../src/recipes/types'
+import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
+import type { ShoppingItem } from '@shelftotable/core/recipes/types'
 import { LineForm } from '../../src/shopping/LineForm'
-import type { ShoppingLine } from '../../src/shopping/lines'
+import type { ShoppingLine } from '@shelftotable/core/shopping/lines'
 
 const item = (id: string, amount: number): ShoppingItem => ({
   id,

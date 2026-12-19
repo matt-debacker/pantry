@@ -1,4 +1,4 @@
-import { initials } from '../../src/household/initials'
+import { initials } from '@shelftotable/core/household/initials'
 
 describe('initials', () => {
   it('takes the first letter of up to two words', () => {

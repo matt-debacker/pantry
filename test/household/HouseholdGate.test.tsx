@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { HouseholdGate } from '../../src/household/HouseholdGate'
-import type { HouseholdClient } from '../../src/household/householdClient'
+import type { HouseholdClient } from '@shelftotable/core/household/householdClient'
 
 const smiths = { id: 'h1', name: 'The Smiths' }
 

@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { ScanFlow } from '../barcode/ScanFlow'
 import { BatchForm, type ScanPrefill } from '../inventory/BatchForm'
 import { Sheet } from '../ui/Sheet'
-import type { InventoryStore } from '../inventory/store'
+import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type { useInventory } from '../inventory/useInventory'
-import type { ShoppingLine } from './lines'
+import type { ShoppingLine } from '@shelftotable/core/shopping/lines'
 
 /**
  * Adds a bought line to the pantry: the usual add form, filled in from the line, with the

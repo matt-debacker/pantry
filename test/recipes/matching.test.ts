@@ -1,7 +1,12 @@
-import { BUILT_IN_UNITS } from '../../src/inventory/reference'
-import type { StockedBatch } from '../../src/inventory/types'
-import { cookUses, evaluateLine, ingredientKey, planCook } from '../../src/recipes/matching'
-import type { Ingredient, Recipe } from '../../src/recipes/types'
+import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
+import type { StockedBatch } from '@shelftotable/core/inventory/types'
+import {
+  cookUses,
+  evaluateLine,
+  ingredientKey,
+  planCook,
+} from '@shelftotable/core/recipes/matching'
+import type { Ingredient, Recipe } from '@shelftotable/core/recipes/types'
 
 const units = BUILT_IN_UNITS
 

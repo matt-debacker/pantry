@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import type { Household } from './householdClient'
+import type { Household } from '@shelftotable/core/household/householdClient'
 import { platform } from '../platform'
-import { initials } from './initials'
+import { initials } from '@shelftotable/core/household/initials'
 import { onAppFocus } from './onAppFocus'
-import type { HouseholdSettingsClient, Invite, Member } from './householdSettingsClient'
+import type {
+  HouseholdSettingsClient,
+  Invite,
+  Member,
+} from '@shelftotable/core/household/householdSettingsClient'
 
 const message = (err: unknown, fallback: string) =>
   err instanceof Error && err.message ? err.message : fallback

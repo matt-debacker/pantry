@@ -3,9 +3,9 @@ import {
   cleanRecipe,
   cleanShoppingItem,
   LocalRecipeStore,
-} from '../../src/recipes/store'
-import type { Batch, Product } from '../../src/inventory/types'
-import type { RecipeInput } from '../../src/recipes/types'
+} from '@shelftotable/core/recipes/store'
+import type { Batch, Product } from '@shelftotable/core/inventory/types'
+import type { RecipeInput } from '@shelftotable/core/recipes/types'
 
 const pancakes: RecipeInput = {
   title: ' Pancakes ',

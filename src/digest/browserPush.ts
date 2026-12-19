@@ -1,5 +1,5 @@
 import { platform } from '../platform'
-import type { BrowserPushSubscription } from './digestClient'
+import type { BrowserPushSubscription } from '@shelftotable/core/digest/digestClient'
 
 /**
  * Whether this browser can get the digest:
