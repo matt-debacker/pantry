@@ -1,10 +1,10 @@
-# Pantry App — One-Page Spec
+# Shelf To Table App — One-Page Spec
 
 Approved Dec 6, 2026
 
 ## Overview
 
-Pantry is a phone-friendly web app that keeps one shared household inventory of food across pantry, fridge and freezer. It warns you before food expires, builds the shopping list from the recipes you plan to cook plus anything added by hand, and keeps a record of the recipes the household cooks.
+Shelf To Table (formerly Pantry) is a phone-friendly web app that keeps one shared household inventory of food across pantry, fridge and freezer. It warns you before food expires, builds the shopping list from the recipes you plan to cook plus anything added by hand, and keeps a record of the recipes the household cooks.
 
 **Goal for v1:** less food thrown out and fewer duplicate purchases, with adding an item taking under 10 seconds by barcode scan.
 
