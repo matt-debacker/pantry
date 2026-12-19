@@ -199,7 +199,7 @@ export class SupabaseInventoryStore implements InventoryStore {
 
   subscribe(onChange: () => void) {
     const channel = this.client
-      .channel('inventory-changes')
+      .channel(`inventory-changes-${crypto.randomUUID()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'batches' }, onChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, onChange)
       .subscribe()

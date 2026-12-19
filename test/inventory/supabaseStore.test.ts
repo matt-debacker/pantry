@@ -115,3 +115,27 @@ describe('SupabaseInventoryStore products', () => {
     })
   })
 })
+
+describe('SupabaseInventoryStore subscribe', () => {
+  // Two screens listen at once (a recipe over the recipe list), so a shared name would
+  // hand back the already-subscribed channel and throw.
+  it('subscribes on its own channel each time', () => {
+    const channel = { on: vi.fn(), subscribe: vi.fn() }
+    channel.on.mockReturnValue(channel)
+    const client = { channel: vi.fn(() => channel), removeChannel: vi.fn() }
+    const store = new SupabaseInventoryStore(client as unknown as SupabaseClient)
+
+    const stop = store.subscribe(() => {})
+    store.subscribe(() => {})
+    const [first, second] = client.channel.mock.calls.map((call: unknown[]) => call[0])
+    expect(first).not.toBe(second)
+    expect(channel.on.mock.calls.map((call) => call[1].table)).toEqual([
+      'batches',
+      'products',
+      'batches',
+      'products',
+    ])
+    stop()
+    expect(client.removeChannel).toHaveBeenCalledWith(channel)
+  })
+})
