@@ -149,7 +149,11 @@ export default function App({
       void handleDeepLink(address, supabase?.auth ?? null, (code) => {
         savePendingInvite(code)
         setPendingInvite(code)
-      }).then(setLinkError)
+      })
+        .then(setLinkError)
+        .catch(() =>
+          setLinkError('That sign-in link did not work. Send a new email and try again.'),
+        )
     })
   }, [store])
 

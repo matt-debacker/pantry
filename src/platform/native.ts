@@ -7,6 +7,9 @@ import { webPlatform } from './web'
 /** The same address twice this fast is one tap, not two. */
 const REPEAT_WINDOW_MS = 3000
 
+/** The last address handed on, shared by every subscription so a re-subscribe doesn't repeat it. */
+let last = { address: '', at: 0 }
+
 const publicUrl = (import.meta.env.VITE_PUBLIC_URL ?? '').replace(/\/+$/, '')
 
 /**
@@ -26,7 +29,6 @@ export const nativePlatform: Platform = {
   openAuthPage: (url) => Browser.open({ url }),
   onOpenUrl(handler) {
     // The launch address can arrive both from getLaunchUrl and as an appUrlOpen event.
-    let last = { address: '', at: 0 }
     const deliver = (address: string) => {
       const now = Date.now()
       if (address === last.address && now - last.at < REPEAT_WINDOW_MS) return
