@@ -15,6 +15,8 @@ export default defineConfig({
         // the app is installed (iPhone Safari always uses this reader), and the
         // Fraunces heading font.
         globPatterns: ['**/*.{js,css,html,wasm,woff2}'],
+        // Shows the daily expiry digest's push notifications.
+        importScripts: ['push-sw.js'],
       },
       manifest: {
         name: 'Pantry',
