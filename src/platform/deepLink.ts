@@ -50,13 +50,14 @@ export function parseDeepLink(address: string): DeepLink | null {
   return null
 }
 
+const FAILED_LINK = 'That sign-in link did not work. Send a new email and try again.'
 const UNSUPPORTED_LINK = 'That sign-in link is not supported. Send a new email and try again.'
 
 function parseAuth(url: URL): DeepLink | null {
   const fragment = new URLSearchParams(url.hash.replace(/^#/, ''))
   const get = (name: string) => fragment.get(name) ?? url.searchParams.get(name)
-  const error = get('error_description') ?? get('error')
-  if (error) return { kind: 'error', message: error }
+  // A fixed message: the link's own text could say anything.
+  if (get('error_description') ?? get('error')) return { kind: 'error', message: FAILED_LINK }
   if (fragment.get('access_token')) return { kind: 'error', message: UNSUPPORTED_LINK }
   const code = url.searchParams.get('code')
   return code ? { kind: 'code', code } : null

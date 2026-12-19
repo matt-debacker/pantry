@@ -13,10 +13,10 @@ describe('parseDeepLink', () => {
     expect(parseDeepLink('shelftotable://auth?code=abc')).toEqual({ kind: 'code', code: 'abc' })
   })
 
-  it('reports a sign-in error, preferring its description', () => {
+  it("reports a sign-in error with a fixed message, not the link's own text", () => {
     expect(
       parseDeepLink('shelftotable://auth#error=access_denied&error_description=Link+expired'),
-    ).toEqual({ kind: 'error', message: 'Link expired' })
+    ).toEqual({ kind: 'error', message: expect.stringMatching(/did not work/) })
   })
 
   it('reads invite codes from the app scheme and from website links', () => {
@@ -60,7 +60,7 @@ describe('handleDeepLink', () => {
   it('returns a sign-in error from the link, and ignores unknown links', async () => {
     expect(
       await handleDeepLink('shelftotable://auth#error_description=Expired', null, vi.fn()),
-    ).toBe('Expired')
+    ).toMatch(/did not work/)
     expect(await handleDeepLink('https://example.com/', null, vi.fn())).toBeNull()
   })
 })
