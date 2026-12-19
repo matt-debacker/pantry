@@ -197,6 +197,7 @@ export default function App({
           // An unanswered invite belongs to this person, not whoever signs in next.
           clearPendingInvite()
           setPendingInvite(null)
+          setLinkError(null)
           void auth.signOut()
         }}
       >
