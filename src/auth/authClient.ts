@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { platform } from '../platform'
 import { toError } from '../lib/supabaseError'
 
 /**
@@ -16,7 +17,7 @@ export interface AuthClient {
 }
 
 /** Where Supabase sends people back after an email link or Google sign-in. */
-const returnUrl = () => window.location.origin + window.location.pathname
+const returnUrl = () => platform.authReturnUrl()
 
 function check({ error }: { error: unknown }) {
   if (error) throw toError(error)

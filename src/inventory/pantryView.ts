@@ -1,3 +1,4 @@
+import { platform } from '../platform'
 import { compareByExpiry, expiryStatus } from './dates'
 import { formatAmount, unitFactor } from './reference'
 import type { Location, PackContents, StockedBatch, Unit } from './types'
@@ -176,7 +177,9 @@ const STORAGE_KEY = 'pantry.inventoryFilters'
 export function loadFilters(storage?: Pick<Storage, 'getItem'>): Filters {
   try {
     // Touching localStorage can itself throw (blocked cookies), so it's resolved inside the try.
-    const saved: unknown = JSON.parse((storage ?? localStorage).getItem(STORAGE_KEY) ?? 'null')
+    const saved: unknown = JSON.parse(
+      (storage ?? platform.storage()).getItem(STORAGE_KEY) ?? 'null',
+    )
     if (typeof saved !== 'object' || saved === null) return DEFAULT_FILTERS
     const { location, category, sort } = saved as Record<string, unknown>
     return {
@@ -194,7 +197,7 @@ export function loadFilters(storage?: Pick<Storage, 'getItem'>): Filters {
 
 export function saveFilters(filters: Filters, storage?: Pick<Storage, 'setItem'>) {
   try {
-    ;(storage ?? localStorage).setItem(STORAGE_KEY, JSON.stringify(filters))
+    ;(storage ?? platform.storage()).setItem(STORAGE_KEY, JSON.stringify(filters))
   } catch {
     // Storage can be full or blocked (private mode); the filters just won't be remembered.
   }
