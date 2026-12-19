@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { Household } from './householdClient'
 import { initials } from './initials'
 import { onAppFocus } from './onAppFocus'
@@ -19,6 +19,7 @@ export function HouseholdScreen({
   client,
   onLeft,
   onRenamed,
+  children,
 }: {
   household: Household
   userId: string
@@ -26,6 +27,8 @@ export function HouseholdScreen({
   onLeft: () => void
   /** Re-reads the household so the new name shows everywhere. */
   onRenamed: () => void
+  /** More settings, shown above "Leave household". */
+  children?: ReactNode
 }) {
   // The name being typed, or null when not renaming.
   const [draftName, setDraftName] = useState<string | null>(null)
@@ -250,6 +253,8 @@ export function HouseholdScreen({
           </li>
         ))}
       </ul>
+
+      {children}
 
       <button
         type="button"
