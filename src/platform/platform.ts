@@ -4,6 +4,8 @@
  * screens and logic never touch `window`, `localStorage` or `navigator` for these.
  */
 export interface Platform {
+  /** How Supabase hands a sign-in back: `pkce` (a one-time code, needed where links open from outside) or `implicit`. */
+  authFlow: 'implicit' | 'pkce'
   /** Where people land after an email link or Google sign-in. */
   authReturnUrl(): string
   /** The address a household member opens to join with an invite code. */
@@ -18,4 +20,14 @@ export interface Platform {
   isAppleMobile(): boolean
   /** True when running from the Home Screen (or a native shell) instead of a browser tab. */
   isInstalled(): boolean
+  /**
+   * Opens a sign-in page (Google) somewhere that can come back to the app, when the page
+   * can't simply replace this one. Absent on the web, where the page is just navigated to.
+   */
+  openAuthPage?(url: string): Promise<void>
+  /**
+   * Calls back with each address that opens the app: the one it was launched with, then any
+   * opened while it runs. The web never has any. Returns a function that stops listening.
+   */
+  onOpenUrl(handler: (address: string) => void): () => void
 }

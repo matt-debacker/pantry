@@ -16,7 +16,7 @@ Supabase only sends people back to addresses on its allow list after they tap an
 In **Authentication > URL Configuration**:
 
 - **Site URL:** the production address, for example `https://pantry.vercel.app`.
-- **Redirect URLs:** add `http://localhost:5173/**` for local development, plus any Vercel preview address pattern you use (for example `https://*-your-team.vercel.app`).
+- **Redirect URLs:** add `http://localhost:5173/**` for local development, plus any Vercel preview address pattern you use (for example `https://*-your-team.vercel.app`). For the iOS app, also add `shelftotable://auth`.
 
 ## 3. Email link with a code
 

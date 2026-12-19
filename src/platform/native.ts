@@ -1,0 +1,47 @@
+import { App } from '@capacitor/app'
+import { Browser } from '@capacitor/browser'
+import { APP_SCHEME } from './deepLink'
+import type { Platform } from './platform'
+import { webPlatform } from './web'
+
+/** The same address twice this fast is one tap, not two. */
+const REPEAT_WINDOW_MS = 3000
+
+/** The last address handed on, shared by every subscription so a re-subscribe doesn't repeat it. */
+let last = { address: '', at: 0 }
+
+const publicUrl = (import.meta.env.VITE_PUBLIC_URL ?? '').replace(/\/+$/, '')
+
+/**
+ * The iOS app. The web view's own address is `capacitor://localhost`, so links that leave the
+ * app are built differently: sign-in comes back through the app's address scheme, and invites
+ * use the deployed website (which anyone can open) or, without one, the scheme.
+ */
+export const nativePlatform: Platform = {
+  ...webPlatform,
+  authFlow: 'pkce',
+  authReturnUrl: () => `${APP_SCHEME}://auth`,
+  inviteLink: (code) => (publicUrl ? `${publicUrl}/join/${code}` : `${APP_SCHEME}://join/${code}`),
+  launchPath: () => '/',
+  resetLaunchPath: () => {},
+  isInstalled: () => true,
+  // Google blocks sign-in inside an app's web view, so it opens in Safari's in-app browser.
+  openAuthPage: (url) => Browser.open({ url }),
+  onOpenUrl(handler) {
+    // The launch address can arrive both from getLaunchUrl and as an appUrlOpen event.
+    const deliver = (address: string) => {
+      const now = Date.now()
+      if (address === last.address && now - last.at < REPEAT_WINDOW_MS) return
+      last = { address, at: now }
+      handler(address)
+    }
+    const listener = App.addListener('appUrlOpen', ({ url }) => {
+      void Browser.close().catch(() => {})
+      deliver(url)
+    })
+    void App.getLaunchUrl().then((launch) => {
+      if (launch?.url) deliver(launch.url)
+    })
+    return () => void listener.then((l) => l.remove())
+  },
+}

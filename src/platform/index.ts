@@ -1,6 +1,8 @@
+import { Capacitor } from '@capacitor/core'
+import { nativePlatform } from './native'
 import { webPlatform } from './web'
 
 export type { Platform } from './platform'
 
-/** The platform this build runs on. A native shell would pick its own here. */
-export const platform = webPlatform
+/** The platform this build runs on: the iOS app inside its Capacitor shell, or the browser. */
+export const platform = Capacitor.isNativePlatform() ? nativePlatform : webPlatform

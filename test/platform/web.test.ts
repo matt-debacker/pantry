@@ -7,6 +7,10 @@ afterEach(() => {
 })
 
 describe('webPlatform', () => {
+  it('keeps the web sign-in flow', () => {
+    expect(webPlatform.authFlow).toBe('implicit')
+  })
+
   it('builds auth return and invite links from the current address', () => {
     window.history.replaceState(null, '', '/inventory')
     expect(webPlatform.authReturnUrl()).toBe(`${window.location.origin}/inventory`)

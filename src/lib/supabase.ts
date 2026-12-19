@@ -1,3 +1,4 @@
+import { platform } from '../platform'
 import { createClient } from '@supabase/supabase-js'
 
 const url = import.meta.env.VITE_SUPABASE_URL
@@ -10,4 +11,6 @@ export const isSupabaseConfigured = Boolean(url && anonKey)
  * Shared Supabase client. Row-level security in Postgres scopes every query
  * to the signed-in user's household, so the browser talks to the database directly.
  */
-export const supabase = isSupabaseConfigured ? createClient(url, anonKey) : null
+export const supabase = isSupabaseConfigured
+  ? createClient(url, anonKey, { auth: { flowType: platform.authFlow } })
+  : null

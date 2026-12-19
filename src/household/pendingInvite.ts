@@ -1,18 +1,9 @@
 import { platform } from '../platform'
+import { inviteCodeFromPath } from '../platform/deepLink'
 
 const KEY = 'pantry.pendingInvite'
 
-/** The invite code in a `/join/<code>` path, or null for any other path. */
-export function inviteCodeFromPath(pathname: string): string | null {
-  const match = /^\/join\/([^/]+)\/?$/.exec(pathname)
-  if (!match) return null
-  try {
-    return decodeURIComponent(match[1])
-  } catch {
-    // A malformed escape such as %E0%A4%A: treat it as no invite rather than crash.
-    return null
-  }
-}
+export { inviteCodeFromPath }
 
 // Storage can be unavailable (private browsing, blocked cookies); the invite is then just lost.
 export function getPendingInvite(): string | null {
@@ -39,11 +30,16 @@ export function clearPendingInvite() {
 export function capturePendingInvite(): string | null {
   const code = inviteCodeFromPath(platform.launchPath())
   if (!code) return getPendingInvite()
+  savePendingInvite(code)
+  platform.resetLaunchPath()
+  return code
+}
+
+/** Remembers an invite code so it survives a sign-in, as when a link opens the app. */
+export function savePendingInvite(code: string) {
   try {
     platform.storage().setItem(KEY, code)
   } catch {
-    // Still handled for this visit below.
+    // Still handled for this visit by the caller.
   }
-  platform.resetLaunchPath()
-  return code
 }

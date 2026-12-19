@@ -16,13 +16,17 @@ The iOS app is the web app inside a [Capacitor](https://capacitorjs.com/) shell.
 
 Run `npm run ios:sync` again after every web change. The files in `ios/App/App/public` and `capacitor.config.json` are generated and ignored by git.
 
-## Supabase settings
+## Sign-in and invite links
 
-Sign-in links and invite links still point at the website until deep links are added (a later step in #16). Until then, sign in on the iOS app with the one-time code from the email, which the sign-in screen already supports. Google sign-in will not work in the iOS app until then.
+The app owns the address scheme `shelftotable://`.
+
+- **Sign-in:** email links and Google sign-in come back to `shelftotable://auth` with a one-time code (PKCE), which only works on the device that asked for it. In Supabase, **Authentication > URL Configuration > Redirect URLs**, add `shelftotable://auth`. Google opens in Safari's in-app browser, because Google blocks sign-in inside an app's web view.
+- **Invites:** `shelftotable://join/<code>` opens the join screen. The Share button in the app builds a website link from `VITE_PUBLIC_URL` (set it to the deployed address in `.env`), so people without the app can still open it.
+- **Email links on a phone:** the email link opens whichever app owns it. If the link opens Safari instead of the app, type the one-time code from the email.
 
 ## Not done yet
 
-- Deep links for sign-in and invites.
+- Universal links, so a tapped `https://` invite opens the app directly. They need the deployed web address, an `apple-app-site-association` file served from it, and your Apple Team ID.
 - Native push for the expiry digest. Web push does not work in the iOS app.
 - App icon and splash screen artwork (the Capacitor defaults are in place).
 - App Store listing and the first TestFlight build.
