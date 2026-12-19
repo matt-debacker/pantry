@@ -1,5 +1,10 @@
-import { amountToSave, cookSummary, formatDate, parseAmount } from '../../src/recipes/format'
-import type { Cook } from '../../src/recipes/types'
+import {
+  amountToSave,
+  cookSummary,
+  formatDate,
+  parseAmount,
+} from '@shelftotable/core/recipes/format'
+import type { Cook } from '@shelftotable/core/recipes/types'
 
 const cook = (cookedOn: string, rating: number | null): Cook => ({
   id: cookedOn,

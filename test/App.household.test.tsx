@@ -19,16 +19,16 @@ vi.mock('../src/lib/supabase', () => ({
   },
 }))
 
-vi.mock('../src/inventory/supabaseStore', async () => {
-  const { LocalInventoryStore } = await import('../src/inventory/store')
+vi.mock('@shelftotable/core/inventory/supabaseStore', async () => {
+  const { LocalInventoryStore } = await import('@shelftotable/core/inventory/store')
   return { SupabaseInventoryStore: LocalInventoryStore }
 })
 
-vi.mock('../src/household/householdClient', () => ({
+vi.mock('@shelftotable/core/household/householdClient', () => ({
   supabaseHouseholdClient: () => ({ current, create: vi.fn(), subscribe: () => () => {} }),
 }))
 
-vi.mock('../src/household/householdSettingsClient', () => ({
+vi.mock('@shelftotable/core/household/householdSettingsClient', () => ({
   supabaseHouseholdSettingsClient: () => ({
     members: vi.fn(async () => [{ userId: 'u1', displayName: 'Alex' }]),
     invites: vi.fn(async () => []),

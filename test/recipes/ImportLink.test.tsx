@@ -1,8 +1,8 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { LocalInventoryStore } from '../../src/inventory/store'
-import type { ImportResult } from '../../src/recipes/importClient'
-import { LocalRecipeStore } from '../../src/recipes/store'
+import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
+import type { ImportResult } from '@shelftotable/core/recipes/importClient'
+import { LocalRecipeStore } from '@shelftotable/core/recipes/store'
 import { ScreenWithAdd } from './ScreenWithAdd'
 
 const LINK = 'https://www.food.example/pancakes/'

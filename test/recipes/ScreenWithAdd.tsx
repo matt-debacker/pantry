@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import type { InventoryStore } from '../../src/inventory/store'
-import type { Unit } from '../../src/inventory/types'
+import type { InventoryStore } from '@shelftotable/core/inventory/store'
+import type { Unit } from '@shelftotable/core/inventory/types'
 import type { AddAction, AddRequest } from '../../src/nav/AddSheet'
-import type { ImportResult } from '../../src/recipes/importClient'
+import type { ImportResult } from '@shelftotable/core/recipes/importClient'
 import { RecipesScreen } from '../../src/recipes/RecipesScreen'
-import type { RecipeStore } from '../../src/recipes/store'
+import type { RecipeStore } from '@shelftotable/core/recipes/store'
 
 /** The Recipes screen with stand-ins for the Add sheet's New recipe and Import from link picks. */
 export function ScreenWithAdd({

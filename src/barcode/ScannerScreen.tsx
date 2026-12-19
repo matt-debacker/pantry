@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { normalizeBarcode, type GroceryFormat } from './barcode'
+import { normalizeBarcode, type GroceryFormat } from '@shelftotable/core/barcode/barcode'
 import { createDetector, type Detector } from './detector'
 
 interface Props {

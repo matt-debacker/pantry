@@ -1,27 +1,31 @@
+import { platform } from './platform'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabaseAuthClient, type AuthClient } from './auth/authClient'
 import { SignInScreen } from './auth/SignInScreen'
 import { HouseholdGate } from './household/HouseholdGate'
-import { supabaseHouseholdClient, type HouseholdClient } from './household/householdClient'
+import {
+  supabaseHouseholdClient,
+  type HouseholdClient,
+} from '@shelftotable/core/household/householdClient'
 import { HouseholdScreen } from './household/HouseholdScreen'
-import { supabaseHouseholdSettingsClient } from './household/householdSettingsClient'
-import { supabaseInviteClient } from './household/inviteClient'
+import { supabaseHouseholdSettingsClient } from '@shelftotable/core/household/householdSettingsClient'
+import { supabaseInviteClient } from '@shelftotable/core/household/inviteClient'
 import { DigestSettingsSection } from './digest/DigestSettingsSection'
-import { supabaseDigestClient } from './digest/digestClient'
+import { supabaseDigestClient } from '@shelftotable/core/digest/digestClient'
 import { JoinInviteScreen } from './household/JoinInviteScreen'
 import { capturePendingInvite, clearPendingInvite } from './household/pendingInvite'
 import { InventoryScreen } from './inventory/InventoryScreen'
-import { LocalInventoryStore, type InventoryStore } from './inventory/store'
-import { SupabaseInventoryStore } from './inventory/supabaseStore'
+import { LocalInventoryStore, type InventoryStore } from '@shelftotable/core/inventory/store'
+import { SupabaseInventoryStore } from '@shelftotable/core/inventory/supabaseStore'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { AddSheet, type AddAction, type AddRequest } from './nav/AddSheet'
 import { TabBar, type Tab } from './nav/TabBar'
-import type { Unit } from './inventory/types'
-import { importRecipeFromLink } from './recipes/importClient'
+import type { Unit } from '@shelftotable/core/inventory/types'
+import { importRecipeFromLink } from '@shelftotable/core/recipes/importClient'
 import { RecipesScreen } from './recipes/RecipesScreen'
-import { LocalRecipeStore, type RecipeStore } from './recipes/store'
-import { SupabaseRecipeStore } from './recipes/supabaseStore'
+import { LocalRecipeStore, type RecipeStore } from '@shelftotable/core/recipes/store'
+import { SupabaseRecipeStore } from '@shelftotable/core/recipes/supabaseStore'
 import { ShoppingScreen } from './shopping/ShoppingScreen'
 
 /**
@@ -153,13 +157,13 @@ export default function App({
 
   const activeStore = useMemo<InventoryStore | null>(() => {
     if (store) return store
-    if (!supabase) return new LocalInventoryStore()
+    if (!supabase) return new LocalInventoryStore(platform.storage())
     return userId ? new SupabaseInventoryStore(supabase) : null
   }, [store, userId])
 
   const activeRecipes = useMemo<RecipeStore | null>(() => {
     if (recipeStore) return recipeStore
-    if (store || !supabase) return new LocalRecipeStore()
+    if (store || !supabase) return new LocalRecipeStore(platform.storage())
     return userId ? new SupabaseRecipeStore(supabase) : null
   }, [recipeStore, store, userId])
 

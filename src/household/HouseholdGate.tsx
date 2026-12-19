@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { CreateHouseholdScreen } from './CreateHouseholdScreen'
 import { onAppFocus } from './onAppFocus'
-import type { Household, HouseholdClient } from './householdClient'
+import type { Household, HouseholdClient } from '@shelftotable/core/household/householdClient'
 
 type State =
   | { status: 'loading' }

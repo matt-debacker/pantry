@@ -1,4 +1,4 @@
-import { LocalInventoryStore } from '../../src/inventory/store'
+import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 
 async function stocked() {
   window.localStorage.clear()

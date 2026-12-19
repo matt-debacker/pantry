@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { vi } from 'vitest'
-import { supabaseDigestClient } from '../../src/digest/digestClient'
+import { supabaseDigestClient } from '@shelftotable/core/digest/digestClient'
 
 /** A chainable stand-in for the query builder that resolves to `result`. */
 function query(result: { data: unknown; error: unknown }) {

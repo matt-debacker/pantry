@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { BUILT_IN_UNITS } from '../../src/inventory/reference'
+import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
 import {
   availableCategories,
   combinedTotal,
@@ -15,7 +15,7 @@ import {
   toSections,
   urgentRows,
 } from '../../src/inventory/pantryView'
-import type { Location, PackContents, StockedBatch } from '../../src/inventory/types'
+import type { Location, PackContents, StockedBatch } from '@shelftotable/core/inventory/types'
 
 let n = 0
 function batch(

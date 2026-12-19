@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { sameLinkKey, type ImportFailure, type ImportResult } from './importClient'
-import type { Recipe, RecipeInput } from './types'
+import {
+  sameLinkKey,
+  type ImportFailure,
+  type ImportResult,
+} from '@shelftotable/core/recipes/importClient'
+import type { Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
 
 const FAILURE_MESSAGES: Record<ImportFailure, string> = {
   invalid_url: "That doesn't look like a web link. Paste the full address, starting with https://.",

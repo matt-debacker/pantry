@@ -1,4 +1,4 @@
-import type { Unit } from './types'
+import type { Unit } from '@shelftotable/core/inventory/types'
 
 /** The pack field's raw values; an empty amount means the product has no pack. */
 export interface PackDraft {

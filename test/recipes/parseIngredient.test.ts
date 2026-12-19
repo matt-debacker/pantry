@@ -1,5 +1,5 @@
-import { BUILT_IN_UNITS } from '../../src/inventory/reference'
-import { parseIngredientLine } from '../../src/recipes/parseIngredient'
+import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
+import { parseIngredientLine } from '@shelftotable/core/recipes/parseIngredient'
 
 const parse = (line: string) => parseIngredientLine(line, BUILT_IN_UNITS)
 

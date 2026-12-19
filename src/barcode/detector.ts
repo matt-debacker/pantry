@@ -1,5 +1,5 @@
 import type { ReaderOptions, ReadResult } from 'zxing-wasm/reader'
-import type { GroceryFormat } from './barcode'
+import type { GroceryFormat } from '@shelftotable/core/barcode/barcode'
 
 export const GROCERY_FORMATS: GroceryFormat[] = ['ean_13', 'ean_8', 'upc_a', 'upc_e']
 

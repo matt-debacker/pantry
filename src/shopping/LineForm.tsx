@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import type { Unit } from '../inventory/types'
-import { amountToSave } from '../recipes/format'
-import type { ShoppingItemChange } from '../recipes/types'
+import type { Unit } from '@shelftotable/core/inventory/types'
+import { amountToSave } from '@shelftotable/core/recipes/format'
+import type { ShoppingItemChange } from '@shelftotable/core/recipes/types'
 import { UnitSelect } from '../recipes/UnitSelect'
-import type { ShoppingLine } from './lines'
+import type { ShoppingLine } from '@shelftotable/core/shopping/lines'
 
 /**
  * Edits a shopping list line: one name and unit, and an amount for each recipe on a merged line

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { SupabaseRecipeStore } from '../../src/recipes/supabaseStore'
+import { SupabaseRecipeStore } from '@shelftotable/core/recipes/supabaseStore'
 
 /** A chainable stand-in for the query builder that resolves to `result`. */
 function query(result: { data: unknown; error: unknown }) {

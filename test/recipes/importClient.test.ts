@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { BUILT_IN_UNITS } from '../../src/inventory/reference'
-import { importRecipeFromLink, sameLinkKey } from '../../src/recipes/importClient'
+import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
+import { importRecipeFromLink, sameLinkKey } from '@shelftotable/core/recipes/importClient'
 
 const clientReturning = (result: { data: unknown; error: unknown }) => {
   const invoke = vi.fn(async () => result)

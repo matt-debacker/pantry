@@ -5,7 +5,7 @@ import {
   subscribeThisBrowser,
   type PushSupport,
 } from './browserPush'
-import type { DigestClient, DigestSettings } from './digestClient'
+import type { DigestClient, DigestSettings } from '@shelftotable/core/digest/digestClient'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 

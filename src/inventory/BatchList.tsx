@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { describeExpiry, expiryStatus, shortExpiry } from './dates'
+import { describeExpiry, expiryStatus, shortExpiry } from '@shelftotable/core/inventory/dates'
 import { Icon } from '../ui/icons'
 import { LOCATION_ICONS } from './locationIcons'
 import { BatchRow } from './BatchRow'
@@ -18,7 +18,12 @@ import {
   type Filters,
   type SortKey,
 } from './pantryView'
-import { LOCATION_LABELS, LOCATIONS, type StockedBatch, type Unit } from './types'
+import {
+  LOCATION_LABELS,
+  LOCATIONS,
+  type StockedBatch,
+  type Unit,
+} from '@shelftotable/core/inventory/types'
 
 type Item = StockedBatch
 

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { toISODate } from '../inventory/dates'
-import type { CookInput } from './types'
+import { toISODate } from '@shelftotable/core/inventory/dates'
+import type { CookInput } from '@shelftotable/core/recipes/types'
 
 interface Props {
   recipeId: string

@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import type { InventoryStore } from '../inventory/store'
+import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import { useInventory } from '../inventory/useInventory'
 import type { AddRequest } from '../nav/AddSheet'
-import { checkRecipe, missingItems } from '../recipes/stock'
-import type { RecipeStore } from '../recipes/store'
-import type { Recipe } from '../recipes/types'
+import { checkRecipe, missingItems } from '@shelftotable/core/recipes/stock'
+import type { RecipeStore } from '@shelftotable/core/recipes/store'
+import type { Recipe } from '@shelftotable/core/recipes/types'
 import { useRecipes } from '../recipes/useRecipes'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 import { Sheet } from '../ui/Sheet'
 import { LineForm } from './LineForm'
 import { StockLine } from './StockLine'
-import { addedText, lineText, shoppingLines, type ShoppingLine } from './lines'
+import {
+  addedText,
+  lineText,
+  shoppingLines,
+  type ShoppingLine,
+} from '@shelftotable/core/shopping/lines'
 
 /** How long a status message stays up. */
 const STATUS_MS = 5000

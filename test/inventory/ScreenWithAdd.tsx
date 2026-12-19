@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { InventoryScreen } from '../../src/inventory/InventoryScreen'
-import type { InventoryStore } from '../../src/inventory/store'
+import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type { AddRequest } from '../../src/nav/AddSheet'
 
 /** The Pantry screen with stand-ins for the Add sheet's Add item and Scan barcode picks. */

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { NotificationsBlockedError, type PushSupport } from '../../src/digest/browserPush'
 import { DigestSettingsSection } from '../../src/digest/DigestSettingsSection'
-import type { DigestClient, DigestSettings } from '../../src/digest/digestClient'
+import type { DigestClient, DigestSettings } from '@shelftotable/core/digest/digestClient'
 
 const browser = vi.hoisted(() => ({
   subscribed: false,

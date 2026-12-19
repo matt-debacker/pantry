@@ -1,9 +1,9 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { BUILT_IN_UNITS } from '../../src/inventory/reference'
-import { LocalInventoryStore } from '../../src/inventory/store'
+import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
+import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import { RecipeView } from '../../src/recipes/RecipeView'
-import type { Cook, CookInput, CookUse, Recipe } from '../../src/recipes/types'
+import type { Cook, CookInput, CookUse, Recipe } from '@shelftotable/core/recipes/types'
 
 const recipe: Recipe = {
   id: 'r1',

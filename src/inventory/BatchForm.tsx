@@ -1,9 +1,9 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { defaultExpiryDate } from './dates'
+import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { PackField, type PackDraft } from './PackField'
 import { LOCATION_ICONS } from './locationIcons'
 import { Icon } from '../ui/icons'
-import { UNIT_GROUPS, unitFactor, usEquivalent } from './reference'
+import { UNIT_GROUPS, unitFactor, usEquivalent } from '@shelftotable/core/inventory/reference'
 import {
   LOCATION_LABELS,
   LOCATIONS,
@@ -11,7 +11,7 @@ import {
   type PackContents,
   type Product,
   type Reference,
-} from './types'
+} from '@shelftotable/core/inventory/types'
 import { findProduct, type ScanDetails, type StockForm } from './useInventory'
 
 /** What a scan filled in. Every field can still be changed before saving. */

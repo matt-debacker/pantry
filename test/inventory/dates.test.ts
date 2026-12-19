@@ -6,8 +6,8 @@ import {
   expiryStatus,
   shortExpiry,
   subtractQuantity,
-} from '../../src/inventory/dates'
-import type { StockedBatch } from '../../src/inventory/types'
+} from '@shelftotable/core/inventory/dates'
+import type { StockedBatch } from '@shelftotable/core/inventory/types'
 
 const today = new Date(2026, 11, 6) // Dec 6, 2026
 

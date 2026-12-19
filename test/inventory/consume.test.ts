@@ -1,6 +1,6 @@
-import { planConsumption, planProductUse } from '../../src/inventory/consume'
-import { BUILT_IN_UNITS } from '../../src/inventory/reference'
-import type { Product, StockedBatch } from '../../src/inventory/types'
+import { planConsumption, planProductUse } from '@shelftotable/core/inventory/consume'
+import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
+import type { Product, StockedBatch } from '@shelftotable/core/inventory/types'
 
 const flour: Product = {
   id: 'flour',

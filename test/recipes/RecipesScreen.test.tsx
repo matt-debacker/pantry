@@ -1,8 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { LocalInventoryStore } from '../../src/inventory/store'
+import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import { ScreenWithAdd } from './ScreenWithAdd'
-import { LocalRecipeStore, type RecipeStore } from '../../src/recipes/store'
+import { LocalRecipeStore, type RecipeStore } from '@shelftotable/core/recipes/store'
 
 function setup() {
   window.localStorage.clear()

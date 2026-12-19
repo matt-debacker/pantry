@@ -3,7 +3,7 @@ import {
   parsePack,
   lookupOpenFoodFacts,
   LookupUnavailableError,
-} from '../../src/barcode/openFoodFacts'
+} from '@shelftotable/core/barcode/openFoodFacts'
 
 const respond = (status: number, body: unknown) =>
   vi

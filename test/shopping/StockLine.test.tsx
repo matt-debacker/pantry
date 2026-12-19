@@ -1,9 +1,9 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { defaultExpiryDate } from '../../src/inventory/dates'
-import { LocalInventoryStore } from '../../src/inventory/store'
-import { LocalRecipeStore } from '../../src/recipes/store'
-import type { ShoppingItemInput } from '../../src/recipes/types'
+import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
+import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
+import { LocalRecipeStore } from '@shelftotable/core/recipes/store'
+import type { ShoppingItemInput } from '@shelftotable/core/recipes/types'
 import { ShoppingScreen } from '../../src/shopping/ShoppingScreen'
 
 // The real scanner needs a camera; this one "scans" a code nobody knows.
