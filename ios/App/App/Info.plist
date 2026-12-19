@@ -12,6 +12,17 @@
 	<string>Shelf To Table uses the camera to scan barcodes and to photograph recipes.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Shelf To Table can read a photo of a recipe from your library.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.mattdebacker.shelftotable</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>shelftotable</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

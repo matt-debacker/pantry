@@ -11,5 +11,6 @@ export const webPlatform: Platform = {
     // iPadOS reports itself as a Mac, but Macs have no touch screen.
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1),
+  onOpenUrl: () => () => {},
   isInstalled: () => window.matchMedia?.('(display-mode: standalone)').matches ?? false,
 }

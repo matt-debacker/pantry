@@ -1,4 +1,5 @@
 import { platform } from './platform'
+import { handleDeepLink } from './platform/handleDeepLink'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabaseAuthClient, type AuthClient } from './auth/authClient'
@@ -14,7 +15,11 @@ import { supabaseInviteClient } from '@shelftotable/core/household/inviteClient'
 import { DigestSettingsSection } from './digest/DigestSettingsSection'
 import { supabaseDigestClient } from '@shelftotable/core/digest/digestClient'
 import { JoinInviteScreen } from './household/JoinInviteScreen'
-import { capturePendingInvite, clearPendingInvite } from './household/pendingInvite'
+import {
+  capturePendingInvite,
+  clearPendingInvite,
+  savePendingInvite,
+} from './household/pendingInvite'
 import { InventoryScreen } from './inventory/InventoryScreen'
 import { LocalInventoryStore, type InventoryStore } from '@shelftotable/core/inventory/store'
 import { SupabaseInventoryStore } from '@shelftotable/core/inventory/supabaseStore'
@@ -136,6 +141,18 @@ export default function App({
     return () => data.subscription.unsubscribe()
   }, [store])
 
+  // The iOS app is opened by sign-in links and invite links; the web never gets any.
+  const [linkError, setLinkError] = useState<string | null>(null)
+  useEffect(() => {
+    if (store) return
+    return platform.onOpenUrl((address) => {
+      void handleDeepLink(address, supabase?.auth ?? null, (code) => {
+        savePendingInvite(code)
+        setPendingInvite(code)
+      }).then(setLinkError)
+    })
+  }, [store])
+
   const auth = useMemo<AuthClient | null>(
     () => (supabase ? supabaseAuthClient(supabase) : null),
     [],
@@ -186,6 +203,11 @@ export default function App({
 
   return (
     <main className="app">
+      {linkError && (
+        <p role="alert" className="error">
+          {linkError}
+        </p>
+      )}
       {!isSupabaseConfigured && !store && (
         <p role="status" className="notice">
           Supabase is not configured, so items are saved in this browser only. Copy{' '}

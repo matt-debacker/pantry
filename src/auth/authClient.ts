@@ -37,12 +37,16 @@ export function supabaseAuthClient(client: SupabaseClient): AuthClient {
       check(await client.auth.verifyOtp({ email, token: code, type: 'email' }))
     },
     async signInWithGoogle() {
-      check(
-        await client.auth.signInWithOAuth({
-          provider: 'google',
-          options: { redirectTo: returnUrl() },
-        }),
-      )
+      // Where the page can't replace this one (the iOS app), take its address and open it elsewhere.
+      const openElsewhere = platform.openAuthPage
+      const result = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: openElsewhere
+          ? { redirectTo: returnUrl(), skipBrowserRedirect: true }
+          : { redirectTo: returnUrl() },
+      })
+      check(result)
+      if (openElsewhere && result.data?.url) await openElsewhere(result.data.url)
     },
     async signOut() {
       check(await client.auth.signOut())
