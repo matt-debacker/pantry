@@ -20,7 +20,7 @@ Run `npm run ios:sync` again after every web change. The files in `ios/App/App/p
 
 The app owns the address scheme `shelftotable://`.
 
-- **Sign-in:** email links and Google sign-in come back to `shelftotable://auth`. In Supabase, **Authentication > URL Configuration > Redirect URLs**, add `shelftotable://auth`. Google opens in Safari's in-app browser, because Google blocks sign-in inside an app's web view.
+- **Sign-in:** email links and Google sign-in come back to `shelftotable://auth` with a one-time code (PKCE), which only works on the device that asked for it. In Supabase, **Authentication > URL Configuration > Redirect URLs**, add `shelftotable://auth`. Google opens in Safari's in-app browser, because Google blocks sign-in inside an app's web view.
 - **Invites:** `shelftotable://join/<code>` opens the join screen. The Share button in the app builds a website link from `VITE_PUBLIC_URL` (set it to the deployed address in `.env`), so people without the app can still open it.
 - **Email links on a phone:** the email link opens whichever app owns it. If the link opens Safari instead of the app, type the one-time code from the email.
 

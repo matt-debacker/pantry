@@ -203,7 +203,7 @@ export default function App({
 
   return (
     <main className="app">
-      {linkError && (
+      {linkError && !session && (
         <p role="alert" className="error">
           {linkError}
         </p>

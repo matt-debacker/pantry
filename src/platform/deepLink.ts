@@ -15,15 +15,16 @@ export function inviteCodeFromPath(pathname: string): string | null {
 
 /** What an address that opened the app asks for. */
 export type DeepLink =
-  | { kind: 'session'; accessToken: string; refreshToken: string }
   | { kind: 'code'; code: string }
   | { kind: 'join'; code: string }
   | { kind: 'error'; message: string }
 
 /**
  * Reads an address that opened the iOS app:
- * - `shelftotable://auth#access_token=…&refresh_token=…` or `shelftotable://auth?code=…`,
- *   where Supabase sends people back after an email link or Google sign-in.
+ * - `shelftotable://auth?code=…`, where Supabase sends people back after an email link or
+ *   Google sign-in. Only this code is accepted, never tokens in the address: the app asks for
+ *   PKCE, so a code only works on the device that started the sign-in, and a crafted link
+ *   can't sign someone into another person's account.
  * - `shelftotable://join/<code>` or `https://…/join/<code>`, an invite.
  * Returns null for anything else.
  */
@@ -49,14 +50,14 @@ export function parseDeepLink(address: string): DeepLink | null {
   return null
 }
 
+const UNSUPPORTED_LINK = 'That sign-in link is not supported. Send a new email and try again.'
+
 function parseAuth(url: URL): DeepLink | null {
   const fragment = new URLSearchParams(url.hash.replace(/^#/, ''))
   const get = (name: string) => fragment.get(name) ?? url.searchParams.get(name)
   const error = get('error_description') ?? get('error')
   if (error) return { kind: 'error', message: error }
-  const accessToken = fragment.get('access_token')
-  const refreshToken = fragment.get('refresh_token')
-  if (accessToken && refreshToken) return { kind: 'session', accessToken, refreshToken }
+  if (fragment.get('access_token')) return { kind: 'error', message: UNSUPPORTED_LINK }
   const code = url.searchParams.get('code')
   return code ? { kind: 'code', code } : null
 }

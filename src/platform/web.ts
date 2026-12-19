@@ -2,6 +2,7 @@ import type { Platform } from './platform'
 
 /** The browser and home-screen web app. Every call reads the browser fresh, so tests can change it. */
 export const webPlatform: Platform = {
+  authFlow: 'implicit',
   authReturnUrl: () => window.location.origin + window.location.pathname,
   inviteLink: (code) => `${window.location.origin}/join/${code}`,
   launchPath: () => window.location.pathname,

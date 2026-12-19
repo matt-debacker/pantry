@@ -3,14 +3,10 @@ import { handleDeepLink } from '../../src/platform/handleDeepLink'
 import { vi } from 'vitest'
 
 describe('parseDeepLink', () => {
-  it('reads the tokens Supabase puts after the # on an email link', () => {
+  it('refuses tokens in the address, which a crafted link could use to sign someone in as another person', () => {
     expect(
       parseDeepLink('shelftotable://auth#access_token=a1&refresh_token=r1&type=magiclink'),
-    ).toEqual({
-      kind: 'session',
-      accessToken: 'a1',
-      refreshToken: 'r1',
-    })
+    ).toEqual({ kind: 'error', message: expect.stringMatching(/not supported/) })
   })
 
   it('reads a sign-in code from the query', () => {
@@ -39,19 +35,7 @@ describe('parseDeepLink', () => {
 describe('handleDeepLink', () => {
   const ok: { error: unknown } = { error: null }
   const fakeAuth = () => ({
-    setSession: vi.fn(async () => ok),
     exchangeCodeForSession: vi.fn(async () => ok),
-  })
-
-  it('finishes a sign-in with the link tokens', async () => {
-    const auth = fakeAuth()
-    const result = await handleDeepLink(
-      'shelftotable://auth#access_token=a&refresh_token=r',
-      auth,
-      vi.fn(),
-    )
-    expect(auth.setSession).toHaveBeenCalledWith({ access_token: 'a', refresh_token: 'r' })
-    expect(result).toBeNull()
   })
 
   it('exchanges a sign-in code', async () => {
@@ -60,14 +44,10 @@ describe('handleDeepLink', () => {
     expect(auth.exchangeCodeForSession).toHaveBeenCalledWith('abc')
   })
 
-  it('says so when Supabase rejects the link', async () => {
+  it('says so when Supabase rejects the code', async () => {
     const auth = fakeAuth()
-    auth.setSession.mockResolvedValue({ error: new Error('bad') })
-    const result = await handleDeepLink(
-      'shelftotable://auth#access_token=a&refresh_token=r',
-      auth,
-      vi.fn(),
-    )
+    auth.exchangeCodeForSession.mockResolvedValue({ error: new Error('bad') })
+    const result = await handleDeepLink('shelftotable://auth?code=abc', auth, vi.fn())
     expect(result).toMatch(/did not work/)
   })
 

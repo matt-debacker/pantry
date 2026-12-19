@@ -4,6 +4,9 @@ import { APP_SCHEME } from './deepLink'
 import type { Platform } from './platform'
 import { webPlatform } from './web'
 
+/** The same address twice this fast is one tap, not two. */
+const REPEAT_WINDOW_MS = 3000
+
 const publicUrl = (import.meta.env.VITE_PUBLIC_URL ?? '').replace(/\/+$/, '')
 
 /**
@@ -13,6 +16,7 @@ const publicUrl = (import.meta.env.VITE_PUBLIC_URL ?? '').replace(/\/+$/, '')
  */
 export const nativePlatform: Platform = {
   ...webPlatform,
+  authFlow: 'pkce',
   authReturnUrl: () => `${APP_SCHEME}://auth`,
   inviteLink: (code) => (publicUrl ? `${publicUrl}/join/${code}` : `${APP_SCHEME}://join/${code}`),
   launchPath: () => '/',
@@ -21,12 +25,20 @@ export const nativePlatform: Platform = {
   // Google blocks sign-in inside an app's web view, so it opens in Safari's in-app browser.
   openAuthPage: (url) => Browser.open({ url }),
   onOpenUrl(handler) {
+    // The launch address can arrive both from getLaunchUrl and as an appUrlOpen event.
+    let last = { address: '', at: 0 }
+    const deliver = (address: string) => {
+      const now = Date.now()
+      if (address === last.address && now - last.at < REPEAT_WINDOW_MS) return
+      last = { address, at: now }
+      handler(address)
+    }
     const listener = App.addListener('appUrlOpen', ({ url }) => {
       void Browser.close().catch(() => {})
-      handler(url)
+      deliver(url)
     })
     void App.getLaunchUrl().then((launch) => {
-      if (launch?.url) handler(launch.url)
+      if (launch?.url) deliver(launch.url)
     })
     return () => void listener.then((l) => l.remove())
   },

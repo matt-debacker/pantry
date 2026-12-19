@@ -4,6 +4,8 @@
  * screens and logic never touch `window`, `localStorage` or `navigator` for these.
  */
 export interface Platform {
+  /** How Supabase hands a sign-in back: `pkce` (a one-time code, needed where links open from outside) or `implicit`. */
+  authFlow: 'implicit' | 'pkce'
   /** Where people land after an email link or Google sign-in. */
   authReturnUrl(): string
   /** The address a household member opens to join with an invite code. */

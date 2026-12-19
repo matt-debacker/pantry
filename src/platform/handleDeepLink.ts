@@ -1,8 +1,7 @@
 import { parseDeepLink } from './deepLink'
 
-/** The two Supabase calls that finish a sign-in from a link. */
+/** The Supabase call that finishes a sign-in from a link. */
 export interface SessionAuth {
-  setSession(tokens: { access_token: string; refresh_token: string }): Promise<{ error: unknown }>
   exchangeCodeForSession(code: string): Promise<{ error: unknown }>
 }
 
@@ -23,14 +22,6 @@ export async function handleDeepLink(
       return null
     case 'error':
       return link.message
-    case 'session': {
-      if (!auth) return null
-      const { error } = await auth.setSession({
-        access_token: link.accessToken,
-        refresh_token: link.refreshToken,
-      })
-      return error ? 'That sign-in link did not work. Send a new email and try again.' : null
-    }
     case 'code': {
       if (!auth) return null
       const { error } = await auth.exchangeCodeForSession(link.code)
