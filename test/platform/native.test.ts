@@ -13,6 +13,10 @@ const mocks = vi.hoisted(() => {
     fire: (url: string) => urlListener({ url }),
     close: vi.fn(async () => {}),
     open: vi.fn(async (_options: { url: string }) => {}),
+    push: {
+      permission: 'granted',
+      handlers: {} as Record<string, (event: never) => void>,
+    },
   }
 })
 
@@ -23,6 +27,18 @@ vi.mock('@capacitor/app', () => ({
   },
 }))
 vi.mock('@capacitor/browser', () => ({ Browser: { close: mocks.close, open: mocks.open } }))
+
+vi.mock('@capacitor/push-notifications', () => ({
+  PushNotifications: {
+    requestPermissions: async () => ({ receive: mocks.push.permission }),
+    checkPermissions: async () => ({ receive: mocks.push.permission }),
+    addListener: async (name: string, cb: (event: never) => void) => {
+      mocks.push.handlers[name] = cb
+      return { remove: async () => {} }
+    },
+    register: async () => mocks.push.handlers.registration?.({ value: 'device-token' } as never),
+  },
+}))
 
 import { nativePlatform } from '../../src/platform/native'
 
@@ -70,5 +86,17 @@ describe('nativePlatform', () => {
     stop()
     await settle()
     expect(mocks.remove).toHaveBeenCalled()
+  })
+
+  it('registers for push and returns the device token', async () => {
+    mocks.push.permission = 'granted'
+    expect(await nativePlatform.nativePush?.register()).toBe('device-token')
+    expect(await nativePlatform.nativePush?.isEnabled()).toBe(true)
+  })
+
+  it('says so when notifications are not allowed', async () => {
+    mocks.push.permission = 'denied'
+    await expect(nativePlatform.nativePush?.register()).rejects.toThrow(/blocked/)
+    expect(await nativePlatform.nativePush?.isEnabled()).toBe(false)
   })
 })

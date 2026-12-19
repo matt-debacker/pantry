@@ -52,4 +52,12 @@ describe('supabaseDigestClient', () => {
     ).savePushSubscription(subscription)
     expect(rpc).toHaveBeenCalledWith('save_push_subscription', subscription)
   })
+
+  it('saves an iPhone push token through the function', async () => {
+    const rpc = vi.fn(async () => ({ data: null, error: null }))
+    await supabaseDigestClient(clientWith(query({ data: null, error: null }), rpc)).saveDeviceToken(
+      'abc123',
+    )
+    expect(rpc).toHaveBeenCalledWith('save_device_token', { token: 'abc123' })
+  })
 })

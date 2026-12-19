@@ -24,9 +24,12 @@ The app owns the address scheme `shelftotable://`.
 - **Invites:** `shelftotable://join/<code>` opens the join screen. The Share button in the app builds a website link from `VITE_PUBLIC_URL` (set it to the deployed address in `.env`), so people without the app can still open it.
 - **Email links on a phone:** the email link opens whichever app owns it. If the link opens Safari instead of the app, type the one-time code from the email.
 
+## Notifications
+
+Web push does not work in the iOS app, so the app registers with Apple's push service and the `expiry-digest` function sends to that token. The project already has the Push Notifications entitlement (`ios/App/App/App.entitlements`). In Xcode, check **Signing & Capabilities** shows **Push Notifications** after you pick your team. Set up the APNs key and secrets as described in `docs/supabase-setup.md` ("iPhone app notifications"). Push does not work in the simulator, so test on an iPhone.
+
 ## Not done yet
 
 - Universal links, so a tapped `https://` invite opens the app directly. They need the deployed web address, an `apple-app-site-association` file served from it, and your Apple Team ID.
-- Native push for the expiry digest. Web push does not work in the iOS app.
 - App icon and splash screen artwork (the Capacitor defaults are in place).
 - App Store listing and the first TestFlight build.

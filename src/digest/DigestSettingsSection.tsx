@@ -1,3 +1,4 @@
+import { platform } from '../platform'
 import { useEffect, useState } from 'react'
 import {
   isThisBrowserSubscribed,
@@ -77,7 +78,8 @@ export function DigestSettingsSection({
   }
 
   async function subscribeHere() {
-    await client.savePushSubscription(await subscribeThisBrowser())
+    if (platform.nativePush) await client.saveDeviceToken(await platform.nativePush.register())
+    else await client.savePushSubscription(await subscribeThisBrowser())
     setSubscribedHere(true)
   }
 

@@ -23,6 +23,8 @@ export interface DigestClient {
   save(settings: DigestSettings): Promise<void>
   /** Remembers this browser for the digest, taking it over from anyone else who used it. */
   savePushSubscription(subscription: BrowserPushSubscription): Promise<void>
+  /** Remembers this phone (the iOS app's push token) for the digest, taking it over from anyone else who used it. */
+  saveDeviceToken(token: string): Promise<void>
 }
 
 export function supabaseDigestClient(client: SupabaseClient): DigestClient {
@@ -44,6 +46,9 @@ export function supabaseDigestClient(client: SupabaseClient): DigestClient {
     },
     async savePushSubscription({ endpoint, p256dh, auth }) {
       unwrap(await client.rpc('save_push_subscription', { endpoint, p256dh, auth }))
+    },
+    async saveDeviceToken(token) {
+      unwrap(await client.rpc('save_device_token', { token }))
     },
   }
 }

@@ -73,7 +73,7 @@ The `expiry-digest` function (`supabase/functions/expiry-digest/`) sends each me
 
 1. **Make the push keys** (once). In Terminal on your Mac, in the repo folder, run `npm run vapid-keys`. It prints `VAPID_PUBLIC_KEY=…` and `VAPID_PRIVATE_KEY=…`. Keep the private key out of chat and commits. If the keys are ever replaced, every member has to turn notifications on again.
 2. **Add the secrets.** In the dashboard, open **Edge Functions > Secrets** and add `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` with those values. Optionally add `VAPID_SUBJECT`, a `mailto:` address or `https://` link push services can use to contact you; it defaults to the repo's GitHub page. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by Supabase.
-3. **Deploy it.** Open **Edge Functions > Deploy a new function > Via Editor**, name it `expiry-digest`, add `index.ts`, `handler.ts`, `message.ts` and `vapid.ts` from the folder with the same names, then **Deploy function**. (CLI: `supabase functions deploy expiry-digest`.)
+3. **Deploy it.** Open **Edge Functions > Deploy a new function > Via Editor**, name it `expiry-digest`, add `index.ts`, `handler.ts`, `message.ts`, `vapid.ts` and `apns.ts` from the folder with the same names, then **Deploy function**. (CLI: `supabase functions deploy expiry-digest`.)
 4. **Schedule it.** In **SQL Editor**, run this with your project's URL and anon (publishable) key, the same values as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local`:
 
    ```sql
@@ -91,6 +91,17 @@ The `expiry-digest` function (`supabase/functions/expiry-digest/`) sends each me
    ```
 
    To check it: `select * from net._http_response order by created desc limit 5;` shows each run's answer, such as `{"members":1,"sent":1,"failed":0,"removed":0,"retrying":0,"noBrowser":0,"skipped":0}`. If the answers are `401`, open the function's **Details** and turn off **Verify JWT**; that is safe here, because a call only sends digests that are already due. To stop the schedule: `select cron.unschedule('expiry-digest');`.
+
+### iPhone app notifications (optional)
+
+The iOS app gets the digest through Apple's push service instead of web push. Skip this if you only use the website.
+
+1. **Run the migration** `supabase/migrations/20261219000000_device_tokens.sql` (it adds the `device_tokens` table and `save_device_token` function), the same way as the other migrations.
+2. **Make an APNs key.** In [Apple Developer > Certificates, Identifiers & Profiles > Keys](https://developer.apple.com/account/resources/authkeys/list), create a key with **Apple Push Notifications service (APNs)** enabled and download the `.p8` file (Apple only lets you download it once). Note its **Key ID** and your **Team ID** (Membership details).
+3. **Add the secrets** in **Edge Functions > Secrets**: `APNS_KEY_P8` (the whole contents of the `.p8` file), `APNS_KEY_ID`, `APNS_TEAM_ID`, and optionally `APNS_BUNDLE_ID` (defaults to `com.mattdebacker.shelftotable`). One key works for development, TestFlight and App Store builds.
+4. **Redeploy `expiry-digest`** with the new `apns.ts` file and the updated `index.ts` and `handler.ts`.
+
+Without the APNs secrets the function still sends web push and leaves iPhone tokens alone.
 
 The web app needs the same public key as `VITE_VAPID_PUBLIC_KEY` in `.env.local` (and in the host's environment variables) so browsers can subscribe.
 

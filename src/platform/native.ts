@@ -1,5 +1,6 @@
 import { App } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
+import { PushNotifications } from '@capacitor/push-notifications'
 import { APP_SCHEME } from './deepLink'
 import type { Platform } from './platform'
 import { webPlatform } from './web'
@@ -43,5 +44,31 @@ export const nativePlatform: Platform = {
       if (launch?.url) deliver(launch.url)
     })
     return () => void listener.then((l) => l.remove())
+  },
+  nativePush: {
+    async register() {
+      const permission = await PushNotifications.requestPermissions()
+      if (permission.receive !== 'granted') {
+        throw new Error(
+          'Notifications are blocked for Shelf To Table. Allow them in Settings, then try again.',
+        )
+      }
+      return new Promise<string>((resolve, reject) => {
+        const listeners = [
+          PushNotifications.addListener('registration', ({ value }) => done(() => resolve(value))),
+          PushNotifications.addListener('registrationError', ({ error }) =>
+            done(() => reject(new Error(error || 'Could not turn on notifications'))),
+          ),
+        ]
+        const done = (finish: () => void) => {
+          for (const listener of listeners) void listener.then((l) => l.remove())
+          finish()
+        }
+        void PushNotifications.register()
+      })
+    },
+    async isEnabled() {
+      return (await PushNotifications.checkPermissions()).receive === 'granted'
+    },
   },
 }
