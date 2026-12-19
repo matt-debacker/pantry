@@ -122,6 +122,7 @@ describe('SupabaseInventoryStore subscribe', () => {
   it('subscribes on its own channel each time', () => {
     const channel = { on: vi.fn(), subscribe: vi.fn() }
     channel.on.mockReturnValue(channel)
+    channel.subscribe.mockReturnValue(channel)
     const client = { channel: vi.fn(() => channel), removeChannel: vi.fn() }
     const store = new SupabaseInventoryStore(client as unknown as SupabaseClient)
 
