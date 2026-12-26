@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { onAppFocus } from './onAppFocus'
+import { errorText } from '../lib/errorText'
 
 /** How long to gather live sync events, which come one per changed row, into one reload. */
 const RELOAD_DELAY_MS = 250
-
-const message = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong')
 
 /**
  * Loads a store's data and keeps it in step with other devices: it loads again after each change
@@ -42,7 +41,7 @@ export function useStoreData<T>(
         (err: unknown) => {
           if (request < shown.current) return
           // Nobody asked for a background load, so a failed one keeps the last good screen.
-          if (!background || !loaded.current) setLoadError(message(err))
+          if (!background || !loaded.current) setLoadError(errorText(err))
           setLoading(false)
         },
       )
@@ -82,7 +81,7 @@ export function useStoreData<T>(
       } catch (err) {
         // Reload so the screen shows the current data, which may have changed under the person.
         await reload()
-        setChangeError(message(err))
+        setChangeError(errorText(err))
         return false
       }
     },

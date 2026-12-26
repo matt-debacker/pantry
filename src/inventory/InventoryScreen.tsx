@@ -7,6 +7,7 @@ import { BatchList } from './BatchList'
 import type { StockedBatch } from '@shelftotable/core/inventory/types'
 import { useHouseholdData } from '../household/useHouseholdData'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
+import { ErrorMessage } from '../ui/ErrorMessage'
 
 type View =
   | { name: 'list' }
@@ -38,11 +39,7 @@ export function InventoryScreen({
     [reference],
   )
 
-  const errorLine = error && (
-    <p role="alert" className="error">
-      {error}
-    </p>
-  )
+  const errorLine = <ErrorMessage>{error}</ErrorMessage>
 
   if (loading || !reference) {
     return <LoadingOrRetry loading={loading} error={errorLine} onRetry={inventory.retry} />

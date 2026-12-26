@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { monogram, tintFor } from '@shelftotable/core/recipes/look'
 import { rankReason, type StockPlan } from '@shelftotable/core/recipes/rank'
 import type { ShoppingItem, ShoppingItemInput } from '@shelftotable/core/recipes/types'
 import { addedText, notYetListed } from '@shelftotable/core/shopping/lines'
+import { useOneAtATime } from '../ui/useOneAtATime'
 
 export interface CookCard {
   id: string
@@ -23,23 +24,14 @@ interface Props {
 /** Things to cook, each with what it uses up, what to buy, and a button to list what's missing. */
 export function CookCards({ cards, shoppingList, onOpen, onAddToList }: Props) {
   const [status, setStatus] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  // Blocks a second tap that lands before the disabled button renders.
-  const adding = useRef(false)
+  const { busy, run } = useOneAtATime()
 
-  async function addMissing({ title, plan }: CookCard) {
-    if (adding.current) return
-    adding.current = true
-    setBusy(true)
-    setStatus(null)
-    try {
+  const addMissing = ({ title, plan }: CookCard) =>
+    run(async () => {
+      setStatus(null)
       const added = await onAddToList(plan.toBuy)
       if (added !== null) setStatus(`${title}: ${addedText(added)}`)
-    } finally {
-      adding.current = false
-      setBusy(false)
-    }
-  }
+    })
 
   return (
     <>

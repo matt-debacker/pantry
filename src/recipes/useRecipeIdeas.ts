@@ -7,6 +7,7 @@ import {
   type SuggestClient,
   type SuggestError,
 } from '@shelftotable/core/recipes/suggestClient'
+import { useOneAtATime } from '../ui/useOneAtATime'
 
 export type RecipeIdeas = ReturnType<typeof useRecipeIdeas>
 
@@ -23,9 +24,8 @@ export function useRecipeIdeas(client: SuggestClient | undefined) {
   /** Null until Claude has answered once. */
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null)
   const [failure, setFailure] = useState<SuggestError | null>(null)
-  const [asking, setAsking] = useState(false)
-  // Blocks a second tap, which would pay for a second call, before the disabled button renders.
-  const busy = useRef(false)
+  // A second tap would pay for a second call.
+  const { busy: asking, run } = useOneAtATime()
   const titles = useRef<string[]>([])
 
   const loadSetting = useCallback(async () => {
@@ -52,21 +52,19 @@ export function useRecipeIdeas(client: SuggestClient | undefined) {
 
   async function ask(stocked: StockedBatch[], units: Unit[]) {
     const request = suggestRequest(stocked, units, { styles, avoid: titles.current })
-    if (!client || !request || busy.current) return
-    busy.current = true
-    setAsking(true)
-    setFailure(null)
-    const result = await client.suggest(request)
-    busy.current = false
-    setAsking(false)
-    if ('error' in result) {
-      setFailure(result.error)
-      // Someone else in the household turned it off.
-      if (result.error === 'ai_off') setOn(false)
-      return
-    }
-    titles.current.push(...result.recipes.map((recipe) => recipe.title))
-    setSuggestions(result.recipes.map((recipe) => ({ ...recipe, id: crypto.randomUUID() })))
+    if (!client || !request) return
+    await run(async () => {
+      setFailure(null)
+      const result = await client.suggest(request)
+      if ('error' in result) {
+        setFailure(result.error)
+        // Someone else in the household turned it off.
+        if (result.error === 'ai_off') setOn(false)
+        return
+      }
+      titles.current.push(...result.recipes.map((recipe) => recipe.title))
+      setSuggestions(result.recipes.map((recipe) => ({ ...recipe, id: crypto.randomUUID() })))
+    })
   }
 
   return {

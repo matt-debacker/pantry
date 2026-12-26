@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { compareByExpiry } from '@shelftotable/core/inventory/dates'
 import { formatAmount } from '@shelftotable/core/inventory/reference'
 import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
@@ -9,6 +9,9 @@ import {
   type PlanLine,
 } from '@shelftotable/core/recipes/matching'
 import type { CookUse, IngredientMatch, Recipe } from '@shelftotable/core/recipes/types'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { errorText } from '../lib/errorText'
+import { useOneAtATime } from '../ui/useOneAtATime'
 
 interface Props {
   recipe: Recipe
@@ -86,8 +89,7 @@ function lineNote(line: PlanLine, units: Unit[]): string | null {
 export function CookConfirm({ recipe, batches, units, matches, onConfirm, onBack }: Props) {
   const [changes, setChanges] = useState<Record<number, LineChange | undefined>>({})
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const saving = useRef(false)
+  const { busy, run } = useOneAtATime()
 
   const lines = useMemo(
     () => planCook(recipe, batches, units, matches, changes),
@@ -129,20 +131,15 @@ export function CookConfirm({ recipe, batches, units, matches, onConfirm, onBack
     return units.find((u) => u.code === code)?.label ?? code
   }
 
-  async function confirm() {
-    if (saving.current) return
-    saving.current = true
-    setBusy(true)
-    setError(null)
-    try {
-      await onConfirm(cookUses(lines))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong')
-    } finally {
-      saving.current = false
-      setBusy(false)
-    }
-  }
+  const confirm = () =>
+    run(async () => {
+      setError(null)
+      try {
+        await onConfirm(cookUses(lines))
+      } catch (err) {
+        setError(errorText(err))
+      }
+    })
 
   return (
     <section className="item-form cook-confirm" aria-label="Confirm ingredients">
@@ -206,11 +203,7 @@ export function CookConfirm({ recipe, batches, units, matches, onConfirm, onBack
           )
         })}
       </ul>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      <ErrorMessage>{error}</ErrorMessage>
       <div className="actions sheet-footer">
         <button type="button" className="primary" disabled={busy} onClick={() => void confirm()}>
           Confirm and save cook

@@ -5,6 +5,8 @@ import {
   type ImportResult,
 } from '@shelftotable/core/recipes/importClient'
 import type { Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { useOneAtATime } from '../ui/useOneAtATime'
 
 const FAILURE_MESSAGES: Record<ImportFailure, string> = {
   invalid_url: "That doesn't look like a web link. Paste the full address, starting with https://.",
@@ -31,10 +33,9 @@ export function ImportLinkForm(props: Props) {
   const { recipes, importRecipe } = props
   const [url, setUrl] = useState('')
   const [failure, setFailure] = useState<ImportFailure | null>(null)
-  const [busy, setBusy] = useState(false)
+  const { busy, run } = useOneAtATime()
   // The recipe already saved from this link, once the person chose to import a copy anyway.
   const [copyOf, setCopyOf] = useState<string | null>(null)
-  const busyRef = useRef(false)
   // Counts imports started and cancelled, so an answer that arrives after Cancel (or after
   // leaving the screen) is dropped instead of opening the form on its own.
   const attempt = useRef(0)
@@ -69,14 +70,12 @@ export function ImportLinkForm(props: Props) {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (!importRecipe || busyRef.current || duplicate) return
+    if (!importRecipe || duplicate) return
     if (!url.trim()) return setFailure('invalid_url')
-    const mine = ++attempt.current
-    busyRef.current = true
-    setBusy(true)
-    setFailure(null)
-    setHeld(null)
-    try {
+    await run(async () => {
+      const mine = ++attempt.current
+      setFailure(null)
+      setHeld(null)
       const result = await importRecipe(url.trim())
       if (mine !== attempt.current) return
       if (!('recipe' in result)) return setFailure(result.error)
@@ -84,10 +83,7 @@ export function ImportLinkForm(props: Props) {
       const saved = matching(result.recipe.sourceUrl)
       if (saved && saved.id !== copyOf) setHeld(result.recipe)
       else props.onImported(result.recipe)
-    } finally {
-      busyRef.current = false
-      if (mine === attempt.current) setBusy(false)
-    }
+    })
   }
 
   return (
@@ -128,11 +124,7 @@ export function ImportLinkForm(props: Props) {
           </div>
         </div>
       )}
-      {failure && (
-        <p role="alert" className="error">
-          {FAILURE_MESSAGES[failure]}
-        </p>
-      )}
+      {failure && <ErrorMessage>{FAILURE_MESSAGES[failure]}</ErrorMessage>}
 
       <div className="actions">
         {importRecipe && (

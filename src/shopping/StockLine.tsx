@@ -5,6 +5,7 @@ import { Sheet } from '../ui/Sheet'
 import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type { useInventory } from '../inventory/useInventory'
 import type { ShoppingLine } from '@shelftotable/core/shopping/lines'
+import { ErrorMessage } from '../ui/ErrorMessage'
 
 /**
  * Adds a bought line to the pantry: the usual add form, filled in from the line, with the
@@ -27,11 +28,7 @@ export function StockLine({
   const [scanning, setScanning] = useState(false)
   const [scan, setScan] = useState<ScanPrefill | undefined>()
   const { reference } = inventory
-  const error = inventory.error && (
-    <p role="alert" className="error">
-      {inventory.error}
-    </p>
-  )
+  const error = <ErrorMessage>{inventory.error}</ErrorMessage>
 
   if (!reference) return null
   if (scanning) {

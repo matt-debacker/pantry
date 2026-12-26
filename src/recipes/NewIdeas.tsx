@@ -10,6 +10,7 @@ import type { ShoppingItem, ShoppingItemInput } from '@shelftotable/core/recipes
 import { AiSetting } from './AiSetting'
 import { CookCards } from './CookCards'
 import type { RecipeIdeas } from './useRecipeIdeas'
+import { ErrorMessage } from '../ui/ErrorMessage'
 
 const STYLE_LABELS: [Style, string][] = [
   ['quick', 'Quick'],
@@ -78,11 +79,7 @@ export function NewIdeas({ ideas, stock, shoppingList, onOpen, onAddToList }: Pr
               Claude is writing recipes. This can take up to a minute…
             </p>
           )}
-          {failure && (
-            <p role="alert" className="error">
-              {failureText(failure)}
-            </p>
-          )}
+          {failure && <ErrorMessage>{failureText(failure)}</ErrorMessage>}
           {suggestions && shown.length === 0 && !asking && !failure && (
             <p className="hint">No ideas left to show. Ask for something else.</p>
           )}

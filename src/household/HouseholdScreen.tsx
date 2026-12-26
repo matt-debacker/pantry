@@ -9,9 +9,8 @@ import type {
   Invite,
   Member,
 } from '@shelftotable/core/household/householdSettingsClient'
-
-const message = (err: unknown, fallback: string) =>
-  err instanceof Error && err.message ? err.message : fallback
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { errorText } from '../lib/errorText'
 
 const inviteLink = (code: string) => platform.inviteLink(code)
 
@@ -65,7 +64,7 @@ export function HouseholdScreen({
         setLoaded(true)
         setError(null)
       },
-      (err: unknown) => active && setError(message(err, 'Could not load the household')),
+      (err: unknown) => active && setError(errorText(err, 'Could not load the household')),
     )
     return () => {
       active = false
@@ -88,7 +87,7 @@ export function HouseholdScreen({
       await action()
       return true
     } catch (err) {
-      setError(message(err, fallback))
+      setError(errorText(err, fallback))
       return false
     } finally {
       setBusy(false)
@@ -201,11 +200,7 @@ export function HouseholdScreen({
           </button>
         </form>
       )}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      <ErrorMessage>{error}</ErrorMessage>
 
       <h3>Members</h3>
       <ul className="members">

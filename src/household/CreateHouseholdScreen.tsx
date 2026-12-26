@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { inviteCodeFromText } from '../platform/deepLink'
 import type { Household, HouseholdClient } from '@shelftotable/core/household/householdClient'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { errorText } from '../lib/errorText'
 
 /** Shown after the first sign-in, before the person belongs to a household. */
 export function CreateHouseholdScreen({
@@ -38,7 +40,7 @@ export function CreateHouseholdScreen({
     try {
       onCreated(await households.create(name.trim()))
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : 'Could not create the household')
+      setError(errorText(err, 'Could not create the household'))
       setBusy(false)
     }
   }
@@ -58,11 +60,7 @@ export function CreateHouseholdScreen({
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
+        <ErrorMessage>{error}</ErrorMessage>
         <button type="submit" className="primary" disabled={busy || !name.trim()}>
           Create household
         </button>
@@ -82,11 +80,7 @@ export function CreateHouseholdScreen({
                 onChange={(e) => setPasted(e.target.value)}
               />
             </label>
-            {codeError && (
-              <p role="alert" className="error">
-                {codeError}
-              </p>
-            )}
+            <ErrorMessage>{codeError}</ErrorMessage>
             <button type="submit" disabled={!pasted.trim()}>
               Join with invite
             </button>

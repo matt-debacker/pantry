@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { InviteClient, InvitePreview } from '@shelftotable/core/household/inviteClient'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { errorText } from '../lib/errorText'
 
 type State =
   | { status: 'loading' }
@@ -11,9 +13,6 @@ const problems = {
   cancelled: 'This invite link was cancelled.',
   expired: 'This invite link has expired.',
 }
-
-const message = (err: unknown, fallback: string) =>
-  err instanceof Error && err.message ? err.message : fallback
 
 /**
  * Asks whether to join the household from an invite link. Calls `onDone` once
@@ -43,7 +42,8 @@ export function JoinInviteScreen({
         else setState({ status: 'ready', preview })
       },
       (err: unknown) =>
-        active && setState({ status: 'error', message: message(err, 'Could not load the invite') }),
+        active &&
+        setState({ status: 'error', message: errorText(err, 'Could not load the invite') }),
     )
     return () => {
       active = false
@@ -57,7 +57,7 @@ export function JoinInviteScreen({
       await invites.accept(code)
       onDone()
     } catch (err) {
-      setError(message(err, 'Could not join the household'))
+      setError(errorText(err, 'Could not join the household'))
       setBusy(false)
     }
   }
@@ -68,9 +68,7 @@ export function JoinInviteScreen({
   if (state.status === 'error') {
     return (
       <section className="auth">
-        <p role="alert" className="error">
-          {state.message}
-        </p>
+        <ErrorMessage>{state.message}</ErrorMessage>
         <div className="actions">
           <button
             type="button"
@@ -118,11 +116,7 @@ export function JoinInviteScreen({
           {currentHouseholdName}, it and its items will be deleted.
         </p>
       )}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      <ErrorMessage>{error}</ErrorMessage>
       <div className="actions">
         <button type="button" className="primary" disabled={busy} onClick={() => void join()}>
           Join

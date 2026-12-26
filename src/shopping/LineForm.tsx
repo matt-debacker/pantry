@@ -2,8 +2,9 @@ import { useState, type FormEvent } from 'react'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import { amountToSave } from '@shelftotable/core/recipes/format'
 import type { ShoppingItemChange } from '@shelftotable/core/recipes/types'
-import { UnitSelect } from '../recipes/UnitSelect'
+import { UnitSelect } from '../ui/UnitSelect'
 import type { ShoppingLine } from '@shelftotable/core/shopping/lines'
+import { ErrorMessage } from '../ui/ErrorMessage'
 
 /**
  * Edits a shopping list line: one name and unit, and an amount for each recipe on a merged line
@@ -84,11 +85,7 @@ export function LineForm({
         Unit
         <UnitSelect label="Unit" units={units} value={unit} onChange={setUnit} />
       </label>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      <ErrorMessage>{error}</ErrorMessage>
       <div className="actions sheet-footer">
         <button type="submit" className="primary">
           Save changes

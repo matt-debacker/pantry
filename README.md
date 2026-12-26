@@ -48,7 +48,7 @@ test/
   ...                tests, mirroring src/ (test/household/ tests src/household/)
 supabase/
   migrations/        SQL migrations: tables and RLS policies
-  functions/         Edge Functions
+  functions/         Edge Functions (check.sh type-checks them; needs Deno)
 docs/spec.md         approved product spec
 ```
 

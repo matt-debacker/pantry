@@ -7,6 +7,8 @@ import {
   type PushSupport,
 } from './browserPush'
 import type { DigestClient, DigestSettings } from '@shelftotable/core/digest/digestClient'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { errorText } from '../lib/errorText'
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 
@@ -14,9 +16,6 @@ const hourLabel = (hour: number) =>
   new Date(2000, 0, 1, hour).toLocaleTimeString(undefined, { hour: 'numeric' })
 
 const localTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-
-const message = (err: unknown, fallback: string) =>
-  err instanceof Error && err.message ? err.message : fallback
 
 const SUPPORT_NOTES: Record<Exclude<PushSupport, 'ready'>, string> = {
   install:
@@ -46,7 +45,7 @@ export function DigestSettingsSection({
     client.settings().then(
       (saved) =>
         active && setSettings(saved ?? { enabled: false, sendHour: 8, timeZone: localTimeZone() }),
-      (err: unknown) => active && setError(message(err, 'Could not load your digest settings')),
+      (err: unknown) => active && setError(errorText(err, 'Could not load your digest settings')),
     )
     // If the browser can't say, offering "Also notify this device" is harmless:
     // signing up again reuses its subscription.
@@ -65,9 +64,7 @@ export function DigestSettingsSection({
         <h3>Daily expiry digest</h3>
         {error && (
           <>
-            <p role="alert" className="error">
-              {error}
-            </p>
+            <ErrorMessage>{error}</ErrorMessage>
             <button type="button" onClick={() => setAttempt((n) => n + 1)}>
               Try again
             </button>
@@ -98,7 +95,7 @@ export function DigestSettingsSection({
           : 'Daily digest turned off.',
       )
     } catch (err) {
-      setError(message(err, 'Could not save your digest settings'))
+      setError(errorText(err, 'Could not save your digest settings'))
     } finally {
       setBusy(false)
     }
@@ -150,11 +147,7 @@ export function DigestSettingsSection({
           Also notify this device
         </button>
       )}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      <ErrorMessage>{error}</ErrorMessage>
       {status && <p role="status">{status}</p>}
     </section>
   )

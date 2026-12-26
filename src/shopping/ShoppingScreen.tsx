@@ -14,6 +14,7 @@ import {
   shoppingLines,
   type ShoppingLine,
 } from '@shelftotable/core/shopping/lines'
+import { ErrorMessage } from '../ui/ErrorMessage'
 
 /** How long a status message stays up. */
 const STATUS_MS = 5000
@@ -54,11 +55,7 @@ export function ShoppingScreen({
     if (loaded && request?.action === 'listItem') field.current?.focus()
   }, [loaded, request])
 
-  const error = recipes.error && (
-    <p role="alert" className="error">
-      {recipes.error}
-    </p>
-  )
+  const error = <ErrorMessage>{recipes.error}</ErrorMessage>
   if (!loaded || !recipes.reference) {
     return <LoadingOrRetry loading={recipes.loading} error={error} onRetry={recipes.retry} />
   }

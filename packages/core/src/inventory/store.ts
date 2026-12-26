@@ -1,3 +1,4 @@
+import { LocalStore } from '../lib/localStore'
 import { planConsumption } from './consume'
 import { BUILT_IN_REFERENCE } from './reference'
 import type { Batch, BatchInput, Product, ProductInput, Reference, StockedBatch } from './types'
@@ -34,28 +35,7 @@ export interface InventoryStore {
 
 const LOCAL_HOUSEHOLD = 'local'
 
-export class LocalInventoryStore implements InventoryStore {
-  private readonly storage: Storage
-  private readonly prefix: string
-
-  constructor(storage: Storage, prefix = 'pantry') {
-    this.storage = storage
-    this.prefix = prefix
-  }
-
-  private read<T>(name: string): T[] {
-    try {
-      const raw = this.storage.getItem(`${this.prefix}.${name}`)
-      return raw ? (JSON.parse(raw) as T[]) : []
-    } catch {
-      return []
-    }
-  }
-
-  private write<T>(name: string, rows: T[]) {
-    this.storage.setItem(`${this.prefix}.${name}`, JSON.stringify(rows))
-  }
-
+export class LocalInventoryStore extends LocalStore implements InventoryStore {
   private change<T extends { id: string }>(name: string, id: string, changes: Partial<T>): T {
     const rows = this.read<T>(name)
     const index = rows.findIndex((row) => row.id === id)

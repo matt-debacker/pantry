@@ -36,6 +36,7 @@ import { RecipesScreen } from './recipes/RecipesScreen'
 import { LocalRecipeStore, type RecipeStore } from '@shelftotable/core/recipes/store'
 import { SupabaseRecipeStore } from '@shelftotable/core/recipes/supabaseStore'
 import { ShoppingScreen } from './shopping/ShoppingScreen'
+import { ErrorMessage } from './ui/ErrorMessage'
 
 /**
  * The signed-in (or browser-only) app: a screen title, the current tab's screen, and the bottom
@@ -218,11 +219,7 @@ export default function App({
 
   return (
     <main className="app">
-      {linkError && !session && (
-        <p role="alert" className="error">
-          {linkError}
-        </p>
-      )}
+      {linkError && !session && <ErrorMessage>{linkError}</ErrorMessage>}
       {!isSupabaseConfigured && !store && (
         <p role="status" className="notice">
           Supabase is not configured, so items are saved in this browser only. Copy{' '}

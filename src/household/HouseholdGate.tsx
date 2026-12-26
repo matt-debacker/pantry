@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { CreateHouseholdScreen } from './CreateHouseholdScreen'
 import { onAppFocus } from './onAppFocus'
 import type { Household, HouseholdClient } from '@shelftotable/core/household/householdClient'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { errorText } from '../lib/errorText'
 
 type State =
   | { status: 'loading' }
@@ -34,7 +36,7 @@ export function HouseholdGate({
         active &&
         setState({
           status: 'error',
-          message: err instanceof Error ? err.message : 'Could not load your household',
+          message: errorText(err, 'Could not load your household'),
         }),
     )
     return () => {
@@ -62,7 +64,7 @@ export function HouseholdGate({
         check.showErrors &&
         setState({
           status: 'error',
-          message: err instanceof Error ? err.message : 'Could not load your household',
+          message: errorText(err, 'Could not load your household'),
         }),
     )
     return () => {
@@ -86,9 +88,7 @@ export function HouseholdGate({
     return (
       <div className="auth">
         {header}
-        <p role="alert" className="error">
-          {state.message}
-        </p>
+        <ErrorMessage>{state.message}</ErrorMessage>
         <button
           type="button"
           onClick={() => {

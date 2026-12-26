@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { formatAmount } from '@shelftotable/core/inventory/reference'
 import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
 import { Icon, type IconName } from '../ui/icons'
@@ -24,6 +24,7 @@ import type {
   Recipe,
   ShoppingItemInput,
 } from '@shelftotable/core/recipes/types'
+import { useOneAtATime } from '../ui/useOneAtATime'
 
 interface Props {
   recipe: Recipe
@@ -87,8 +88,7 @@ export function RecipeView(props: Props) {
   // or a second press. A change in stock (or the recipe) allows adding again.
   const toBuyKey = JSON.stringify(toBuy)
   const [addedKey, setAddedKey] = useState<string | null>(null)
-  const adding = useRef(false)
-  const [busy, setBusy] = useState(false)
+  const { busy, run } = useOneAtATime()
 
   // Ingredients put on the list although something similar is in stock. Adding reloads the
   // recipes, so they are remembered by name and not by object.
@@ -96,15 +96,7 @@ export function RecipeView(props: Props) {
 
   /** Adds the items unless an add is already running; resolves to how many, or null. */
   async function addItems(items: ShoppingItemInput[]) {
-    if (adding.current) return null
-    adding.current = true
-    setBusy(true)
-    try {
-      return await props.onAddToList(items)
-    } finally {
-      adding.current = false
-      setBusy(false)
-    }
+    return (await run(() => props.onAddToList(items))) ?? null
   }
   async function addMissing() {
     const added = await addItems(toBuy)
