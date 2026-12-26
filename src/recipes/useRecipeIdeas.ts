@@ -29,8 +29,11 @@ export function useRecipeIdeas(client: SuggestClient | undefined) {
   const titles = useRef<string[]>([])
 
   const loadSetting = useCallback(async () => {
-    // A setting that can't be read, such as before the migration is applied, just isn't offered.
-    setOn(client ? await client.isOn().catch(() => null) : null)
+    try {
+      if (client) setOn(await client.isOn())
+    } catch {
+      // Never read, such as before the migration is applied, it isn't offered. Read before, it stays.
+    }
   }, [client])
 
   async function changeSetting(next: boolean) {

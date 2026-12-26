@@ -109,6 +109,7 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
         const oneOffs = matchingOneOffs(listed, state.shoppingList)
         if (oneOffs.length === 0) return
         try {
+          // Added before removing: if this stops halfway, something is listed twice rather than lost.
           await store.addToShoppingList(
             oneOffs.map(({ name, amount, unit }) => ({ name, amount, unit, recipeId: recipe.id })),
           )

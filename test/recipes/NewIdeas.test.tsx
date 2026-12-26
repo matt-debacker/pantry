@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
@@ -21,7 +21,11 @@ const pie = (title = 'Spinach pie'): SuggestResult => ({
 })
 
 /** Opens "What can I cook?" for a household with spinach, no recipes and a stand-in for Claude. */
-async function open({ on = true, answer = pie(), stocked = true } = {}) {
+async function open({
+  on = true,
+  answer = pie(),
+  stocked = true,
+}: { on?: boolean | Error; answer?: SuggestResult; stocked?: boolean } = {}) {
   window.localStorage.clear()
   const store = new LocalRecipeStore(window.localStorage, 'test')
   const inventory = new LocalInventoryStore(window.localStorage, 'test')
@@ -36,7 +40,10 @@ async function open({ on = true, answer = pie(), stocked = true } = {}) {
     })
   }
   const suggest = {
-    isOn: vi.fn(async () => on),
+    isOn: vi.fn(async () => {
+      if (on instanceof Error) throw on
+      return on
+    }),
     setOn: vi.fn<SuggestClient['setOn']>(async () => {}),
     suggest: vi.fn<SuggestClient['suggest']>(async () => answer),
   }
@@ -146,13 +153,37 @@ describe('New recipe ideas', () => {
     expect(screen.getByText('Add food to the pantry first.')).toBeInTheDocument()
   })
 
-  it('shows only the ranking when the setting cannot be read', async () => {
-    const { suggest, user } = await open()
-    await user.click(screen.getByRole('button', { name: 'All recipes' }))
-    suggest.isOn.mockRejectedValue(new Error('no column'))
-    await user.click(screen.getByRole('button', { name: 'What can I cook?' }))
+  it('shows only the ranking when the setting was never read', async () => {
+    await open({ on: new Error('no column') })
     expect(await screen.findByText(/Nothing in your recipes is close/)).toBeInTheDocument()
-    expect(within(document.body).queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('keeps ideas on screen when the setting cannot be read again', async () => {
+    const { suggest, user } = await open()
+    await user.click(await askButton())
+    await screen.findByText('Crisp and green.')
+    suggest.isOn.mockRejectedValue(new Error('Offline'))
+    await user.click(screen.getByRole('button', { name: 'All recipes' }))
+    await user.click(screen.getByRole('button', { name: 'What can I cook?' }))
+    expect(await screen.findByText('Crisp and green.')).toBeInTheDocument()
+  })
+
+  it('still saves the recipe once when its shopping items cannot be moved', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { store, user } = await open()
+    await user.click(await askButton())
+    await user.click(
+      await screen.findByRole('button', { name: 'Add missing to list: Spinach pie' }),
+    )
+    await screen.findByRole('button', { name: 'On the shopping list: Spinach pie' })
+    vi.spyOn(store, 'removeShoppingItems').mockRejectedValue(new Error('Offline'))
+    await user.click(screen.getByRole('button', { name: /Crisp and green/ }))
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+    expect(await screen.findByRole('button', { name: 'Back to recipes' })).toBeInTheDocument()
+    expect(await store.listRecipes()).toHaveLength(1)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
   })
 
   it('keeps the setting and says so when it cannot be saved', async () => {
