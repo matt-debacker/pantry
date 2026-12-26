@@ -26,7 +26,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(message.title || 'Shelf To Table', {
       body: message.body || 'Some food is expiring soon.',
-      icon: '/favicon.svg',
+      icon: '/pwa-192.png',
       // A newer digest replaces an older one still on screen.
       tag: 'expiry-digest',
       data: { url: samePageUrl(message.url) },
