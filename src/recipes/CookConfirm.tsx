@@ -58,6 +58,8 @@ function lineNote(line: PlanLine, units: Unit[]): string | null {
   switch (line.flag) {
     case 'missing':
       return 'Nothing in stock matches. Pick an item, or skip it.'
+    case 'similar':
+      return `You have ${line.similar}, which may work. Pick it if you used it, or nothing is taken off.`
     case 'unconvertible':
       return 'This unit doesn’t convert to what’s in stock. Enter an amount below, or nothing is taken off.'
     case 'short':

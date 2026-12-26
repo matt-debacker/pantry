@@ -1,7 +1,7 @@
 import { planProductUse } from '../inventory/consume'
 import { unitFactor } from '../inventory/reference'
 import type { StockedBatch, Unit } from '../inventory/types'
-import { batchesNamed, missingItems, words } from './stock'
+import { batchesNamed, isWater, missingItems, similarBatches, words } from './stock'
 import type { CookUse, Ingredient, IngredientMatch, Recipe, ShoppingItemInput } from './types'
 
 /**
@@ -15,11 +15,12 @@ export function ingredientKey(name: string): string {
 /**
  * What needs a look before cooking:
  * - missing: nothing in stock to match
+ * - similar: only a more general item is in stock (`similar` names it); nothing is subtracted
  * - unconvertible: the amount's unit doesn't convert to any batch's unit, so nothing is subtracted
  * - short: less in stock than needed; what is there is subtracted
  * - check: several products fit the name and none was remembered
  */
-export type LineFlag = 'missing' | 'unconvertible' | 'short' | 'check'
+export type LineFlag = 'missing' | 'similar' | 'unconvertible' | 'short' | 'check'
 
 export interface Candidate {
   productId: string
@@ -52,6 +53,8 @@ export interface PlanLine {
   unit: string | null
   /** In stock in `unit` (the amount's unit, even when nothing is subtracted); null when not comparable. */
   have: number | null
+  /** An in-stock item that may do when nothing matches, such as Tomatoes for beefsteak tomatoes. */
+  similar: string | null
   skipped: boolean
 }
 
@@ -142,7 +145,9 @@ export function planCook(
   return recipe.ingredients.map((ingredient, index) => {
     const change = changes[index] ?? {}
     const key = ingredientKey(ingredient.name)
-    const byName = nameCandidates(ingredient.name, inStock)
+    // Water comes from the tap, so it needs no product unless the person picks one.
+    const water = isWater(ingredient.name)
+    const byName = water ? [] : nameCandidates(ingredient.name, inStock)
     const memorized = inStock.find((b) => b.productId === memory.get(key))?.product
     const candidates = memorized
       ? [
@@ -160,7 +165,13 @@ export function planCook(
     const result = skipped
       ? { flag: null, amount: null, unit: null, have: null }
       : evaluateLine(ingredient, productId, available, units, change.override)
-    const flag = result.flag ?? (ambiguous && !skipped ? 'check' : null)
+    const similar =
+      result.flag === 'missing' && productId === null && !water
+        ? (similarBatches(ingredient.name, available)[0]?.product.name ?? null)
+        : null
+    let flag = result.flag ?? (ambiguous && !skipped ? 'check' : null)
+    if (similar) flag = 'similar'
+    else if (water && productId === null) flag = null
 
     // Set aside what this line takes, so later lines see the rest.
     if (result.amount !== null && result.unit !== null) {
@@ -169,7 +180,18 @@ export function planCook(
         left.set(c.batch.id, c.left)
       }
     }
-    return { ingredient, key, productId, candidates, source, ambiguous, ...result, flag, skipped }
+    return {
+      ingredient,
+      key,
+      productId,
+      candidates,
+      source,
+      ambiguous,
+      ...result,
+      flag,
+      similar,
+      skipped,
+    }
   })
 }
 
@@ -192,7 +214,7 @@ export function cookUses(lines: PlanLine[]): CookUse[] {
 /** What a plan leaves to buy: missing ingredients in full, and the shortfall of short ones. */
 export function plannedPurchases(recipe: Recipe, lines: PlanLine[]): ShoppingItemInput[] {
   const status = (flag: LineFlag | null) =>
-    flag === 'missing' ? 'missing' : flag === 'short' ? 'some' : 'unknown'
+    flag === 'missing' || flag === 'similar' ? flag : flag === 'short' ? 'some' : 'unknown'
   return missingItems(
     recipe,
     lines.map(({ ingredient, flag, have }) => ({

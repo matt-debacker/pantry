@@ -2,6 +2,7 @@ import { daysUntil, expiryStatus } from '../inventory/dates'
 import { unitFactor } from '../inventory/reference'
 import type { StockedBatch, Unit } from '../inventory/types'
 import { planCook, plannedPurchases, type PlanLine } from './matching'
+import { isWater } from './stock'
 import type { Cook, IngredientMatch, Recipe, ShoppingItemInput } from './types'
 
 /** Weights for ranking what to cook. Coverage is worth 0 to 1, so the rest are relative to that. */
@@ -29,6 +30,8 @@ export interface RankedRecipe {
   /** Names of the expired or soon to expire items it uses, soonest first. */
   usesUp: string[]
   toBuy: ShoppingItemInput[]
+  /** "Tomatoes may work for beefsteak tomatoes", for each ingredient with only something similar. */
+  mayWork: string[]
 }
 
 export interface RankingInput {
@@ -45,9 +48,10 @@ function coverageOf(lines: PlanLine[]): number {
   let total = 0
   let covered = 0
   for (const { ingredient, flag, have } of lines) {
+    if (isWater(ingredient.name)) continue
     const weight = ingredient.amount === null ? RANKING.noAmountLine : 1
     total += weight
-    if (flag === 'missing') continue
+    if (flag === 'missing' || flag === 'similar') continue
     covered += flag === 'short' ? (weight * (have ?? 0)) / (ingredient.amount ?? 1) : weight
   }
   return total === 0 ? 0 : covered / total
@@ -116,7 +120,11 @@ export function rankRecipes({
         lowRating: lowRatingPenalty(mine),
       }
       const score = parts.coverage + parts.expiry - parts.recentCook - parts.lowRating
-      return { recipe, score, parts, lines, usesUp, toBuy: plannedPurchases(recipe, lines) }
+      const mayWork = lines.flatMap(({ similar, ingredient }) =>
+        similar ? [`${similar} may work for ${ingredient.name}`] : [],
+      )
+      const toBuy = plannedPurchases(recipe, lines)
+      return { recipe, score, parts, lines, usesUp, toBuy, mayWork }
     })
     .filter((r) => r.usesUp.length > 0 || r.parts.coverage >= RANKING.minCoverage)
     .sort(
@@ -136,13 +144,16 @@ function nameList(names: string[]): string {
 }
 
 /** One line on why a recipe is suggested: "Uses up Spinach and Yoghurt, need to buy feta". */
-export function rankReason({ usesUp, toBuy, lines }: RankedRecipe): string {
+export function rankReason({ usesUp, toBuy, mayWork, lines }: RankedRecipe): string {
   const names = [...new Set(toBuy.map((item) => item.name))]
   const checkAmounts = lines.some((line) => line.flag === 'unconvertible')
-  const stock =
-    names.length > 0
-      ? `need to buy ${nameList(names)}`
-      : `everything is in stock${checkAmounts ? ', but check the amounts' : ''}`
-  if (usesUp.length > 0) return `Uses up ${nameList(usesUp)}, ${stock}`
-  return stock[0].toUpperCase() + stock.slice(1)
+  const parts = [
+    usesUp.length > 0 && `uses up ${nameList(usesUp)}`,
+    names.length > 0 && `need to buy ${nameList(names)}`,
+    mayWork.length > 0 && nameList(mayWork),
+    names.length + mayWork.length === 0 &&
+      `everything is in stock${checkAmounts ? ', but check the amounts' : ''}`,
+  ]
+  const reason = parts.filter(Boolean).join(', ')
+  return reason[0].toUpperCase() + reason.slice(1)
 }

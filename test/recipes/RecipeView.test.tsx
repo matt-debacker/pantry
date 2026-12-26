@@ -28,10 +28,15 @@ const cook: Cook = {
   createdAt: '2026-12-01T12:00:00Z',
 }
 
-async function setup(cooks: Cook[] = [], shown: Recipe = recipe, added: number | null = 1) {
+async function setup(
+  cooks: Cook[] = [],
+  shown: Recipe = recipe,
+  added: number | null = 1,
+  inStock = 'Flour',
+) {
   window.localStorage.clear()
   const inventory = new LocalInventoryStore(window.localStorage, 'view-test')
-  const flour = await inventory.addProduct({ name: 'Flour', brand: null, category: 'dry_goods' })
+  const flour = await inventory.addProduct({ name: inStock, brand: null, category: 'dry_goods' })
   await inventory.addBatch({
     productId: flour.id,
     quantity: 5,
@@ -60,6 +65,25 @@ async function setup(cooks: Cook[] = [], shown: Recipe = recipe, added: number |
 }
 
 describe('RecipeView', () => {
+  it('says when something similar may work, and lists the ingredient only when asked', async () => {
+    const brownSugar = { name: 'brown sugar', amount: 1, unit: 'cups', note: null }
+    const { props, user } = await setup([], { ...recipe, ingredients: [brownSugar] }, 1, 'Sugar')
+    expect(await screen.findByText('Sugar may work')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Add brown sugar to shopping list' }))
+    expect(props.onAddToList).toHaveBeenCalledWith([
+      { name: 'brown sugar', amount: 1, unit: 'cups', recipeId: 'r1' },
+    ])
+    expect(screen.getByRole('button', { name: 'Add brown sugar to shopping list' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByText(/You have Sugar, which may work/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
+    expect(props.onCook).toHaveBeenCalledWith(expect.anything(), [])
+  })
+
   it('shows which ingredients are in stock and adds the missing ones to the list', async () => {
     const { props, user } = await setup()
     const flour = (await screen.findByText('2 cups flour, sifted')).closest('li')!

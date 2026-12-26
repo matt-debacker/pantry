@@ -133,6 +133,31 @@ describe('ShoppingScreen', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Everything for Water is in stock.')
   })
 
+  it('adds nothing for a recipe where something similar in stock may work, and says so', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    const sugar = await inventory.addProduct({ name: 'Sugar', category: 'dry_goods', brand: null })
+    await inventory.addBatch({
+      productId: sugar.id,
+      quantity: 1,
+      unit: 'kg',
+      location: 'pantry',
+      expiryDate: null,
+    })
+    await store.saveRecipe(null, {
+      title: 'Fudge',
+      steps: [],
+      ingredients: [{ name: 'brown sugar', amount: 1, unit: 'cups', note: null }],
+    })
+    render(<ShoppingScreen store={store} inventory={inventory} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Add from a recipe' }))
+    await user.click(screen.getByRole('button', { name: 'Fudge' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('may work for Fudge')
+    expect(await store.listShoppingList()).toEqual([])
+  })
+
   it('clears the status message after a few seconds', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {

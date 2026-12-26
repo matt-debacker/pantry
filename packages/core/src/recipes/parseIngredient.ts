@@ -102,6 +102,18 @@ function plainNameAndNote(text: string): Pick<Ingredient, 'name' | 'note'> {
 const joinNotes = (...notes: (string | null | undefined)[]) =>
   notes.filter(Boolean).join(', ') || null
 
+/** "Salt and black pepper, to taste": two things to have in, written as one line without an amount. */
+const SALT_AND_PEPPER =
+  /^(?:((?:an? )?(?:[a-z]+ )?(?:pinch|dash|sprinkle)(?:es)?) of )?((?:[a-z-]+ )*?salt) (?:and|&) ((?:[a-z-]+ )*?pepper)(?:\s*,\s*(.+)| (to taste))?$/i
+
+function saltAndPepper(text: string): string[] | null {
+  const match = SALT_AND_PEPPER.exec(text.replace(/\s+/g, ' ').trim())
+  if (!match) return null
+  const [, pinch, salt, pepper, note, toTaste] = match
+  // "A pinch of" is about both of them.
+  return [salt, pepper].map((name) => [name, pinch, note ?? toTaste].filter(Boolean).join(', '))
+}
+
 const fit = (text: string | null) => (text === null ? null : text.slice(0, MAX_TEXT))
 
 /**
@@ -164,4 +176,19 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
     unit: unit?.code ?? null,
     note: fit(joinNotes(range, bracket?.[1], ...size, note)),
   }
+}
+
+/** parseIngredientLine for a line that may name two ingredients, such as "Salt and pepper". */
+export function parseIngredientLines(line: string, units: Unit[]): Ingredient[] {
+  return (saltAndPepper(line) ?? [line]).map((part) => parseIngredientLine(part, units))
+}
+
+/** Splits "salt and pepper" in recipes saved before import did it, or typed that way. */
+export function splitCombined(ingredients: Ingredient[], units: Unit[]): Ingredient[] {
+  return ingredients.flatMap((ingredient) => {
+    if (ingredient.amount !== null) return [ingredient]
+    const { name, note } = ingredient
+    const parts = saltAndPepper(note ? `${name}, ${note}` : name)
+    return parts ? parts.map((part) => parseIngredientLine(part, units)) : [ingredient]
+  })
 }

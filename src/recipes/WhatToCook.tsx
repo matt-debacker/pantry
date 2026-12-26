@@ -50,7 +50,7 @@ export function WhatToCook({ ranked, cooksByRecipe, shoppingList, onOpen, onAddT
       {status && <p role="status">{status}</p>}
       <ol className="recipes">
         {ranked.map((entry) => {
-          const { recipe, toBuy, usesUp } = entry
+          const { recipe, toBuy, usesUp, mayWork } = entry
           const listed = notYetListed(toBuy, shoppingList).length === 0
           return (
             <li key={recipe.id}>
@@ -61,7 +61,7 @@ export function WhatToCook({ ranked, cooksByRecipe, shoppingList, onOpen, onAddT
                 <span className="recipe-text">
                   <span className="recipe-title">{recipe.title}</span>
                   <span
-                    className={`stock-line tone-${usesUp.length + toBuy.length > 0 ? 'warn' : 'good'}`}
+                    className={`stock-line tone-${usesUp.length + toBuy.length + mayWork.length > 0 ? 'warn' : 'good'}`}
                   >
                     {rankReason(entry)}
                   </span>
