@@ -1,7 +1,7 @@
 import { planProductUse } from '../inventory/consume'
 import { unitFactor } from '../inventory/reference'
 import type { StockedBatch, Unit } from '../inventory/types'
-import { missingItems, nameMatches, words } from './stock'
+import { batchesNamed, missingItems, words } from './stock'
 import type { CookUse, Ingredient, IngredientMatch, Recipe, ShoppingItemInput } from './types'
 
 /**
@@ -106,8 +106,7 @@ const soonest = (batches: StockedBatch[]) =>
 /** In-stock products whose names fit the ingredient, closest name first (fewest words, then soonest expiring). */
 function nameCandidates(name: string, inStock: StockedBatch[]): Candidate[] {
   const byProduct = new Map<string, StockedBatch[]>()
-  for (const batch of inStock) {
-    if (!nameMatches(name, batch.product.name)) continue
+  for (const batch of batchesNamed(name, inStock)) {
     byProduct.set(batch.productId, [...(byProduct.get(batch.productId) ?? []), batch])
   }
   return [...byProduct.values()]
