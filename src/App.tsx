@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { Session } from '@supabase/supabase-js'
 import { supabaseAuthClient, type AuthClient } from './auth/authClient'
 import { SignInScreen } from './auth/SignInScreen'
+import { HouseholdData } from './household/HouseholdData'
+import { useHouseholdData } from './household/useHouseholdData'
 import { HouseholdGate } from './household/HouseholdGate'
 import {
   supabaseHouseholdClient,
@@ -40,19 +42,16 @@ import { ShoppingScreen } from './shopping/ShoppingScreen'
  * tab bar with its Add sheet. `household` is the Household tab's content, when there is one.
  */
 function MainScreens({
-  store,
-  recipes,
   subtitle,
   household,
   householdId,
 }: {
-  store: InventoryStore
-  recipes: RecipeStore
   subtitle?: ReactNode
   household?: ReactNode
   /** Set when signed in; new recipe ideas need it. */
   householdId?: string
 }) {
+  const { inventory, recipes } = useHouseholdData()
   const [tab, setTab] = useState<Tab>('pantry')
   const [adding, setAdding] = useState(false)
   // The latest Add pick, until the person moves to another tab (so it doesn't reopen on return).
@@ -65,13 +64,19 @@ function MainScreens({
   // Here rather than on the Recipes tab, so ideas are still there after a look at another tab.
   const ideas = useRecipeIdeas(suggest)
   const closeSheet = useCallback(() => setAdding(false), [])
+  // A failed change is about the tab it was made on.
+  const goTo = (next: Tab) => {
+    setTab(next)
+    inventory.clearError()
+    recipes.clearError()
+  }
   const pick = (action: AddAction, home: Tab) => {
     setAdding(false)
-    setTab(home)
+    goTo(home)
     setRequest({ action, id: ++picks.current })
   }
   const select = (next: Tab) => {
-    setTab(next)
+    goTo(next)
     setRequest(null)
   }
   const shown: Tab = tab === 'household' && !household ? 'pantry' : tab
@@ -81,19 +86,11 @@ function MainScreens({
         <h1>{TITLES[shown]}</h1>
         {subtitle}
       </header>
-      {shown === 'pantry' && <InventoryScreen store={store} request={request} />}
+      {shown === 'pantry' && <InventoryScreen request={request} />}
       {shown === 'recipes' && (
-        <RecipesScreen
-          store={recipes}
-          inventory={store}
-          request={request}
-          importRecipe={importRecipe}
-          ideas={ideas}
-        />
+        <RecipesScreen request={request} importRecipe={importRecipe} ideas={ideas} />
       )}
-      {shown === 'shopping' && (
-        <ShoppingScreen store={recipes} inventory={store} request={request} />
-      )}
+      {shown === 'shopping' && <ShoppingScreen request={request} />}
       {shown === 'household' && household}
       <TabBar
         current={shown}
@@ -247,35 +244,40 @@ export default function App({
         >
           {(household, refresh) =>
             activeRecipes && (
-              <MainScreens
+              <HouseholdData
                 // A different household starts on its own items.
                 key={household.id}
-                householdId={household.id}
                 store={activeStore}
-                recipes={activeRecipes}
-                subtitle={<p className="household-name">{household.name}</p>}
-                household={
-                  settings && userId ? (
-                    <>
-                      <HouseholdScreen
-                        household={household}
-                        userId={userId}
-                        client={settings}
-                        onLeft={refresh}
-                        onRenamed={refresh}
-                      >
-                        {digest && <DigestSettingsSection client={digest} />}
-                      </HouseholdScreen>
-                      {signOut}
-                    </>
-                  ) : null
-                }
-              />
+                recipeStore={activeRecipes}
+              >
+                <MainScreens
+                  householdId={household.id}
+                  subtitle={<p className="household-name">{household.name}</p>}
+                  household={
+                    settings && userId ? (
+                      <>
+                        <HouseholdScreen
+                          household={household}
+                          userId={userId}
+                          client={settings}
+                          onLeft={refresh}
+                          onRenamed={refresh}
+                        >
+                          {digest && <DigestSettingsSection client={digest} />}
+                        </HouseholdScreen>
+                        {signOut}
+                      </>
+                    ) : null
+                  }
+                />
+              </HouseholdData>
             )
           }
         </HouseholdGate>
       ) : activeStore && activeRecipes ? (
-        <MainScreens store={activeStore} recipes={activeRecipes} />
+        <HouseholdData store={activeStore} recipeStore={activeRecipes}>
+          <MainScreens />
+        </HouseholdData>
       ) : auth && checkedSession ? (
         <>
           <AppHeader />

@@ -4,6 +4,7 @@ import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import { LocalRecipeStore } from '@shelftotable/core/recipes/store'
 import type { ShoppingItemInput } from '@shelftotable/core/recipes/types'
+import { HouseholdData } from '../../src/household/HouseholdData'
 import { ShoppingScreen } from '../../src/shopping/ShoppingScreen'
 
 // The real scanner needs a camera; this one "scans" a code nobody knows.
@@ -29,7 +30,11 @@ async function setup(item: ShoppingItemInput) {
 }
 
 const show = (store: LocalRecipeStore, inventory: LocalInventoryStore) =>
-  render(<ShoppingScreen store={store} inventory={inventory} />)
+  render(
+    <HouseholdData store={inventory} recipeStore={store}>
+      <ShoppingScreen />
+    </HouseholdData>,
+  )
 
 describe('Adding a bought line to the pantry', () => {
   it('fills the add form from the line and takes it off the list once saved', async () => {

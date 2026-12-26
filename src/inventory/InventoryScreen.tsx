@@ -4,9 +4,9 @@ import { ScanFlow } from '../barcode/ScanFlow'
 import { Sheet } from '../ui/Sheet'
 import { BatchForm, type ScanPrefill } from './BatchForm'
 import { BatchList } from './BatchList'
-import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type { StockedBatch } from '@shelftotable/core/inventory/types'
-import { useInventory } from './useInventory'
+import { useHouseholdData } from '../household/useHouseholdData'
+import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 
 type View =
   | { name: 'list' }
@@ -15,14 +15,12 @@ type View =
   | { name: 'scan' }
 
 export function InventoryScreen({
-  store,
   request,
 }: {
-  store: InventoryStore
   /** A pick from the Add sheet: open the scanner or the add form. */
   request?: AddRequest | null
 }) {
-  const inventory = useInventory(store)
+  const { store, inventory } = useHouseholdData()
   const { reference, products, batches, lastUnits, loading, error } = inventory
   const [view, setView] = useState<View>(() => viewFor(request))
   const toList = () => setView({ name: 'list' })
@@ -40,24 +38,15 @@ export function InventoryScreen({
     [reference],
   )
 
-  if (loading || !reference) {
-    return (
-      <>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        {loading && <p role="status">Loading…</p>}
-      </>
-    )
-  }
-
   const errorLine = error && (
     <p role="alert" className="error">
       {error}
     </p>
   )
+
+  if (loading || !reference) {
+    return <LoadingOrRetry loading={loading} error={errorLine} onRetry={inventory.retry} />
+  }
 
   return (
     <>

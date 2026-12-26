@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback } from 'react'
+import { useStoreData } from '../household/useStoreData'
 import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type { Reference } from '@shelftotable/core/inventory/types'
 import { matchingOneOffs, notYetListed } from '@shelftotable/core/shopping/lines'
@@ -24,78 +25,32 @@ interface State {
   shoppingList: ShoppingItem[]
 }
 
-const message = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong')
+const EMPTY: State = { reference: null, recipes: [], cooks: [], matches: [], shoppingList: [] }
 
-/** Loads the household's recipes, cook log and shopping list, and keeps them in step with other devices. */
+/**
+ * Loads the household's recipes, cook log and shopping list, and changes them. HouseholdData calls
+ * this once for all screens.
+ */
 export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
-  const [state, setState] = useState<State>({
-    reference: null,
-    recipes: [],
-    cooks: [],
-    matches: [],
-    shoppingList: [],
-  })
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  // Only the newest load may update state, so a slow older one can't overwrite it.
-  const latest = useRef(0)
-  const reload = useCallback(() => {
-    const request = ++latest.current
-    return Promise.all([
+  const load = useCallback(async (): Promise<State> => {
+    const [reference, saved, cooks, matches, shoppingList] = await Promise.all([
       inventory.loadReference(),
       store.listRecipes(),
       store.listCooks(),
       store.listMatches(),
       store.listShoppingList(),
-    ]).then(
-      ([reference, saved, cooks, matches, shoppingList]) => {
-        if (request !== latest.current) return
-        const recipes = saved.map((recipe) => ({
-          ...recipe,
-          ingredients: splitCombined(recipe.ingredients, reference.units),
-        }))
-        setState({ reference, recipes, cooks, matches, shoppingList })
-        setError(null)
-        setLoading(false)
-      },
-      (err: unknown) => {
-        if (request !== latest.current) return
-        setError(message(err))
-        setLoading(false)
-      },
-    )
+    ])
+    const recipes = saved.map((recipe) => ({
+      ...recipe,
+      ingredients: splitCombined(recipe.ingredients, reference.units),
+    }))
+    return { reference, recipes, cooks, matches, shoppingList }
   }, [store, inventory])
-
-  useEffect(() => {
-    void reload()
-    return store.subscribe?.(() => void reload())
-  }, [store, reload])
-
-  /** Runs a change, reloads, and reports whether it worked. */
-  const run = useCallback(
-    async (change: () => Promise<unknown>) => {
-      try {
-        await change()
-        await reload()
-        return true
-      } catch (err) {
-        setError(message(err))
-        return false
-      }
-    },
-    [reload],
-  )
+  const { data: state, run, ...status } = useStoreData(store, load, EMPTY)
 
   return {
     ...state,
-    loading,
-    error,
-    clearError: () => setError(null),
-    retry: () => {
-      setLoading(true)
-      void reload()
-    },
+    ...status,
     /** `listed` are items that may be on the shopping list as one-offs; they become the recipe's. */
     saveRecipe: async (
       id: string | null,

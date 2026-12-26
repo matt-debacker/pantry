@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import { LocalRecipeStore } from '@shelftotable/core/recipes/store'
 import type { ShoppingItemInput } from '@shelftotable/core/recipes/types'
+import { HouseholdData } from '../../src/household/HouseholdData'
 import { ShoppingScreen } from '../../src/shopping/ShoppingScreen'
 
 /** The screen over a list holding `items`; a recipeId of 'pancakes' is a saved recipe's. */
@@ -12,7 +13,11 @@ async function setup(items: ShoppingItemInput[] = []) {
   const inventory = new LocalInventoryStore(window.localStorage, 'test')
   const recipe = await store.saveRecipe(null, { title: 'Pancakes', steps: [], ingredients: [] })
   await store.addToShoppingList(items.map((i) => ({ ...i, recipeId: i.recipeId && recipe.id })))
-  render(<ShoppingScreen store={store} inventory={inventory} />)
+  render(
+    <HouseholdData store={inventory} recipeStore={store}>
+      <ShoppingScreen />
+    </HouseholdData>,
+  )
   return { store, recipe, user: userEvent.setup() }
 }
 
@@ -115,7 +120,11 @@ describe('ShoppingScreen', () => {
       ],
     })
     await store.saveRecipe(null, { title: 'Water', steps: [], ingredients: [] })
-    render(<ShoppingScreen store={store} inventory={inventory} />)
+    render(
+      <HouseholdData store={inventory} recipeStore={store}>
+        <ShoppingScreen />
+      </HouseholdData>,
+    )
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: 'Add from a recipe' }))
@@ -150,7 +159,11 @@ describe('ShoppingScreen', () => {
       steps: [],
       ingredients: [{ name: 'brown sugar', amount: 1, unit: 'cups', note: null }],
     })
-    render(<ShoppingScreen store={store} inventory={inventory} />)
+    render(
+      <HouseholdData store={inventory} recipeStore={store}>
+        <ShoppingScreen />
+      </HouseholdData>,
+    )
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Add from a recipe' }))
     await user.click(screen.getByRole('button', { name: 'Fudge' }))
@@ -182,7 +195,11 @@ describe('ShoppingScreen', () => {
     store.listMatches = async () => [
       { ingredientKey: 'strong white flour', productId: flour.id, updatedAt: '' },
     ]
-    render(<ShoppingScreen store={store} inventory={inventory} />)
+    render(
+      <HouseholdData store={inventory} recipeStore={store}>
+        <ShoppingScreen />
+      </HouseholdData>,
+    )
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Add from a recipe' }))
     await user.click(screen.getByRole('button', { name: 'Loaf' }))
@@ -197,7 +214,11 @@ describe('ShoppingScreen', () => {
       const store = new LocalRecipeStore(window.localStorage, 'test')
       const inventory = new LocalInventoryStore(window.localStorage, 'test')
       await store.saveRecipe(null, { title: 'Water', steps: [], ingredients: [] })
-      render(<ShoppingScreen store={store} inventory={inventory} />)
+      render(
+        <HouseholdData store={inventory} recipeStore={store}>
+          <ShoppingScreen />
+        </HouseholdData>,
+      )
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
       await user.click(await screen.findByRole('button', { name: 'Add from a recipe' }))
       await user.click(screen.getByRole('button', { name: 'Water' }))

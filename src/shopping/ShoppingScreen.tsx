@@ -1,12 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import type { InventoryStore } from '@shelftotable/core/inventory/store'
-import { useInventory } from '../inventory/useInventory'
+import { useHouseholdData } from '../household/useHouseholdData'
 import type { AddRequest } from '../nav/AddSheet'
 import { checkRecipe } from '@shelftotable/core/recipes/matching'
 import { missingItems } from '@shelftotable/core/recipes/stock'
-import type { RecipeStore } from '@shelftotable/core/recipes/store'
 import type { Recipe } from '@shelftotable/core/recipes/types'
-import { useRecipes } from '../recipes/useRecipes'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 import { Sheet } from '../ui/Sheet'
 import { LineForm } from './LineForm'
@@ -28,17 +25,12 @@ const itemIds = (lines: ShoppingLine[]) => lines.flatMap((line) => line.items.ma
  * other members arrive live through the recipe store's subscription.
  */
 export function ShoppingScreen({
-  store,
-  inventory,
   request,
 }: {
-  store: RecipeStore
-  inventory: InventoryStore
   /** A pick from the Add sheet: focus the new item field. */
   request?: AddRequest | null
 }) {
-  const recipes = useRecipes(store, inventory)
-  const stocked = useInventory(inventory)
+  const { store, recipes, inventory: stocked } = useHouseholdData()
   const [name, setName] = useState('')
   // The line being edited or added to the pantry, by key, or the recipe picker.
   const [sheet, setSheet] = useState<{ edit: string } | { stock: string } | 'recipes' | null>(null)
@@ -248,7 +240,7 @@ export function ShoppingScreen({
         <StockLine
           key={stocking.key}
           line={stocking}
-          store={inventory}
+          store={store}
           inventory={stocked}
           onAdded={() => recipes.removeShoppingItems(itemIds([stocking]))}
           onClose={closeSheet}
