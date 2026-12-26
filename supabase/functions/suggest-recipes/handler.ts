@@ -42,7 +42,7 @@ const STATUS: Record<SuggestError, number> = {
 
 const MAX_BODY_CHARS = 200_000
 /** The app gives up a little later than this, so it hears about a timeout. */
-const TIMEOUT_MS = 20_000
+const TIMEOUT_MS = 45_000
 
 function reply(body: SuggestResponse): Response {
   return new Response(JSON.stringify(body), {
@@ -59,7 +59,7 @@ function parseJson(text: string): unknown {
   }
 }
 
-/** Handles POST SuggestRequest: asks Claude about the shortlist, or says why it couldn't. */
+/** Handles POST SuggestRequest: asks Claude for new recipes, or says why it couldn't. */
 export async function handleSuggest(request: Request, deps: Deps): Promise<Response> {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
   try {

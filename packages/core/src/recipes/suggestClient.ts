@@ -1,36 +1,36 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 // The Edge Function's own contract, so the app and the function can't drift apart.
 import {
-  MAX_INGREDIENTS,
+  MAX_AVOID,
   MAX_PANTRY_ITEMS,
-  MAX_RECIPES,
+  MAX_UNITS,
   suggestionsSchema,
+  type Style,
+  type SuggestedRecipe,
   type SuggestError,
   type SuggestRequest,
   type Suggestions,
 } from '../../../../supabase/functions/_shared/suggestions.ts'
 import { compareByExpiry, toISODate } from '../inventory/dates'
-import type { StockedBatch } from '../inventory/types'
+import type { StockedBatch, Unit } from '../inventory/types'
 import { functionErrorCode } from '../lib/functionError'
 import { unwrap } from '../lib/supabaseError'
-import type { RankedRecipe } from './rank'
-import type { Ingredient } from './types'
 
-export type { SuggestRequest, Suggestions }
+export type { Style, SuggestedRecipe, SuggestError, SuggestRequest, Suggestions }
 
 export type SuggestResult = Suggestions | { error: SuggestError }
 
-/** AI recipe suggestions for one household. */
+/** New recipes from Claude for one household. */
 export interface SuggestClient {
   /** Whether the household has AI suggestions turned on. */
   isOn(): Promise<boolean>
   setOn(on: boolean): Promise<void>
-  /** Never rejects: any failure is an error code, so the app can fall back to its own ranking. */
+  /** Asks for new recipes; every call counts towards the daily cap. Never rejects: any failure is an error code. */
   suggest(request: SuggestRequest): Promise<SuggestResult>
 }
 
 /** A little longer than the function gives Claude, so its own answer arrives first. */
-const TIMEOUT_MS = 25_000
+const TIMEOUT_MS = 50_000
 
 const KNOWN_ERRORS: SuggestError[] = [
   'signed_out',
@@ -40,22 +40,28 @@ const KNOWN_ERRORS: SuggestError[] = [
   'daily_cap',
 ]
 
-const ingredientLine = ({ amount, unit, name, note }: Ingredient) =>
-  [amount, unit, note ? `${name}, ${note}` : name].filter((part) => part !== null).join(' ')
+export interface SuggestOptions {
+  styles?: Style[]
+  /** Titles already suggested, oldest first. */
+  avoid?: string[]
+  today?: Date
+}
 
 /**
- * What to ask Claude: the top of the ranking and what's in stock. Nothing else about the household
- * goes along (no names, cook log or ratings). A very large pantry keeps what expires soonest.
+ * What to ask Claude: what's in stock and the styles picked. Nothing else about the household goes
+ * along (no names, saved recipes or cook log). A very large pantry keeps what expires soonest.
+ * Null when nothing is in stock.
  */
 export function suggestRequest(
-  ranked: RankedRecipe[],
   stocked: StockedBatch[],
-  today: Date = new Date(),
-): SuggestRequest {
+  units: Unit[],
+  { styles = [], avoid = [], today = new Date() }: SuggestOptions = {},
+): SuggestRequest | null {
+  const inStock = stocked.filter((batch) => batch.quantity > 0)
+  if (inStock.length === 0) return null
   return {
     today: toISODate(today),
-    pantry: stocked
-      .filter((batch) => batch.quantity > 0)
+    pantry: inStock
       .sort(compareByExpiry)
       .slice(0, MAX_PANTRY_ITEMS)
       .map(({ product, quantity, unit, expiryDate }) => ({
@@ -64,20 +70,13 @@ export function suggestRequest(
         unit,
         expiryDate,
       })),
-    recipes: ranked.slice(0, MAX_RECIPES).map(({ recipe }) => ({
-      id: recipe.id,
-      title: recipe.title.slice(0, 200),
-      ingredients: recipe.ingredients
-        .slice(0, MAX_INGREDIENTS)
-        .map((ingredient) => ingredientLine(ingredient).slice(0, 300)),
-    })),
+    units: units.slice(0, MAX_UNITS).map((unit) => unit.code),
+    styles,
+    avoid: avoid.slice(-MAX_AVOID),
   }
 }
 
 export function supabaseSuggestClient(client: SupabaseClient, householdId: string): SuggestClient {
-  // The last answer, so coming back to the list doesn't ask (and pay) again for the same pantry.
-  let last: { key: string; result: Promise<SuggestResult> } | null = null
-
   async function ask(request: SuggestRequest): Promise<SuggestResult> {
     try {
       const { data, error } = await client.functions.invoke<unknown>('suggest-recipes', {
@@ -113,16 +112,6 @@ export function supabaseSuggestClient(client: SupabaseClient, householdId: strin
           .single(),
       )
     },
-    suggest(request) {
-      const key = JSON.stringify(request)
-      if (last?.key === key) return last.result
-      const asked = { key, result: ask(request) }
-      last = asked
-      // A failure is worth another try next time.
-      void asked.result.then((result) => {
-        if ('error' in result && last === asked) last = null
-      })
-      return asked.result
-    },
+    suggest: ask,
   }
 }

@@ -6,15 +6,20 @@ import { z } from 'zod'
  * checks on both sides all come from here, so they can't drift apart.
  */
 
-/** Rows from the top of the ranking that are worth asking about. */
-export const MAX_RECIPES = 8
 export const MAX_PANTRY_ITEMS = 300
-export const MAX_INGREDIENTS = 60
+export const MAX_UNITS = 60
+/** Titles already suggested, so asking again brings something else. */
+export const MAX_AVOID = 20
 
 const name = z.string().min(1).max(200)
 const date = z.iso.date()
+const unitCode = z.string().min(1).max(40)
 
-/** What the app sends: only pantry items and shortlisted recipes. Unknown fields are refused. */
+/** Fixed choices rather than free text, so the function can't be used to ask Claude anything else. */
+export const STYLES = ['quick', 'vegetarian', 'one_pan'] as const
+export type Style = (typeof STYLES)[number]
+
+/** What the app sends: only pantry items, unit codes and fixed choices. Unknown fields are refused. */
 export const suggestRequestSchema = z.strictObject({
   /** The person's own date, to judge what expires soon. */
   today: date,
@@ -24,50 +29,53 @@ export const suggestRequestSchema = z.strictObject({
         name,
         quantity: z.number().positive(),
         /** A unit code, such as "g" or "count". */
-        unit: z.string().min(1).max(40),
+        unit: unitCode,
         expiryDate: date.nullable(),
       }),
     )
-    .max(MAX_PANTRY_ITEMS),
-  recipes: z
-    .array(
-      z.strictObject({
-        id: z.string().min(1).max(100),
-        title: name,
-        /** One line each, such as "2 cups flour, sifted". */
-        ingredients: z.array(z.string().min(1).max(300)).max(MAX_INGREDIENTS),
-      }),
-    )
     .min(1)
-    .max(MAX_RECIPES),
+    .max(MAX_PANTRY_ITEMS),
+  /** The unit codes a recipe can use. */
+  units: z.array(unitCode).min(1).max(MAX_UNITS),
+  styles: z.array(z.enum(STYLES)).max(STYLES.length),
+  avoid: z.array(name).max(MAX_AVOID),
 })
 
 export type SuggestRequest = z.infer<typeof suggestRequestSchema>
 
-const names = z.array(name).max(MAX_INGREDIENTS)
-
-/** Claude's reply. This checks its shape only; whether its claims are true is checked separately (#77). */
+/**
+ * Claude's reply: new recipes. It isn't asked what is in stock or what to buy; the app works
+ * that out itself, so a wrong claim about the pantry can't reach the person.
+ */
 export const suggestionsSchema = z.object({
-  suggestions: z
+  recipes: z
     .array(
       z.object({
-        recipeId: z.string().describe('The id of one of the recipes given'),
         title: name,
-        usesIngredients: names.describe('Pantry items the recipe uses'),
-        missingIngredients: names.describe('Ingredients that are not in the pantry'),
-        usesExpiring: names.describe('Pantry items it uses that are expired or expire soon'),
-        swaps: z
-          .array(z.object({ missing: name, use: name }))
-          .max(20)
-          .describe('Sensible substitutes from the pantry for missing ingredients; often empty'),
-        reason: z.string().min(1).max(500).describe('One or two short sentences for the person'),
+        description: z
+          .string()
+          .min(1)
+          .max(400)
+          .describe('One sentence on what the dish is like. Nothing about the pantry or expiry'),
+        ingredients: z
+          .array(
+            z.object({
+              name: name.describe('The ingredient alone, such as "onion"'),
+              amount: z.number().nullable().describe('Null when there is no set amount'),
+              unit: z.string().max(40).nullable().describe('One of the units given, or null'),
+              note: z.string().max(200).nullable().describe('Preparation, such as "chopped"'),
+            }),
+          )
+          .min(1)
+          .max(40),
+        steps: z.array(z.string().min(1).max(1000)).min(1).max(20),
       }),
     )
-    .max(MAX_RECIPES),
+    .max(3),
 })
 
 export type Suggestions = z.infer<typeof suggestionsSchema>
-export type Suggestion = Suggestions['suggestions'][number]
+export type SuggestedRecipe = Suggestions['recipes'][number]
 
 /** Why there are no suggestions, for the app to show the right note. */
 export type SuggestError =

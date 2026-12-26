@@ -109,7 +109,7 @@ Members turn the digest on under **Household > Daily expiry digest**, which asks
 
 ### AI recipe suggestions (optional)
 
-The `suggest-recipes` function (`supabase/functions/suggest-recipes/`) asks Claude about the top of the "What can I cook?" list. Without it, or with AI turned off, the app shows its own ranking.
+The `suggest-recipes` function (`supabase/functions/suggest-recipes/`) asks Claude for new recipes that use what's in the pantry, expiring food first. The "What can I cook?" ranking of saved recipes works without it.
 
 1. **Run the migration** `supabase/migrations/20261226000000_ai_suggestions.sql`, the same way as the other migrations.
 2. **Make an API key.** In the [Claude Console](https://platform.claude.com/), buy a small amount of credit under [Billing](https://platform.claude.com/spending/billing) and leave auto-reload off, so the credit is the most it can ever spend. This is billed separately from a Claude subscription. Then create a key under [API keys](https://platform.claude.com/keys/api-keys), scoped to one workspace.

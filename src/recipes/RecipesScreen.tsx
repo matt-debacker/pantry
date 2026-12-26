@@ -12,7 +12,6 @@ import { WhatToCook } from './WhatToCook'
 import { rankRecipes } from '@shelftotable/core/recipes/rank'
 import { checkRecipe } from '@shelftotable/core/recipes/stock'
 import type { RecipeStore } from '@shelftotable/core/recipes/store'
-import type { SuggestClient } from '@shelftotable/core/recipes/suggestClient'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import type { Cook, Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
 import { useRecipes } from './useRecipes'
@@ -30,7 +29,6 @@ export function RecipesScreen({
   inventory,
   request,
   importRecipe,
-  suggest,
 }: {
   store: RecipeStore
   inventory: InventoryStore
@@ -38,8 +36,6 @@ export function RecipesScreen({
   request?: AddRequest | null
   /** Reads the recipe at a link; left out where importing isn't available. */
   importRecipe?: (url: string, units: Unit[]) => Promise<ImportResult>
-  /** AI suggestions; left out where they aren't available. */
-  suggest?: SuggestClient
 }) {
   const recipes = useRecipes(store, inventory)
   const stocked = useInventory(inventory)
@@ -164,8 +160,6 @@ export function RecipesScreen({
         })}
         cooksByRecipe={cooksByRecipe}
         shoppingList={recipes.shoppingList}
-        stocked={stocked.batches}
-        suggest={suggest}
         onOpen={(id) => setView({ name: 'show', id })}
         onAddToList={recipes.addToShoppingList}
       />

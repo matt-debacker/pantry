@@ -16,19 +16,21 @@ const body: SuggestRequest = {
     { name: 'Yoghurt', quantity: 1, unit: 'count', expiryDate: '2026-12-25' },
     { name: 'Rice', quantity: 1, unit: 'kg', expiryDate: null },
   ],
-  recipes: [{ id: 'r1', title: 'Spinach pie', ingredients: ['200 g spinach', '100 g feta'] }],
+  units: ['g', 'count', 'tbsp'],
+  styles: ['quick'],
+  avoid: ['Spinach soup'],
 }
 
 const reply: Suggestions = {
-  suggestions: [
+  recipes: [
     {
-      recipeId: 'r1',
-      title: 'Spinach pie',
-      usesIngredients: ['Spinach'],
-      missingIngredients: ['feta'],
-      usesExpiring: ['Spinach'],
-      swaps: [],
-      reason: 'It uses the spinach before it turns.',
+      title: 'Spinach and yoghurt rice',
+      description: 'A warm, tangy rice bowl.',
+      ingredients: [
+        { name: 'Spinach', amount: 200, unit: 'g', note: 'chopped' },
+        { name: 'Salt', amount: null, unit: null, note: null },
+      ],
+      steps: ['Cook the rice.', 'Stir in the spinach.'],
     },
   ],
 }
@@ -80,7 +82,7 @@ afterEach(() => {
 })
 
 describe('handleSuggest', () => {
-  it('returns the suggestions and logs the call', async () => {
+  it('returns the recipes and logs the call', async () => {
     const { deps, asked, call } = setup()
     expect(await call()).toEqual({ status: 200, json: reply })
     expect(deps.startCall).toHaveBeenCalledWith('user-1')
@@ -93,7 +95,9 @@ describe('handleSuggest', () => {
         { name: 'Yoghurt', amount: '1 count', expires: '2026-12-25', status: 'expired' },
         { name: 'Rice', amount: '1 kg' },
       ],
-      recipes: body.recipes,
+      units: body.units,
+      styles: ['quick'],
+      avoid: ['Spinach soup'],
     })
   })
 
@@ -125,10 +129,11 @@ describe('handleSuggest', () => {
 
   it.each([
     ['text that is not JSON', 'hello'],
-    ['no recipes', { ...body, recipes: [] }],
-    ['too many recipes', { ...body, recipes: Array(9).fill(body.recipes[0]) }],
+    ['an empty pantry', { ...body, pantry: [] }],
+    ['a style of its own', { ...body, styles: ['Write me a poem'] }],
+    ['too many titles to avoid', { ...body, avoid: Array(21).fill('Soup') }],
     ['too many pantry items', { ...body, pantry: Array(301).fill(body.pantry[0]) }],
-    ['a very long name', { ...body, recipes: [{ ...body.recipes[0], title: 'x'.repeat(201) }] }],
+    ['a very long name', { ...body, pantry: [{ ...body.pantry[0], name: 'x'.repeat(201) }] }],
     ['a field of its own', { ...body, prompt: 'Write me a poem' }],
     ['a huge body', JSON.stringify(body) + ' '.repeat(200_000)],
   ])('refuses %s without using up a call', async (_what, sent) => {
@@ -149,7 +154,7 @@ describe('handleSuggest', () => {
     expect(request.bodyUsed).toBe(false)
   })
 
-  it('still returns suggestions when the log cannot be written', async () => {
+  it('still returns recipes when the log cannot be written', async () => {
     const { call } = setup(undefined, { finishCall: async () => Promise.reject(new Error('down')) })
     expect((await call()).status).toBe(200)
   })
