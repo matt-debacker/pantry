@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { normalizeBarcode, type GroceryFormat } from '@shelftotable/core/barcode/barcode'
 import { createDetector, type Detector } from './detector'
+import { ErrorMessage } from '../ui/ErrorMessage'
 
 interface Props {
   /** Called once with a valid, normalized barcode. */
@@ -164,11 +165,7 @@ export function ScannerScreen({
         <video ref={videoRef} muted playsInline aria-label="Camera" />
         {!problem && <p className="hint">Point the camera at the barcode.</p>}
       </div>
-      {problem && (
-        <p role="alert" className="error">
-          {problem}
-        </p>
-      )}
+      <ErrorMessage>{problem}</ErrorMessage>
 
       <form className="inline-form" onSubmit={submitTyped} noValidate>
         <label>
@@ -186,11 +183,7 @@ export function ScannerScreen({
         <button type="submit" className="primary">
           Look up
         </button>
-        {typedError && (
-          <p role="alert" className="error">
-            {typedError}
-          </p>
-        )}
+        <ErrorMessage>{typedError}</ErrorMessage>
       </form>
 
       <button

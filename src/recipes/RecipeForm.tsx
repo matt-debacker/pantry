@@ -1,8 +1,10 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import { amountToSave } from '@shelftotable/core/recipes/format'
-import { UnitSelect } from './UnitSelect'
+import { UnitSelect } from '../ui/UnitSelect'
 import type { Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { useOneAtATime } from '../ui/useOneAtATime'
 
 interface IngredientDraft {
   key: number
@@ -50,17 +52,13 @@ export function RecipeForm({
   )
   const [steps, setSteps] = useState(start?.steps.join('\n') ?? '')
   const [error, setError] = useState<string | null>(null)
-  // Stops a double tap from saving a new recipe twice. The ref blocks at once;
-  // the state disables the button.
-  const savingRef = useRef(false)
-  const [saving, setSaving] = useState(false)
+  const { busy: saving, run } = useOneAtATime()
 
   const change = (key: number, patch: Partial<IngredientDraft>) =>
     setIngredients((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)))
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (savingRef.current) return
     if (!title.trim()) return setError('Enter a title.')
     // A row with only an amount, unit or note is missing its name, not empty.
     const blank = (row: IngredientDraft) =>
@@ -75,10 +73,8 @@ export function RecipeForm({
         return setError(`Enter an amount for ${row.name.trim()}, or clear its unit.`)
     }
     setError(null)
-    savingRef.current = true
-    setSaving(true)
-    try {
-      await onSubmit({
+    await run(async () =>
+      onSubmit({
         title,
         steps: steps.split('\n'),
         ingredients: filled.map((row) => ({
@@ -88,11 +84,8 @@ export function RecipeForm({
           note: row.note || null,
         })),
         sourceUrl: imported?.sourceUrl,
-      })
-    } finally {
-      savingRef.current = false
-      setSaving(false)
-    }
+      }),
+    )
   }
 
   const heading = initial
@@ -170,11 +163,7 @@ export function RecipeForm({
         <textarea rows={6} value={steps} onChange={(e) => setSteps(e.target.value)} />
       </label>
 
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      <ErrorMessage>{error}</ErrorMessage>
       <div className="actions">
         <button type="submit" className="primary" disabled={saving}>
           Save recipe

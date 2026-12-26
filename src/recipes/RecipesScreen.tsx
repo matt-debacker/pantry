@@ -16,6 +16,7 @@ import type { Unit } from '@shelftotable/core/inventory/types'
 import type { Cook, Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
 import type { RecipeIdeas } from './useRecipeIdeas'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
+import { ErrorMessage } from '../ui/ErrorMessage'
 
 type View =
   | { name: 'list' }
@@ -61,11 +62,7 @@ export function RecipesScreen({
     return map
   }, [recipes.cooks])
 
-  const error = recipes.error && (
-    <p role="alert" className="error">
-      {recipes.error}
-    </p>
-  )
+  const error = <ErrorMessage>{recipes.error}</ErrorMessage>
 
   if (recipes.loading || !recipes.reference) {
     return <LoadingOrRetry loading={recipes.loading} error={error} onRetry={recipes.retry} />
@@ -150,11 +147,7 @@ export function RecipesScreen({
     // Without the inventory every recipe would look like it's missing everything.
     if (stocked.loading) return <p className="hint">Checking what’s in stock…</p>
     if (stocked.error) {
-      return (
-        <p role="alert" className="error">
-          {stocked.error}
-        </p>
-      )
+      return <ErrorMessage>{stocked.error}</ErrorMessage>
     }
     const stock = { stocked: stocked.batches, units, matches: recipes.matches }
     return (

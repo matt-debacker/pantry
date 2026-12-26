@@ -1,3 +1,5 @@
+import { ErrorMessage } from '../ui/ErrorMessage'
+
 /** The household's on/off switch for AI suggestions, saying what it sends while it is off. */
 export function AiSetting({
   on,
@@ -28,11 +30,7 @@ export function AiSetting({
           expiry dates) to Anthropic. Nobody’s name or email is sent.
         </p>
       )}
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      <ErrorMessage>{error}</ErrorMessage>
     </div>
   )
 }

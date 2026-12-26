@@ -3,7 +3,7 @@ import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { PackField, type PackDraft } from './PackField'
 import { LOCATION_ICONS } from './locationIcons'
 import { Icon } from '../ui/icons'
-import { UNIT_GROUPS, unitFactor, usEquivalent } from '@shelftotable/core/inventory/reference'
+import { unitFactor, usEquivalent } from '@shelftotable/core/inventory/reference'
 import {
   LOCATION_LABELS,
   LOCATIONS,
@@ -13,6 +13,8 @@ import {
   type Reference,
 } from '@shelftotable/core/inventory/types'
 import { findProduct, type ScanDetails, type StockForm } from './useInventory'
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { UnitSelect } from '../ui/UnitSelect'
 
 /** What a scan filled in. Every field can still be changed before saving. */
 export interface ScanPrefill extends ScanDetails {
@@ -264,25 +266,15 @@ export function BatchForm({
         </label>
         <label>
           Unit
-          <select
+          <UnitSelect
+            required
+            units={inventoryUnits}
             value={unit}
-            onChange={(e) => {
+            onChange={(next) => {
               setUnitTouched(true)
-              setUnit(e.target.value)
+              setUnit(next)
             }}
-          >
-            {UNIT_GROUPS.map((g) => (
-              <optgroup key={g.dimension} label={g.label}>
-                {inventoryUnits
-                  .filter((u) => u.dimension === g.dimension)
-                  .map((u) => (
-                    <option key={u.code} value={u.code}>
-                      {u.label}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
+          />
         </label>
       </div>
 
@@ -352,11 +344,7 @@ export function BatchForm({
         </p>
       )}
 
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      <ErrorMessage>{error}</ErrorMessage>
 
       <div className="actions sheet-footer">
         <button type="submit" className="primary">

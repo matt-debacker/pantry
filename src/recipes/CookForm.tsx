@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { toISODate } from '@shelftotable/core/inventory/dates'
 import type { CookInput } from '@shelftotable/core/recipes/types'
+import { ErrorMessage } from '../ui/ErrorMessage'
 
 interface Props {
   recipeId: string
@@ -49,11 +50,7 @@ export function CookForm({ recipeId, onNext, onCancel }: Props) {
         <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </label>
       <p className="hint">Next, you’ll check which ingredients come off the pantry.</p>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      <ErrorMessage>{error}</ErrorMessage>
       <div className="actions sheet-footer">
         <button type="submit" className="primary">
           Next

@@ -3,6 +3,7 @@ import { describeExpiry, expiryStatus } from '@shelftotable/core/inventory/dates
 import { describeAmount } from './pantryView'
 import { unitFactor, unitLabel } from '@shelftotable/core/inventory/reference'
 import { LOCATION_LABELS, type StockedBatch, type Unit } from '@shelftotable/core/inventory/types'
+import { ErrorMessage } from '../ui/ErrorMessage'
 
 type Item = StockedBatch
 
@@ -94,11 +95,7 @@ export function BatchRow({
           <button type="button" onClick={() => setMode('idle')}>
             Cancel
           </button>
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
+          <ErrorMessage>{error}</ErrorMessage>
         </form>
       )}
 

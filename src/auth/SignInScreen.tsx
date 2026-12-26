@@ -1,8 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { AuthClient } from './authClient'
-
-const message = (err: unknown, fallback: string) =>
-  err instanceof Error && err.message ? err.message : fallback
+import { ErrorMessage } from '../ui/ErrorMessage'
+import { errorText } from '../lib/errorText'
 
 /** Email link (with a typed-in code as backup) or Google. The code's length is a project setting, so 6 to 10 digits are accepted. */
 export function SignInScreen({ auth }: { auth: AuthClient }) {
@@ -19,7 +18,7 @@ export function SignInScreen({ auth }: { auth: AuthClient }) {
       await action()
       return true
     } catch (err) {
-      setError(message(err, fallback))
+      setError(errorText(err, fallback))
       return false
     } finally {
       setBusy(false)
@@ -64,11 +63,7 @@ export function SignInScreen({ auth }: { auth: AuthClient }) {
               onChange={(e) => setCode(e.target.value)}
             />
           </label>
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
+          <ErrorMessage>{error}</ErrorMessage>
           <div className="actions">
             <button type="submit" className="primary" disabled={busy}>
               Sign in
@@ -118,11 +113,7 @@ export function SignInScreen({ auth }: { auth: AuthClient }) {
       >
         Continue with Google
       </button>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      <ErrorMessage>{error}</ErrorMessage>
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import { LocalStore } from '../lib/localStore'
 import { planProductUse } from '../inventory/consume'
 import { BUILT_IN_UNITS } from '../inventory/reference'
 import type { Batch, Product, StockedBatch } from '../inventory/types'
@@ -156,29 +157,7 @@ export function cleanShoppingEdit(edit: ShoppingItemEdit): ShoppingItemEdit {
 export const compareCooks = (a: Cook, b: Cook) =>
   b.cookedOn.localeCompare(a.cookedOn) || b.createdAt.localeCompare(a.createdAt)
 
-export class LocalRecipeStore implements RecipeStore {
-  private readonly storage: Storage
-  private readonly prefix: string
-
-  constructor(storage: Storage, prefix = 'pantry') {
-    this.storage = storage
-    this.prefix = prefix
-  }
-
-  private read<T>(name: string): T[] {
-    try {
-      const raw = this.storage.getItem(`${this.prefix}.${name}`)
-      const rows: unknown = raw ? JSON.parse(raw) : []
-      return Array.isArray(rows) ? (rows as T[]) : []
-    } catch {
-      return []
-    }
-  }
-
-  private write<T>(name: string, rows: T[]) {
-    this.storage.setItem(`${this.prefix}.${name}`, JSON.stringify(rows))
-  }
-
+export class LocalRecipeStore extends LocalStore implements RecipeStore {
   async listRecipes() {
     return this.read<Recipe>('recipes').sort((a, b) => a.title.localeCompare(b.title))
   }
