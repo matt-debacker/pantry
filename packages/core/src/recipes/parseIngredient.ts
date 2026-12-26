@@ -1,5 +1,6 @@
 import type { Unit } from '../inventory/types'
 import { parseAmount } from './format'
+import { takeModifiers } from './modifiers'
 import type { Ingredient } from './types'
 
 const VULGAR_FRACTIONS: Record<string, string> = {
@@ -44,6 +45,9 @@ const LEADING_AMOUNT = new RegExp(String.raw`^(${NUMBER})(?:\s*(?:-|–|to|or)\s
 
 const MAX_TEXT = 200
 
+/** Units that hold a bought product, where "diced tomatoes" is what's on the label. */
+const PACKAGED = new Set(['cans', 'jars', 'packs', 'bags', 'boxes', 'bottles', 'cartons'])
+
 /** Lowercase name for every spelling of a unit; case is kept only for "T" and "t". */
 function unitLookup(units: Unit[]): Map<string, string> {
   const lookup = new Map<string, string>()
@@ -83,11 +87,27 @@ function nameAndNote(text: string): Pick<Ingredient, 'name' | 'note'> {
   return { name: cleaned, note: null }
 }
 
+/**
+ * nameAndNote, with how it is cut, sized or prepared moved to the front of the note: "chopped
+ * fresh basil, divided" is "fresh basil", noted "chopped, divided".
+ */
+function plainNameAndNote(text: string): Pick<Ingredient, 'name' | 'note'> {
+  // First, so the comma in "boneless, skinless chicken" isn't taken for the end of the name.
+  const start = takeModifiers(text.replace(/^of\s+/i, ''), { leadingOnly: true })
+  const { name, note } = nameAndNote(start.rest)
+  const inside = takeModifiers(name)
+  return { name: inside.rest, note: joinNotes(...start.modifiers, ...inside.modifiers, note) }
+}
+
+const joinNotes = (...notes: (string | null | undefined)[]) =>
+  notes.filter(Boolean).join(', ') || null
+
 const fit = (text: string | null) => (text === null ? null : text.slice(0, MAX_TEXT))
 
 /**
  * Turns an imported ingredient line, such as "2 cups all-purpose flour, sifted",
- * into amount, unit, name and note. A line it can't read cleanly, such as
+ * into amount, unit, name and note. Words like "large" or "chopped" go in the
+ * note, so the name is the thing itself. A line it can't read cleanly, such as
  * "1 (14 oz) can tomatoes", comes back whole as the name for the person to fix.
  */
 export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
@@ -108,7 +128,7 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
 
   const match = LEADING_AMOUNT.exec(text)
   if (!match) {
-    const { name, note } = nameAndNote(text)
+    const { name, note } = plainNameAndNote(text)
     return name ? { name: fit(name)!, amount: null, unit: null, note: fit(note) } : whole
   }
   const [low, high] = [parseAmount(match[1]), match[2] ? parseAmount(match[2]) : NaN]
@@ -122,19 +142,26 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
   // "(14 oz) can" and "8-ounce can" put the size before the item; leave those whole to fix.
   if (/^[(\-–]/.test(rest)) return whole
 
-  const unit = leadingUnit(rest, unitLookup(units))
+  const lookup = unitLookup(units)
+  let unit = leadingUnit(rest, lookup)
+  // "3 large cloves garlic" and "1 heaping cup flour" describe the unit.
+  let size: string[] = []
+  if (!unit) {
+    const sized = takeModifiers(rest, { leadingOnly: true })
+    unit = leadingUnit(sized.rest, lookup)
+    if (unit) size = sized.modifiers
+  }
   if (unit) rest = unit.rest
   // "1 cup (240 ml) milk": the bracket after the unit is a note, not part of the name.
   const bracket = unit && /^\(([^()]+)\)\s*(.+)$/.exec(rest)
   if (bracket) rest = bracket[2]
-  const { name, note: tail } = nameAndNote(rest)
+  const { name, note } = PACKAGED.has(unit?.code ?? '') ? nameAndNote(rest) : plainNameAndNote(rest)
   if (!name) return whole
-  const note = [bracket?.[1], tail].filter(Boolean).join(', ') || null
   const range = isRange ? `${match[1]} to ${match[2]}` : null
   return {
     name: fit(name)!,
     amount: Math.round(amount * 1000) / 1000,
     unit: unit?.code ?? null,
-    note: fit([range, note].filter(Boolean).join(', ') || null),
+    note: fit(joinNotes(range, bracket?.[1], ...size, note)),
   }
 }

@@ -1,5 +1,6 @@
 import { unitFactor } from '../inventory/reference'
 import type { StockedBatch, Unit } from '../inventory/types'
+import { takeModifiers } from './modifiers'
 import type { Ingredient, Recipe, ShoppingItemInput } from './types'
 
 /**
@@ -48,14 +49,47 @@ export function nameMatches(ingredientName: string, productName: string): boolea
   )
 }
 
+/** Extra words to look past when matching. They stay in an ingredient's name, as they matter when buying. */
+const LOOSE_WORDS = new Set(['fresh', 'lean', 'organic', 'cooked'])
+const NOT_FRESH = ['dried', 'frozen', 'canned']
+
+/** The words that say what something is: "chopped fresh basil" → basil, "grated Parmesan cheese" → parmesan. */
+function coreWords(name: string): string[] {
+  const all = words(takeModifiers(name).rest)
+  const core = all.filter((w) => !LOOSE_WORDS.has(w))
+  // "Parmesan" and "Parmesan cheese" are the same thing; "cream" and "cream cheese" aren't.
+  if (core.length > 1 && core[core.length - 1] === 'cheese' && core[core.length - 2] !== 'cream')
+    core.pop()
+  return core.length > 0 ? core : all
+}
+
+/** nameMatches, looking past how the ingredient is cut, sized or prepared. */
+function looselyMatches(ingredientName: string, productName: string): boolean {
+  const product = words(productName)
+  if (words(ingredientName).includes('fresh') && NOT_FRESH.some((w) => product.includes(w)))
+    return false
+  return nameMatches(coreWords(ingredientName).join(' '), coreWords(productName).join(' '))
+}
+
+/**
+ * The in-stock batches whose product fits an ingredient's name. A product with every word wins
+ * ("diced tomatoes" takes a can of diced tomatoes); only when there is none do words like
+ * "large", "chopped" and "fresh" stop counting, so "large eggs" finds "Eggs".
+ */
+export function batchesNamed(ingredientName: string, stocked: StockedBatch[]): StockedBatch[] {
+  const inStock = stocked.filter((b) => b.quantity > 0)
+  const exact = inStock.filter((b) => nameMatches(ingredientName, b.product.name))
+  return exact.length > 0
+    ? exact
+    : inStock.filter((b) => looselyMatches(ingredientName, b.product.name))
+}
+
 export function checkIngredient(
   ingredient: Ingredient,
   stocked: StockedBatch[],
   units: Unit[],
 ): IngredientStock {
-  const batches = stocked.filter(
-    (b) => b.quantity > 0 && nameMatches(ingredient.name, b.product.name),
-  )
+  const batches = batchesNamed(ingredient.name, stocked)
   const matches = [...new Set(batches.map((b) => b.product.name))]
   if (batches.length === 0) return { ingredient, status: 'missing', matches, have: null }
   if (ingredient.amount === null) return { ingredient, status: 'unknown', matches, have: null }
@@ -90,15 +124,20 @@ export function checkIngredient(
 export function checkRecipe(recipe: Recipe, stocked: StockedBatch[], units: Unit[]) {
   const left = new Map(stocked.map((b) => [b.id, b.quantity]))
   return recipe.ingredients.map((ingredient) => {
-    const available = stocked.map((b) => ({ ...b, quantity: left.get(b.id) ?? 0 }))
+    // Which products fit is decided on the full stock, as planCook does. A line that runs out of
+    // diced tomatoes is short; it doesn't move on to the plain ones.
+    const available = batchesNamed(ingredient.name, stocked).map((b) => ({
+      ...b,
+      quantity: left.get(b.id) ?? 0,
+    }))
     const result = checkIngredient(ingredient, available, units)
     if (result.have === null || ingredient.amount === null) return result
     // Set aside what this line uses, in the ingredient's unit, batch by batch.
     let need = ingredient.amount
     const unit = ingredient.unit ?? 'count'
     for (const batch of available) {
+      if (batch.quantity <= 0) continue
       if (need <= 0) break
-      if (batch.quantity <= 0 || !nameMatches(ingredient.name, batch.product.name)) continue
       const factor = unitFactor(batch.unit, unit, units, batch.product.pack)
       if (factor === null) continue
       const used = Math.min(batch.quantity, need / factor)
