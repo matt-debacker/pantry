@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type {
   Batch,
@@ -64,21 +64,24 @@ export function useInventory(store: InventoryStore) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const reload = useCallback(
-    () =>
-      Promise.all([store.loadReference(), store.listProducts(), store.listBatches()]).then(
-        ([reference, products, batches]) => {
-          setState({ reference, products, batches })
-          setError(null)
-          setLoading(false)
-        },
-        (err: unknown) => {
-          setError(err instanceof Error ? err.message : 'Could not load the inventory')
-          setLoading(false)
-        },
-      ),
-    [store],
-  )
+  // Only the newest load may update state, so a slow older one can't overwrite it.
+  const latest = useRef(0)
+  const reload = useCallback(() => {
+    const request = ++latest.current
+    return Promise.all([store.loadReference(), store.listProducts(), store.listBatches()]).then(
+      ([reference, products, batches]) => {
+        if (request !== latest.current) return
+        setState({ reference, products, batches })
+        setError(null)
+        setLoading(false)
+      },
+      (err: unknown) => {
+        if (request !== latest.current) return
+        setError(err instanceof Error ? err.message : 'Could not load the inventory')
+        setLoading(false)
+      },
+    )
+  }, [store])
 
   useEffect(() => {
     void reload()
@@ -176,6 +179,8 @@ export function useInventory(store: InventoryStore) {
     lastUnits,
     loading,
     error,
+    /** Loads the stock again, after something other than this hook changed it. */
+    reload,
     addStock: (form: StockForm) =>
       run(async () => {
         const productId = await resolveProduct(form)

@@ -1,8 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { formatAmount } from '@shelftotable/core/inventory/reference'
-import type { InventoryStore } from '@shelftotable/core/inventory/store'
-import type { Unit } from '@shelftotable/core/inventory/types'
-import { useInventory } from '../inventory/useInventory'
+import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
 import { Icon, type IconName } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
 import { addedText } from '@shelftotable/core/shopping/lines'
@@ -32,7 +30,9 @@ interface Props {
   /** This recipe's cooks, newest first. */
   cooks: Cook[]
   units: Unit[]
-  inventory: InventoryStore
+  /** What's in stock, which isn't known yet while `stockLoading`. */
+  batches: StockedBatch[]
+  stockLoading: boolean
   onBack: () => void
   onEdit: () => void
   /** Remembered ingredient-to-product matches. */
@@ -69,8 +69,7 @@ function ingredientText(i: Ingredient, units: Unit[]) {
 }
 
 export function RecipeView(props: Props) {
-  const { recipe, cooks, units, matches } = props
-  const { batches, loading } = useInventory(props.inventory)
+  const { recipe, cooks, units, matches, batches, stockLoading: loading } = props
   const [logging, setLogging] = useState(false)
   // The date, rating and notes from step one, while step two (confirm) is showing.
   const [draft, setDraft] = useState<CookInput | null>(null)

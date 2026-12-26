@@ -91,11 +91,17 @@ export function RecipesScreen({
           recipe={recipe}
           cooks={cooksByRecipe.get(recipe.id) ?? []}
           units={units}
-          inventory={inventory}
+          batches={stocked.batches}
+          stockLoading={stocked.loading}
           onBack={toList}
           onEdit={() => setView({ name: 'edit', recipe })}
           matches={recipes.matches}
-          onCook={(input, uses) => recipes.cookRecipe(input, uses)}
+          onCook={async (input, uses) => {
+            const cooked = await recipes.cookRecipe(input, uses)
+            // Cooking takes food off the stock, which the recipe store doesn't load.
+            if (cooked) await stocked.reload()
+            return cooked
+          }}
           onRemoveCook={(id) => void recipes.removeCook(id)}
           onAddToList={recipes.addToShoppingList}
         />
