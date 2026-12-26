@@ -50,6 +50,19 @@ describe('suggestRequest', () => {
     expect(big?.avoid).toEqual(titles.slice(10))
   })
 
+  it('leaves out meat and fish that has expired, but not other food', () => {
+    const meat = (name: string, expiryDate: string) => {
+      const item = batch(name, expiryDate)
+      return { ...item, product: { ...item.product, category: 'meat_fish' } }
+    }
+    const asked = suggestRequest(
+      [meat('Chicken', '2026-12-25'), meat('Salmon', '2026-12-26'), batch('Milk', '2026-12-25')],
+      BUILT_IN_UNITS,
+      { today },
+    )
+    expect(asked?.pantry.map((item) => item.name)).toEqual(['Milk', 'Salmon'])
+  })
+
   it('has nothing to ask when nothing is in stock', () => {
     expect(suggestRequest([batch('Old jar', null, 0)], BUILT_IN_UNITS)).toBeNull()
   })

@@ -11,7 +11,7 @@ import {
   type SuggestRequest,
   type Suggestions,
 } from '../../../../supabase/functions/_shared/suggestions.ts'
-import { compareByExpiry, toISODate } from '../inventory/dates'
+import { compareByExpiry, expiryStatus, toISODate } from '../inventory/dates'
 import type { StockedBatch, Unit } from '../inventory/types'
 import { functionErrorCode } from '../lib/functionError'
 import { unwrap } from '../lib/supabaseError'
@@ -40,6 +40,14 @@ const KNOWN_ERRORS: SuggestError[] = [
   'daily_cap',
 ]
 
+/** What new recipes can use: everything in stock but expired meat and fish, which nobody should be told to cook. */
+export const suggestableStock = (stocked: StockedBatch[], today: Date = new Date()) =>
+  stocked.filter(
+    ({ quantity, product, expiryDate }) =>
+      quantity > 0 &&
+      !(product.category === 'meat_fish' && expiryStatus(expiryDate, today) === 'expired'),
+  )
+
 export interface SuggestOptions {
   styles?: Style[]
   /** Titles already suggested, oldest first. */
@@ -50,14 +58,14 @@ export interface SuggestOptions {
 /**
  * What to ask Claude: what's in stock and the styles picked. Nothing else about the household goes
  * along (no names, saved recipes or cook log). A very large pantry keeps what expires soonest.
- * Null when nothing is in stock.
+ * Null when there is nothing to use.
  */
 export function suggestRequest(
   stocked: StockedBatch[],
   units: Unit[],
   { styles = [], avoid = [], today = new Date() }: SuggestOptions = {},
 ): SuggestRequest | null {
-  const inStock = stocked.filter((batch) => batch.quantity > 0)
+  const inStock = suggestableStock(stocked, today)
   if (inStock.length === 0) return null
   return {
     today: toISODate(today),
