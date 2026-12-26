@@ -121,3 +121,47 @@ describe('extractRecipe', () => {
     expect(extractRecipe(html)?.title).toBe('Fluffy Pancakes')
   })
 })
+
+describe('metric amounts from WP Recipe Maker', () => {
+  const muffins = {
+    '@type': 'Recipe',
+    name: 'Muffins',
+    recipeIngredient: [
+      '2 cups flour',
+      '¾ cup milk (room temperature)',
+      '½ teaspoon salt',
+      '2 cups flour mix',
+      '100 g butter',
+    ],
+  }
+  const metric = (amount: string, unit: string) => ({ converted: { 2: { amount, unit } } })
+  const card = {
+    'recipe-1': {
+      ingredients: [
+        { amount: '2', unit: 'cups', name: 'flour', ...metric('260', 'g') },
+        { amount: '\u00be', unit: 'cup', name: 'milk', ...metric('180', 'ml') },
+        { amount: '½', unit: 'teaspoon', name: 'salt' },
+        { amount: '100', unit: 'g', name: 'butter', ...metric('7', 'tbsp') },
+      ],
+    },
+  }
+  const withScript = (text: string) => `${page(muffins)}<script>${text}</script>`
+
+  it('adds them after the main amount, only on the lines that have one', () => {
+    const html = withScript(`window.wprm_recipes = ${JSON.stringify(card)}`)
+    expect(extractRecipe(html)?.ingredients).toEqual([
+      '2 cups (260 g) flour',
+      '¾ cup (180 ml) milk (room temperature)',
+      '½ teaspoon salt',
+      '2 cups flour mix',
+      '100 g butter',
+    ])
+  })
+
+  it.each([
+    'window.wprm_recipes = {broken}',
+    'window.wprm_recipes = {"a":{"ingredients":[null]}};',
+  ])('leaves the lines alone when the data is unusable: %s', (text) => {
+    expect(extractRecipe(withScript(text))?.ingredients).toEqual(muffins.recipeIngredient)
+  })
+})

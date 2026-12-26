@@ -76,6 +76,49 @@ function leadingUnit(text: string, lookup: Map<string, string>) {
   return null
 }
 
+const METRIC = new Set(['g', 'kg', 'ml', 'L'])
+/** Spoons stay as they are: metric recipes measure small amounts with them too. */
+const US_MEASURES = new Set(['oz', 'lb', 'fl_oz', 'cups', 'pints', 'quarts', 'gallons'])
+
+/** A whole text that is one measure, such as "180 ml" or "about 100-120 g". */
+function readMeasure(text: string, lookup: Map<string, string>) {
+  const plain = text.replace(/^(?:about|approx(?:imately|\.)?|around|~)\s*/i, '').trim()
+  const match = LEADING_AMOUNT.exec(plain)
+  if (!match) return null
+  const spelling = plain.slice(match[0].length).replace(/\.$/, '')
+  const unit = lookup.get(spelling.length === 1 ? spelling : spelling.toLowerCase())
+  const ends = [match[1], match[2]].filter((end) => end !== undefined)
+  const amount = Math.max(...ends.map(parseAmount))
+  if (!unit || !(amount > 0)) return null
+  return { amount, unit, range: ends.length > 1 ? ends.join(' to ') : null }
+}
+
+/**
+ * The metric amount a line gives in brackets beside a US one, as in "cup (180 ml) milk" or
+ * "cups flour (9 oz / 260 g)", and the text without it.
+ */
+function metricInBrackets(text: string, lookup: Map<string, string>) {
+  for (const bracket of text.matchAll(/\s*\(([^()]+)\)/g)) {
+    const parts = bracket[1].split(/\s*[/;|]\s*|,\s+|\s+or\s+/)
+    const measures = parts.map((part) => readMeasure(part, lookup))
+    const metric = measures.find((measure) => measure && METRIC.has(measure.unit))
+    if (!metric) continue
+    const after = text.slice(bracket.index + bracket[0].length)
+    return {
+      ...metric,
+      rest: (text.slice(0, bracket.index) + after).trim(),
+      // Anything else in there, such as "1 stick", but not the same amount in US units again.
+      note: parts
+        .filter((_, i) => {
+          const unit = measures[i]?.unit
+          return !unit || !(METRIC.has(unit) || US_MEASURES.has(unit))
+        })
+        .join(', '),
+    }
+  }
+  return null
+}
+
 /** Splits "flour, sifted" or "flour (optional)" into a name and a note. */
 function nameAndNote(text: string): Pick<Ingredient, 'name' | 'note'> {
   const cleaned = text.replace(/^of\s+/i, '').trim()
@@ -119,7 +162,8 @@ const fit = (text: string | null) => (text === null ? null : text.slice(0, MAX_T
 /**
  * Turns an imported ingredient line, such as "2 cups all-purpose flour, sifted",
  * into amount, unit, name and note. Words like "large" or "chopped" go in the
- * note, so the name is the thing itself. A line it can't read cleanly, such as
+ * note, so the name is the thing itself. When a line gives both US and metric
+ * amounts, as in "3/4 cup (180 ml) milk", the metric one is used. A line it can't read cleanly, such as
  * "1 (14 oz) can tomatoes", comes back whole as the name for the person to fix.
  */
 export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
@@ -132,6 +176,8 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
     .replace(/^(\d{1,3}),(\d{3})(?!\d)/, '$1$2')
     // "1-1/2 cups" is a mixed number, not the range 1 to 1/2.
     .replace(/^(\d+)-(\d+\/\d+)/, '$1 $2')
+    // "7oz/200g butter" gives the amount twice, like "7oz (200g) butter".
+    .replace(/^(\d[\d\s./–-]*[a-z]+)\s*\/\s*(\d[\d.,]*\s*[a-z]+)\s+/i, '$1 ($2) ')
     .replace(/\s+/g, ' ')
     .trim()
   // The line as written, so a line left for the person to fix isn't reworded.
@@ -164,12 +210,26 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
     if (unit) size = sized.modifiers
   }
   if (unit) rest = unit.rest
-  // "1 cup (240 ml) milk": the bracket after the unit is a note, not part of the name.
+  const range = isRange ? `${match[1]} to ${match[2]}` : null
+  // "1 cup plus 2 tbsp (150 g) flour" is left alone: the bracket may cover only part of it.
+  if (unit && US_MEASURES.has(unit.code) && !/^(?:plus|and|\+|&)\s/i.test(rest)) {
+    const metric = metricInBrackets(rest, lookup)
+    // With a range on one side only, the two amounts may not mean the same thing.
+    if (metric?.rest && isRange === (metric.range !== null)) {
+      const { name, note } = plainNameAndNote(metric.rest)
+      return {
+        name: fit(name)!,
+        amount: metric.amount,
+        unit: metric.unit,
+        note: fit(joinNotes(metric.range, metric.note, ...size, note)),
+      }
+    }
+  }
+  // "2 tbsp (30 ml) oil": the bracket after the unit is a note, not part of the name.
   const bracket = unit && /^\(([^()]+)\)\s*(.+)$/.exec(rest)
   if (bracket) rest = bracket[2]
   const { name, note } = PACKAGED.has(unit?.code ?? '') ? nameAndNote(rest) : plainNameAndNote(rest)
   if (!name) return whole
-  const range = isRange ? `${match[1]} to ${match[2]}` : null
   return {
     name: fit(name)!,
     amount: Math.round(amount * 1000) / 1000,

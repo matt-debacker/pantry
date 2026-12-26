@@ -1,7 +1,10 @@
 /** The parts of a web page's recipe that the app keeps. */
 export interface ImportedRecipe {
   title: string
-  /** Ingredient lines as the page wrote them, such as "2 cups flour, sifted". */
+  /**
+   * Ingredient lines as the page wrote them, such as "2 cups flour, sifted", with the page's
+   * metric amount added when it keeps that elsewhere: "2 cups (260 g) flour, sifted".
+   */
   ingredients: string[]
   steps: string[]
 }
@@ -24,10 +27,52 @@ export function extractRecipe(html: string): ImportedRecipe | null {
     const title = cleanText(recipe.name)
     const ingredients = textList(recipe.recipeIngredient ?? recipe.ingredients)
     if (title && ingredients.length > 0)
-      return { title, ingredients, steps: instructionSteps(recipe.recipeInstructions) }
+      return {
+        title,
+        ingredients: withMetric(ingredients, html),
+        steps: instructionSteps(recipe.recipeInstructions),
+      }
   }
   return null
 }
+
+const METRIC_UNIT = /^(?:g|grams?|kg|kilograms?|ml|millilit(?:er|re)s?|l|lit(?:er|re)s?)\.?$/i
+
+/**
+ * Adds metric amounts from WP Recipe Maker, a common recipe plugin for blogs. Its JSON-LD holds
+ * only the site's main units; the other system is in a script that sets window.wprm_recipes.
+ */
+function withMetric(lines: string[], html: string): string[] {
+  const script = /window\.wprm_recipes\s*=\s*(\{[\s\S]*?\})\s*;?\s*<\/script>/i.exec(html)
+  const recipes = script ? parseJson(script[1]) : undefined
+  if (!isObject(recipes)) return lines
+  const conversions = Object.values(recipes)
+    .flatMap((recipe) =>
+      isObject(recipe) && Array.isArray(recipe.ingredients) ? recipe.ingredients : [],
+    )
+    .flatMap((ingredient) => {
+      if (!isObject(ingredient) || !isObject(ingredient.converted)) return []
+      const measure = joinText(ingredient.amount, ingredient.unit)
+      const name = cleanText(ingredient.name)
+      const metric = Object.values(ingredient.converted)
+        .filter(isObject)
+        .find((other) => cleanText(other.amount) && METRIC_UNIT.test(cleanText(other.unit)))
+      if (!measure || !name || !metric || METRIC_UNIT.test(cleanText(ingredient.unit))) return []
+      return [{ measure, name, metric: joinText(metric.amount, metric.unit) }]
+    })
+  return lines.map((line) => {
+    const match = conversions.find(({ measure, name }) => {
+      const start = `${measure} ${name}`
+      // Only a note may follow, so "2 cups sugar" isn't taken for "2 cups sugar syrup".
+      return line.startsWith(start) && /^\s*(?:[(,]|$)/.test(line.slice(start.length))
+    })
+    if (!match) return line
+    return `${match.measure} (${match.metric})${line.slice(match.measure.length)}`
+  })
+}
+
+const joinText = (...values: (Json | undefined)[]) =>
+  values.map(cleanText).filter(Boolean).join(' ')
 
 function parseJson(text: string): Json | undefined {
   try {

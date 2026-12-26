@@ -41,7 +41,7 @@ describe('parseIngredientLine', () => {
     ['2 boneless, skinless chicken breasts', 2, null, 'chicken breasts', 'boneless, skinless'],
     ['2 cups peeled and finely diced carrots', 2, 'cups', 'carrots', 'peeled and finely diced'],
     ['1/2 cup unsalted melted butter', 0.5, 'cups', 'unsalted butter', 'melted'],
-    ['1 cup (240 ml) warm milk', 1, 'cups', 'milk', '240 ml, warm'],
+    ['2 tbsp (30 ml) warm milk', 2, 'tbsp', 'milk', '30 ml, warm'],
     ['Freshly ground black pepper', null, null, 'black pepper', 'Freshly ground'],
     ['3 large cloves garlic, minced', 3, 'cloves', 'garlic', 'large, minced'],
     ['1 heaping cup flour', 1, 'cups', 'flour', 'heaping'],
@@ -117,12 +117,41 @@ describe('parseIngredientLine', () => {
   })
 
   it('moves a bracket after the unit into the note', () => {
-    expect(parse('1 cup (240 ml) milk, warmed')).toEqual({
-      amount: 1,
-      unit: 'cups',
+    expect(parse('2 tbsp (30 ml) milk, warmed')).toEqual({
+      amount: 2,
+      unit: 'tbsp',
       name: 'milk',
-      note: '240 ml, warmed',
+      note: '30 ml, warmed',
     })
+  })
+
+  it.each([
+    ['¾ cup (180 ml) milk (room temperature)', 180, 'ml', 'milk', 'room temperature'],
+    ['½ cup (100 g) granulated sugar', 100, 'g', 'granulated sugar', null],
+    ['2 cups all-purpose flour (260g), sifted', 260, 'g', 'all-purpose flour', 'sifted'],
+    ['1 lb (about 450 grams) ground beef', 450, 'g', 'ground beef', null],
+    ['1 cup (8 fl oz / 240 mL) cream', 240, 'ml', 'cream', null],
+    ['½ cup (1 stick, 113 g) butter, melted', 113, 'g', 'butter', '1 stick, melted'],
+    ['2-3 cups (250-375 g) flour', 375, 'g', 'flour', '250 to 375'],
+    ['7oz/200g dark chocolate', 200, 'g', 'dark chocolate', null],
+    ['4 cups (1 l) chicken stock', 1, 'L', 'chicken stock', null],
+  ])('uses the metric amount when %j gives both', (line, amount, unit, name, note) => {
+    expect(parse(line)).toEqual({ amount, unit, name, note })
+  })
+
+  it.each([
+    ['200g/7oz butter', 200, 'g', 'butter', '7oz'],
+    ['180 ml (3/4 cup) milk', 180, 'ml', 'milk', '3/4 cup'],
+    ['1 can (400 g) chickpeas', 1, 'cans', 'chickpeas', '400 g'],
+    ['2-3 cups (300 g) flour', 3, 'cups', 'flour', '2 to 3, 300 g'],
+    ['1 lb beef (cut in 2 cm cubes)', 1, 'lb', 'beef', 'cut in 2 cm cubes'],
+    ['1 cup (packed) basil', 1, 'cups', 'basil', 'packed'],
+  ])('keeps the main amount of %j', (line, amount, unit, name, note) => {
+    expect(parse(line)).toEqual({ amount, unit, name, note })
+  })
+
+  it('does not use a metric amount that may cover only part of the line', () => {
+    expect(parse('1 cup plus 2 tbsp (150 g) flour')).toMatchObject({ amount: 1, unit: 'cups' })
   })
 
   it('reads a thousands separator', () => {
