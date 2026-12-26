@@ -1,4 +1,4 @@
-import { parseDeepLink } from '../../src/platform/deepLink'
+import { inviteCodeFromText, parseDeepLink } from '../../src/platform/deepLink'
 import { handleDeepLink } from '../../src/platform/handleDeepLink'
 import { vi } from 'vitest'
 
@@ -62,5 +62,25 @@ describe('handleDeepLink', () => {
       await handleDeepLink('shelftotable://auth#error_description=Expired', null, vi.fn()),
     ).toMatch(/did not work/)
     expect(await handleDeepLink('https://example.com/', null, vi.fn())).toBeNull()
+  })
+})
+
+describe('inviteCodeFromText', () => {
+  const code = 'a'.repeat(32)
+
+  it('takes a bare code, with stray spaces', () => {
+    expect(inviteCodeFromText(`  ${code}\n`)).toBe(code)
+  })
+
+  it('takes the code out of a pasted link', () => {
+    expect(inviteCodeFromText(`https://example.com/join/${code}`)).toBe(code)
+    expect(inviteCodeFromText(`shelftotable://join/${code}`)).toBe(code)
+  })
+
+  it('refuses anything else', () => {
+    expect(inviteCodeFromText('')).toBeNull()
+    expect(inviteCodeFromText('hello there')).toBeNull()
+    expect(inviteCodeFromText('abc')).toBeNull()
+    expect(inviteCodeFromText('https://example.com/inventory')).toBeNull()
   })
 })

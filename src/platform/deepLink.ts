@@ -62,3 +62,21 @@ function parseAuth(url: URL): DeepLink | null {
   const code = url.searchParams.get('code')
   return code ? { kind: 'code', code } : null
 }
+
+/**
+ * The invite code in something a person pasted: the code itself, or a link that holds it
+ * (`https://…/join/<code>` or `shelftotable://join/<code>`). Null when it is neither.
+ */
+export function inviteCodeFromText(text: string): string | null {
+  const trimmed = text.trim()
+  const link = parseDeepLink(trimmed)
+  if (link?.kind === 'join') return link.code
+  // Plain http links too, such as the local development server's.
+  try {
+    const url = new URL(trimmed)
+    if (url.protocol === 'http:') return inviteCodeFromPath(url.pathname)
+  } catch {
+    // Not a link: maybe a bare code.
+  }
+  return /^[A-Za-z0-9_-]{16,64}$/.test(trimmed) ? trimmed : null
+}
