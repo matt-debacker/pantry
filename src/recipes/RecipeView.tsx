@@ -10,7 +10,13 @@ import { CookConfirm } from './CookConfirm'
 import { CookForm } from './CookForm'
 import { cookSummary, formatDate } from '@shelftotable/core/recipes/format'
 import { stockSummary, tintFor } from '@shelftotable/core/recipes/look'
-import { checkRecipe, missingItems, type StockStatus } from '@shelftotable/core/recipes/stock'
+import {
+  checkRecipe,
+  missingItems,
+  wholeIngredient,
+  type IngredientStock,
+  type StockStatus,
+} from '@shelftotable/core/recipes/stock'
 import type {
   Cook,
   CookInput,
@@ -42,15 +48,19 @@ const STATUS_ICONS: Record<StockStatus, IconName> = {
   enough: 'check',
   some: 'half',
   unknown: 'half',
+  similar: 'half',
   missing: 'cross',
 }
 
-const STATUS_TEXT: Record<StockStatus, string> = {
+const STATUS_TEXT: Record<Exclude<StockStatus, 'similar'>, string> = {
   enough: 'In stock',
   some: 'Not enough',
   unknown: 'In stock, check amount',
   missing: 'Missing',
 }
+
+const statusText = ({ status, matches }: IngredientStock) =>
+  status === 'similar' ? `${matches[0]} may work` : STATUS_TEXT[status]
 
 function ingredientText(i: Ingredient, units: Unit[]) {
   const amount =
@@ -78,20 +88,31 @@ export function RecipeView(props: Props) {
   const adding = useRef(false)
   const [busy, setBusy] = useState(false)
 
-  async function addMissing() {
-    if (adding.current) return
+  // Ingredients put on the list although something similar is in stock. Adding reloads the
+  // recipes, so they are remembered by name and not by object.
+  const [addedAnyway, setAddedAnyway] = useState<ReadonlySet<string>>(new Set())
+
+  /** Adds the items unless an add is already running; resolves to how many, or null. */
+  async function addItems(items: ShoppingItemInput[]) {
+    if (adding.current) return null
     adding.current = true
     setBusy(true)
     try {
-      const added = await props.onAddToList(toBuy)
-      if (added !== null) {
-        setAddedKey(toBuyKey)
-        setStatus(addedText(added))
-      }
+      return await props.onAddToList(items)
     } finally {
       adding.current = false
       setBusy(false)
     }
+  }
+  async function addMissing() {
+    const added = await addItems(toBuy)
+    if (added === null) return
+    setAddedKey(toBuyKey)
+    setStatus(addedText(added))
+  }
+  async function addAnyway(ingredient: Ingredient) {
+    if ((await addItems([wholeIngredient(recipe, ingredient)])) === null) return
+    setAddedAnyway((names) => new Set(names).add(ingredient.name))
   }
   const alreadyAdded = addedKey === toBuyKey
   const original = webLink(recipe.sourceUrl)
@@ -145,8 +166,19 @@ export function RecipeView(props: Props) {
               )}
               <span className="ingredient-text">{ingredientText(s.ingredient, units)}</span>
               <span className="stock-status" title={s.matches.join(', ')}>
-                {loading ? '…' : STATUS_TEXT[s.status]}
+                {loading ? '…' : statusText(s)}
               </span>
+              {!loading && s.status === 'similar' && (
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={`Add ${s.ingredient.name} to shopping list`}
+                  disabled={busy || addedAnyway.has(s.ingredient.name)}
+                  onClick={() => void addAnyway(s.ingredient)}
+                >
+                  {addedAnyway.has(s.ingredient.name) ? 'On the list' : 'Add to list'}
+                </button>
+              )}
             </li>
           ))}
         </ul>

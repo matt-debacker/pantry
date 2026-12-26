@@ -99,7 +99,7 @@ export function WhatToCook({
   const others = ranked.filter((r) => !reasons.has(r.recipe.id))
 
   const card = (entry: RankedRecipe) => {
-    const { recipe, toBuy, usesUp } = entry
+    const { recipe, toBuy, usesUp, mayWork } = entry
     const listed = notYetListed(toBuy, shoppingList).length === 0
     const reason = reasons.get(recipe.id)
     return (
@@ -112,7 +112,7 @@ export function WhatToCook({
             <span className="recipe-title">{recipe.title}</span>
             {reason && <span className="ai-reason">{reason}</span>}
             <span
-              className={`stock-line tone-${usesUp.length + toBuy.length > 0 ? 'warn' : 'good'}`}
+              className={`stock-line tone-${usesUp.length + toBuy.length + mayWork.length > 0 ? 'warn' : 'good'}`}
             >
               {rankReason(entry)}
             </span>

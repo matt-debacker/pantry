@@ -1,6 +1,7 @@
 import { planProductUse } from '@shelftotable/core/inventory/consume'
 import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
 import type { StockedBatch } from '@shelftotable/core/inventory/types'
+import { cookUses } from '@shelftotable/core/recipes/matching'
 import { RANKING, rankReason, rankRecipes } from '@shelftotable/core/recipes/rank'
 import type { Cook, Ingredient, Recipe } from '@shelftotable/core/recipes/types'
 
@@ -136,6 +137,21 @@ describe('expiring food', () => {
     )
     expect(r.parts.expiry).toBe(RANKING.expiringItem)
   })
+})
+
+it('offers something similar without counting it, and leaves water out', () => {
+  const pasta = recipe(
+    'Pasta',
+    item('rice', 100, 'g'),
+    item('beefsteak tomatoes', 2),
+    item('pasta water', 1, 'cups'),
+  )
+  const [r] = rank([pasta], [rice, batch('Tomatoes', 6, 'count', '2026-12-26')])
+  expect(r.parts).toMatchObject({ coverage: 0.5, expiry: 0 })
+  expect(r.toBuy).toEqual([])
+  expect(r.lines.map((l) => l.flag)).toEqual([null, 'similar', null])
+  expect(cookUses(r.lines)).toHaveLength(1)
+  expect(rankReason(r)).toBe('Tomatoes may work for beefsteak tomatoes')
 })
 
 describe('penalties', () => {

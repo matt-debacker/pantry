@@ -84,6 +84,7 @@ export function RecipesScreen({
       <>
         {error}
         <RecipeView
+          key={recipe.id}
           recipe={recipe}
           cooks={cooksByRecipe.get(recipe.id) ?? []}
           units={units}

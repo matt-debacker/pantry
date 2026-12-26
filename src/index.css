@@ -875,7 +875,8 @@ ol.recipes {
 }
 
 .ingredient-stock .stock-some,
-.ingredient-stock .stock-unknown {
+.ingredient-stock .stock-unknown,
+.ingredient-stock .stock-similar {
   background: var(--warn-soft);
   color: var(--warn);
 }
