@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type {
   Batch,
@@ -9,6 +9,7 @@ import type {
   Reference,
   StockedBatch,
 } from '@shelftotable/core/inventory/types'
+import { useStoreData } from '../household/useStoreData'
 
 /** What the batch form collects. The product is picked or created by name. */
 export interface StockForm {
@@ -59,34 +60,19 @@ interface State {
   batches: Batch[]
 }
 
+const EMPTY: State = { reference: null, products: [], batches: [] }
+
+/** Loads the household's stock and changes it. HouseholdData calls this once for all screens. */
 export function useInventory(store: InventoryStore) {
-  const [state, setState] = useState<State>({ reference: null, products: [], batches: [] })
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  // Only the newest load may update state, so a slow older one can't overwrite it.
-  const latest = useRef(0)
-  const reload = useCallback(() => {
-    const request = ++latest.current
-    return Promise.all([store.loadReference(), store.listProducts(), store.listBatches()]).then(
-      ([reference, products, batches]) => {
-        if (request !== latest.current) return
-        setState({ reference, products, batches })
-        setError(null)
-        setLoading(false)
-      },
-      (err: unknown) => {
-        if (request !== latest.current) return
-        setError(err instanceof Error ? err.message : 'Could not load the inventory')
-        setLoading(false)
-      },
-    )
+  const load = useCallback(async (): Promise<State> => {
+    const [reference, products, batches] = await Promise.all([
+      store.loadReference(),
+      store.listProducts(),
+      store.listBatches(),
+    ])
+    return { reference, products, batches }
   }, [store])
-
-  useEffect(() => {
-    void reload()
-    return store.subscribe?.(() => void reload())
-  }, [store, reload])
+  const { data: state, run, ...status } = useStoreData(store, load, EMPTY)
 
   // The unit of each product's newest batch, so adding it again defaults to that unit.
   const lastUnits = useMemo(() => {
@@ -103,23 +89,6 @@ export function useInventory(store: InventoryStore) {
       return product ? [{ ...b, product }] : []
     })
   }, [state])
-
-  const run = useCallback(
-    async (action: () => Promise<unknown>) => {
-      try {
-        await action()
-        await reload()
-        return true
-      } catch (err) {
-        const message = err instanceof Error ? err.message : 'Something went wrong'
-        // Reload so the list shows the current stock, which may have changed under the user.
-        await reload()
-        setError(message)
-        return false
-      }
-    },
-    [reload],
-  )
 
   /**
    * Returns the product for the form: the one with the scanned barcode, else the
@@ -177,10 +146,7 @@ export function useInventory(store: InventoryStore) {
     products: state.products,
     batches: stocked,
     lastUnits,
-    loading,
-    error,
-    /** Loads the stock again, after something other than this hook changed it. */
-    reload,
+    ...status,
     addStock: (form: StockForm) =>
       run(async () => {
         const productId = await resolveProduct(form)

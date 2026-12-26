@@ -5,6 +5,7 @@ import type { AddAction, AddRequest } from '../../src/nav/AddSheet'
 import type { ImportResult } from '@shelftotable/core/recipes/importClient'
 import { useRecipeIdeas } from '../../src/recipes/useRecipeIdeas'
 import type { SuggestClient } from '@shelftotable/core/recipes/suggestClient'
+import { HouseholdData } from '../../src/household/HouseholdData'
 import { RecipesScreen } from '../../src/recipes/RecipesScreen'
 import type { RecipeStore } from '@shelftotable/core/recipes/store'
 
@@ -24,20 +25,14 @@ export function ScreenWithAdd({
   const [request, setRequest] = useState<AddRequest | null>(null)
   const pick = (action: AddAction) => setRequest((prev) => ({ action, id: (prev?.id ?? 0) + 1 }))
   return (
-    <>
+    <HouseholdData store={inventory} recipeStore={store}>
       <button type="button" onClick={() => pick('recipe')}>
         New recipe
       </button>
       <button type="button" onClick={() => pick('importRecipe')}>
         Import from link
       </button>
-      <RecipesScreen
-        store={store}
-        inventory={inventory}
-        request={request}
-        importRecipe={importRecipe}
-        ideas={ideas}
-      />
-    </>
+      <RecipesScreen request={request} importRecipe={importRecipe} ideas={ideas} />
+    </HouseholdData>
   )
 }

@@ -24,6 +24,11 @@ vi.mock('@shelftotable/core/inventory/supabaseStore', async () => {
   return { SupabaseInventoryStore: LocalInventoryStore }
 })
 
+vi.mock('@shelftotable/core/recipes/supabaseStore', async () => {
+  const { LocalRecipeStore } = await import('@shelftotable/core/recipes/store')
+  return { SupabaseRecipeStore: LocalRecipeStore }
+})
+
 vi.mock('@shelftotable/core/household/householdClient', () => ({
   supabaseHouseholdClient: () => ({ current, create: vi.fn(), subscribe: () => () => {} }),
 }))

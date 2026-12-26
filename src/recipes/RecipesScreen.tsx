@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { AddRequest } from '../nav/AddSheet'
-import type { InventoryStore } from '@shelftotable/core/inventory/store'
-import { useInventory } from '../inventory/useInventory'
+import { useHouseholdData } from '../household/useHouseholdData'
 import { cookSummary } from '@shelftotable/core/recipes/format'
 import type { ImportResult } from '@shelftotable/core/recipes/importClient'
 import type { RecipeIdea } from '@shelftotable/core/recipes/ideas'
@@ -13,11 +12,9 @@ import { RecipeView } from './RecipeView'
 import { WhatToCook } from './WhatToCook'
 import { rankRecipes } from '@shelftotable/core/recipes/rank'
 import { checkRecipe } from '@shelftotable/core/recipes/matching'
-import type { RecipeStore } from '@shelftotable/core/recipes/store'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import type { Cook, Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
 import type { RecipeIdeas } from './useRecipeIdeas'
-import { useRecipes } from './useRecipes'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 
 type View =
@@ -28,14 +25,10 @@ type View =
   | { name: 'edit'; recipe: Recipe }
 
 export function RecipesScreen({
-  store,
-  inventory,
   request,
   importRecipe,
   ideas,
 }: {
-  store: RecipeStore
-  inventory: InventoryStore
   /** A pick from the Add sheet: open the new recipe form or the link import. */
   request?: AddRequest | null
   /** Reads the recipe at a link; left out where importing isn't available. */
@@ -43,8 +36,7 @@ export function RecipesScreen({
   /** New recipes from Claude. */
   ideas: RecipeIdeas
 }) {
-  const recipes = useRecipes(store, inventory)
-  const stocked = useInventory(inventory)
+  const { recipes, inventory: stocked } = useHouseholdData()
   const [view, setView] = useState<View>(() => viewFor(request) ?? { name: 'list' })
   // Kept apart from the view, so going back from a recipe returns to the same list.
   const [suggesting, setSuggesting] = useState(false)
@@ -96,12 +88,7 @@ export function RecipesScreen({
           onBack={toList}
           onEdit={() => setView({ name: 'edit', recipe })}
           matches={recipes.matches}
-          onCook={async (input, uses) => {
-            const cooked = await recipes.cookRecipe(input, uses)
-            // Cooking takes food off the stock, which the recipe store doesn't load.
-            if (cooked) await stocked.reload()
-            return cooked
-          }}
+          onCook={recipes.cookRecipe}
           onRemoveCook={(id) => void recipes.removeCook(id)}
           onAddToList={recipes.addToShoppingList}
         />
