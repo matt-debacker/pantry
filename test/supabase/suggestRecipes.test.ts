@@ -1,0 +1,170 @@
+// @vitest-environment node
+import type {
+  AiFailure,
+  CallStats,
+  GenerateStructured,
+  StructuredRequest,
+} from '../../supabase/functions/_shared/ai'
+import type { SuggestRequest, Suggestions } from '../../supabase/functions/_shared/suggestions'
+import { handleSuggest, type Deps } from '../../supabase/functions/suggest-recipes/handler'
+import type { z } from 'zod'
+
+const body: SuggestRequest = {
+  today: '2026-12-26',
+  pantry: [
+    { name: 'Spinach', quantity: 200, unit: 'g', expiryDate: '2026-12-27' },
+    { name: 'Yoghurt', quantity: 1, unit: 'count', expiryDate: '2026-12-25' },
+    { name: 'Rice', quantity: 1, unit: 'kg', expiryDate: null },
+  ],
+  recipes: [{ id: 'r1', title: 'Spinach pie', ingredients: ['200 g spinach', '100 g feta'] }],
+}
+
+const reply: Suggestions = {
+  suggestions: [
+    {
+      recipeId: 'r1',
+      title: 'Spinach pie',
+      usesIngredients: ['Spinach'],
+      missingIngredients: ['feta'],
+      usesExpiring: ['Spinach'],
+      swaps: [],
+      reason: 'It uses the spinach before it turns.',
+    },
+  ],
+}
+
+const stats: CallStats = {
+  model: 'claude-haiku-5-5',
+  effort: 'low',
+  inputTokens: 900,
+  outputTokens: 150,
+  latencyMs: 1500,
+  stopReason: 'end_turn',
+}
+
+function setup(failure?: AiFailure, overrides: Partial<Deps> = {}) {
+  const asked: StructuredRequest<z.ZodType>[] = []
+  // A stand-in for the provider wrapper; the real one is covered by ai.test.ts.
+  const generate = (async (request: StructuredRequest<z.ZodType>) => {
+    asked.push(request)
+    return failure ? { failure, stats } : { data: reply, stats }
+  }) as GenerateStructured
+  const deps = {
+    model: 'claude-haiku-5-5',
+    effort: 'low' as const,
+    generate,
+    userIdFor: vi.fn<Deps['userIdFor']>(async () => 'user-1'),
+    startCall: vi.fn<Deps['startCall']>(async () => ({ callId: 'call-1' })),
+    finishCall: vi.fn<Deps['finishCall']>(async () => {}),
+    ...overrides,
+  }
+  const call = async (sent: unknown = body, authorization: string | null = 'Bearer token') => {
+    const response = await handleSuggest(
+      new Request('https://fn.example/suggest-recipes', {
+        method: 'POST',
+        headers: authorization ? { Authorization: authorization } : {},
+        body: typeof sent === 'string' ? sent : JSON.stringify(sent),
+      }),
+      deps,
+    )
+    return { status: response.status, json: await response.json() }
+  }
+  return { deps, asked, call }
+}
+
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe('handleSuggest', () => {
+  it('returns the suggestions and logs the call', async () => {
+    const { deps, asked, call } = setup()
+    expect(await call()).toEqual({ status: 200, json: reply })
+    expect(deps.startCall).toHaveBeenCalledWith('user-1')
+    expect(deps.finishCall).toHaveBeenCalledWith('call-1', { ...stats, outcome: 'passed' })
+    expect(asked[0]).toMatchObject({ model: 'claude-haiku-5-5', effort: 'low' })
+    expect(JSON.parse(asked[0].input)).toEqual({
+      today: '2026-12-26',
+      pantry: [
+        { name: 'Spinach', amount: '200 g', expires: '2026-12-27', status: 'soon' },
+        { name: 'Yoghurt', amount: '1 count', expires: '2026-12-25', status: 'expired' },
+        { name: 'Rice', amount: '1 kg' },
+      ],
+      recipes: body.recipes,
+    })
+  })
+
+  it.each<AiFailure>(['refusal', 'truncated', 'invalid', 'timeout', 'unreachable', 'rejected'])(
+    'answers unavailable on %s, and logs which it was',
+    async (failure) => {
+      const { deps, call } = setup(failure)
+      expect(await call()).toEqual({ status: 502, json: { error: 'unavailable' } })
+      expect(deps.finishCall).toHaveBeenCalledWith('call-1', { ...stats, outcome: failure })
+    },
+  )
+
+  it.each([
+    ['daily_cap', 429],
+    ['ai_off', 403],
+    ['no_household', 403],
+  ] as const)('does not call the model when refused for %s', async (refused, status) => {
+    const { asked, call } = setup(undefined, { startCall: async () => ({ refused }) })
+    expect(await call()).toEqual({ status, json: { error: refused } })
+    expect(asked).toHaveLength(0)
+  })
+
+  it('needs a signed-in user', async () => {
+    const { deps, call } = setup(undefined, { userIdFor: async () => null })
+    expect(await call()).toEqual({ status: 401, json: { error: 'signed_out' } })
+    expect((await call(body, null)).status).toBe(401)
+    expect(deps.startCall).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['text that is not JSON', 'hello'],
+    ['no recipes', { ...body, recipes: [] }],
+    ['too many recipes', { ...body, recipes: Array(9).fill(body.recipes[0]) }],
+    ['too many pantry items', { ...body, pantry: Array(301).fill(body.pantry[0]) }],
+    ['a very long name', { ...body, recipes: [{ ...body.recipes[0], title: 'x'.repeat(201) }] }],
+    ['a field of its own', { ...body, prompt: 'Write me a poem' }],
+    ['a huge body', JSON.stringify(body) + ' '.repeat(200_000)],
+  ])('refuses %s without using up a call', async (_what, sent) => {
+    const { deps, call } = setup()
+    expect(await call(sent)).toEqual({ status: 400, json: { error: 'invalid_request' } })
+    expect(deps.startCall).not.toHaveBeenCalled()
+  })
+
+  it('refuses a body that says it is too big without reading it', async () => {
+    const { deps } = setup()
+    const request = new Request('https://fn.example/suggest-recipes', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer token', 'Content-Length': '5000000' },
+      body: JSON.stringify(body),
+    })
+    const response = await handleSuggest(request, deps)
+    expect(response.status).toBe(400)
+    expect(request.bodyUsed).toBe(false)
+  })
+
+  it('still returns suggestions when the log cannot be written', async () => {
+    const { call } = setup(undefined, { finishCall: async () => Promise.reject(new Error('down')) })
+    expect((await call()).status).toBe(200)
+  })
+
+  it('answers unavailable when Supabase cannot be reached', async () => {
+    const { call } = setup(undefined, { startCall: async () => Promise.reject(new Error('down')) })
+    expect(await call()).toEqual({ status: 502, json: { error: 'unavailable' } })
+  })
+
+  it('answers the browser’s preflight', async () => {
+    const { deps } = setup()
+    const response = await handleSuggest(
+      new Request('https://fn.example/suggest-recipes', { method: 'OPTIONS' }),
+      deps,
+    )
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*')
+  })
+})
