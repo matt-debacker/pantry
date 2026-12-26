@@ -60,7 +60,9 @@ export function WhatToCook({ ranked, cooksByRecipe, shoppingList, onOpen, onAddT
                 </span>
                 <span className="recipe-text">
                   <span className="recipe-title">{recipe.title}</span>
-                  <span className={`stock-line tone-${usesUp.length + toBuy.length > 0 ? 'warn' : 'good'}`}>
+                  <span
+                    className={`stock-line tone-${usesUp.length + toBuy.length > 0 ? 'warn' : 'good'}`}
+                  >
                     {rankReason(entry)}
                   </span>
                   <span className="meta">{cookSummary(cooksByRecipe.get(recipe.id) ?? [])}</span>
