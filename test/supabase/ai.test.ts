@@ -82,6 +82,11 @@ describe('createGenerateStructured', () => {
     expect(result).toMatchObject({ failure, stats: { stopReason, outputTokens: 80 } })
   })
 
+  it('logs which fields did not fit, but not the reply', async () => {
+    await generate(async () => message('{"dish":"Longer than ten letters"}'))
+    expect(console.error).toHaveBeenCalledWith(expect.any(String), ['dish: too_big'])
+  })
+
   it('gives up at the timeout', async () => {
     const { result } = await generate(
       (_url, init) =>
@@ -108,6 +113,7 @@ describe('createGenerateStructured', () => {
   it.each([
     [529, 'unreachable'],
     [429, 'unreachable'],
+    [408, 'unreachable'],
     [401, 'rejected'],
     [400, 'rejected'],
   ])('reports a %i answer as %s', async (status, failure) => {

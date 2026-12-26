@@ -51,10 +51,19 @@ function failureOf(error: unknown): AiFailure {
   // Our own timeout aborts the request. The SDK's connection timeout error is a connection error.
   if (error instanceof Anthropic.APIUserAbortError) return 'timeout'
   if (error instanceof Anthropic.APIConnectionTimeoutError) return 'timeout'
-  if (error instanceof Anthropic.APIConnectionError) return 'unreachable'
-  if (error instanceof Anthropic.RateLimitError) return 'unreachable'
-  if (error instanceof Anthropic.APIError && (error.status ?? 0) < 500) return 'rejected'
-  return 'unreachable'
+  // 408, 409, 429 and 5xx pass with time, and the SDK has already retried them. Any
+  // other status means the request itself was turned down.
+  const status = error instanceof Anthropic.APIError ? error.status : undefined
+  const passing = status === undefined || status >= 500 || [408, 409, 429].includes(status)
+  return passing ? 'unreachable' : 'rejected'
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return undefined
+  }
 }
 
 /** Sets up calls to Claude with this API key. `fetch` is passed in by tests. */
@@ -66,7 +75,6 @@ export function createGenerateStructured(
 
   return async ({ schema, system, input, model, effort, timeoutMs }) => {
     const startedAt = Date.now()
-    const format = zodOutputFormat(schema)
     let message: Anthropic.Message | null = null
     const stats = (): CallStats => ({
       model,
@@ -86,7 +94,7 @@ export function createGenerateStructured(
           max_tokens: MAX_TOKENS,
           system,
           messages: [{ role: 'user', content: input }],
-          output_config: { effort, format },
+          output_config: { effort, format: zodOutputFormat(schema) },
         },
         { signal: AbortSignal.timeout(timeoutMs) },
       )
@@ -104,10 +112,13 @@ export function createGenerateStructured(
     const text = message.content.find((block) => block.type === 'text')?.text
     if (message.stop_reason !== 'end_turn' || text === undefined)
       return { failure: 'invalid', stats: stats() }
-    try {
-      return { data: format.parse(text), stats: stats() }
-    } catch {
-      return { failure: 'invalid', stats: stats() }
-    }
+    const parsed = schema.safeParse(parseJson(text))
+    if (parsed.success) return { data: parsed.data, stats: stats() }
+    // Which fields and limits failed, but not what the reply said.
+    console.error(
+      'AI reply does not fit the schema',
+      parsed.error.issues.slice(0, 5).map(({ path, code }) => `${path.join('.')}: ${code}`),
+    )
+    return { failure: 'invalid', stats: stats() }
   }
 }
