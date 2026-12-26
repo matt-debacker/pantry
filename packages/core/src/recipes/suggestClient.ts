@@ -103,7 +103,15 @@ export function supabaseSuggestClient(client: SupabaseClient, householdId: strin
       return row.ai_suggestions
     },
     async setOn(on) {
-      unwrap(await client.from('households').update({ ai_suggestions: on }).eq('id', householdId))
+      // single: an update that reached no row, such as after leaving, is an error too.
+      unwrap(
+        await client
+          .from('households')
+          .update({ ai_suggestions: on })
+          .eq('id', householdId)
+          .select('id')
+          .single(),
+      )
     },
     suggest(request) {
       const key = JSON.stringify(request)

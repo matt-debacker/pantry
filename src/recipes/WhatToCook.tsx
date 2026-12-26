@@ -3,7 +3,11 @@ import { cookSummary } from '@shelftotable/core/recipes/format'
 import { monogram, tintFor } from '@shelftotable/core/recipes/look'
 import { rankReason, type RankedRecipe } from '@shelftotable/core/recipes/rank'
 import type { Cook, ShoppingItem, ShoppingItemInput } from '@shelftotable/core/recipes/types'
-import { suggestRequest, type SuggestClient } from '@shelftotable/core/recipes/suggestClient'
+import {
+  suggestRequest,
+  type SuggestClient,
+  type SuggestResult,
+} from '@shelftotable/core/recipes/suggestClient'
 import { addedText, notYetListed } from '@shelftotable/core/shopping/lines'
 import type { StockedBatch } from '@shelftotable/core/inventory/types'
 import { AiSetting } from './AiSetting'
@@ -20,6 +24,14 @@ interface Props {
   onOpen: (recipeId: string) => void
   /** Adds the items not on the list yet; resolves to how many, or null when it failed. */
   onAddToList: (items: ShoppingItemInput[]) => Promise<number | null>
+}
+
+/** Why the usual ranking is showing instead of Claude's picks. */
+function noPicksNote(result: SuggestResult): string {
+  if (!('error' in result)) return 'Claude had no picks this time. Here’s the usual list.'
+  return result.error === 'daily_cap'
+    ? 'You’ve used all your AI suggestions for now. Here’s the usual list.'
+    : 'AI suggestions are unavailable right now. Here’s the usual list.'
 }
 
 /**
@@ -132,9 +144,7 @@ export function WhatToCook({
       )}
       {ai.result && picks.length === 0 && (
         <p role="status" className="ai-note">
-          {'error' in ai.result && ai.result.error === 'daily_cap'
-            ? 'You’ve used all your AI suggestions for now. Here’s the usual list.'
-            : 'AI suggestions are unavailable right now. Here’s the usual list.'}
+          {noPicksNote(ai.result)}
         </p>
       )}
       {status && <p role="status">{status}</p>}

@@ -91,17 +91,24 @@ describe('supabaseSuggestClient', () => {
     expect(await client.suggest(request)).toEqual({ error: 'unavailable' })
   })
 
+  /** A client whose one-row queries all answer with `result`. */
+  const settingClient = (result: { data: unknown; error: unknown }) => {
+    const query = { eq: vi.fn(), select: vi.fn(), update: vi.fn(), single: async () => result }
+    for (const step of [query.eq, query.select, query.update]) step.mockReturnValue(query)
+    const client = { from: () => query } as unknown as SupabaseClient
+    return { client: supabaseSuggestClient(client, 'h1'), query }
+  }
+
   it('reads and changes the household’s setting', async () => {
-    const eq = vi.fn(() => ({
-      single: async () => ({ data: { ai_suggestions: true }, error: null }),
-      then: (resolve: (value: unknown) => void) => resolve({ data: null, error: null }),
-    }))
-    const update = vi.fn(() => ({ eq }))
-    const from = vi.fn(() => ({ select: () => ({ eq }), update }))
-    const client = supabaseSuggestClient({ from } as unknown as SupabaseClient, 'h1')
+    const { client, query } = settingClient({ data: { ai_suggestions: true }, error: null })
     expect(await client.isOn()).toBe(true)
     await client.setOn(false)
-    expect(update).toHaveBeenCalledWith({ ai_suggestions: false })
-    expect(eq).toHaveBeenCalledWith('id', 'h1')
+    expect(query.update).toHaveBeenCalledWith({ ai_suggestions: false })
+    expect(query.eq).toHaveBeenLastCalledWith('id', 'h1')
+  })
+
+  it('fails to change the setting when no household was reached', async () => {
+    const { client } = settingClient({ data: null, error: { message: 'no rows' } })
+    await expect(client.setOn(true)).rejects.toThrow('no rows')
   })
 })

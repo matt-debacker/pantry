@@ -146,6 +146,12 @@ describe('AI suggestions', () => {
     expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2)
   })
 
+  it('says so when Claude answers without a usable pick', async () => {
+    await open(true, () => ({ suggestions: [suggestion('made-up', 'Not a real one.')] }))
+    expect(await screen.findByText(/no picks this time/)).toBeInTheDocument()
+    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2)
+  })
+
   it('keeps the setting and says so when it cannot be saved', async () => {
     const { suggest, user } = await open(false, () => ({ suggestions: [] }))
     suggest.setOn.mockRejectedValue(new Error('Offline'))
