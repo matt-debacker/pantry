@@ -28,6 +28,8 @@ import { AddSheet, type AddAction, type AddRequest } from './nav/AddSheet'
 import { TabBar, type Tab } from './nav/TabBar'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import { importRecipeFromLink } from '@shelftotable/core/recipes/importClient'
+import { supabaseSuggestClient } from '@shelftotable/core/recipes/suggestClient'
+import { useRecipeIdeas } from './recipes/useRecipeIdeas'
 import { RecipesScreen } from './recipes/RecipesScreen'
 import { LocalRecipeStore, type RecipeStore } from '@shelftotable/core/recipes/store'
 import { SupabaseRecipeStore } from '@shelftotable/core/recipes/supabaseStore'
@@ -42,17 +44,26 @@ function MainScreens({
   recipes,
   subtitle,
   household,
+  householdId,
 }: {
   store: InventoryStore
   recipes: RecipeStore
   subtitle?: ReactNode
   household?: ReactNode
+  /** Set when signed in; new recipe ideas need it. */
+  householdId?: string
 }) {
   const [tab, setTab] = useState<Tab>('pantry')
   const [adding, setAdding] = useState(false)
   // The latest Add pick, until the person moves to another tab (so it doesn't reopen on return).
   const [request, setRequest] = useState<AddRequest | null>(null)
   const picks = useRef(0)
+  const suggest = useMemo(
+    () => (client && householdId ? supabaseSuggestClient(client, householdId) : undefined),
+    [householdId],
+  )
+  // Here rather than on the Recipes tab, so ideas are still there after a look at another tab.
+  const ideas = useRecipeIdeas(suggest)
   const closeSheet = useCallback(() => setAdding(false), [])
   const pick = (action: AddAction, home: Tab) => {
     setAdding(false)
@@ -77,6 +88,7 @@ function MainScreens({
           inventory={store}
           request={request}
           importRecipe={importRecipe}
+          ideas={ideas}
         />
       )}
       {shown === 'shopping' && (
@@ -238,6 +250,7 @@ export default function App({
               <MainScreens
                 // A different household starts on its own items.
                 key={household.id}
+                householdId={household.id}
                 store={activeStore}
                 recipes={activeRecipes}
                 subtitle={<p className="household-name">{household.name}</p>}

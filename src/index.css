@@ -651,6 +651,24 @@ ol.recipes {
   margin-top: var(--space-2);
 }
 
+/* New recipe ideas from Claude */
+.new-ideas {
+  margin-bottom: var(--space-6);
+}
+
+.new-ideas .filters {
+  margin: var(--space-3) 0;
+}
+
+.new-ideas .suggest {
+  width: 100%;
+  margin-bottom: var(--space-4);
+}
+
+.recipe-description {
+  font-size: 0.9375rem;
+}
+
 .monogram {
   display: grid;
   place-items: center;
@@ -1525,7 +1543,8 @@ button.line-text {
   margin-bottom: 0;
 }
 
-.digest-toggle {
+.digest-toggle,
+.ai-toggle {
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -1533,7 +1552,8 @@ button.line-text {
   font-weight: 500;
 }
 
-.digest-toggle input {
+.digest-toggle input,
+.ai-toggle input {
   width: 22px;
   height: 22px;
   accent-color: var(--herb);

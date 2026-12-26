@@ -4,8 +4,10 @@ import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import { useInventory } from '../inventory/useInventory'
 import { cookSummary } from '@shelftotable/core/recipes/format'
 import type { ImportResult } from '@shelftotable/core/recipes/importClient'
+import type { RecipeIdea } from '@shelftotable/core/recipes/ideas'
 import { ImportLinkForm } from './ImportLinkForm'
 import { monogram, stockSummary, tintFor } from '@shelftotable/core/recipes/look'
+import { NewIdeas } from './NewIdeas'
 import { RecipeForm } from './RecipeForm'
 import { RecipeView } from './RecipeView'
 import { WhatToCook } from './WhatToCook'
@@ -14,12 +16,13 @@ import { checkRecipe } from '@shelftotable/core/recipes/stock'
 import type { RecipeStore } from '@shelftotable/core/recipes/store'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import type { Cook, Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
+import type { RecipeIdeas } from './useRecipeIdeas'
 import { useRecipes } from './useRecipes'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 
 type View =
   | { name: 'list' }
-  | { name: 'add'; imported?: RecipeInput & { sourceUrl: string } }
+  | { name: 'add'; imported?: RecipeInput & { sourceUrl: string }; idea?: RecipeIdea }
   | { name: 'import' }
   | { name: 'show'; id: string }
   | { name: 'edit'; recipe: Recipe }
@@ -29,6 +32,7 @@ export function RecipesScreen({
   inventory,
   request,
   importRecipe,
+  ideas,
 }: {
   store: RecipeStore
   inventory: InventoryStore
@@ -36,6 +40,8 @@ export function RecipesScreen({
   request?: AddRequest | null
   /** Reads the recipe at a link; left out where importing isn't available. */
   importRecipe?: (url: string, units: Unit[]) => Promise<ImportResult>
+  /** New recipes from Claude. */
+  ideas: RecipeIdeas
 }) {
   const recipes = useRecipes(store, inventory)
   const stocked = useInventory(inventory)
@@ -47,9 +53,10 @@ export function RecipesScreen({
   if (request && request.id !== handled) {
     setHandled(request.id)
     const next = viewFor(request)
-    // A blank new recipe replaces an imported draft; otherwise a half-filled form is kept.
-    const replacesImported = next?.name === 'add' && view.name === 'add' && view.imported
-    if (next && (view.name !== next.name || replacesImported)) setView(next)
+    // A blank new recipe replaces an imported or suggested one; otherwise a half-filled form is kept.
+    const replacesDraft =
+      next?.name === 'add' && view.name === 'add' && (view.imported || view.idea)
+    if (next && (view.name !== next.name || replacesDraft)) setView(next)
   }
   const toList = () => setView({ name: 'list' })
 
@@ -112,16 +119,19 @@ export function RecipesScreen({
   if (view.name === 'add' || view.name === 'edit') {
     const editing = view.name === 'edit' ? view.recipe : undefined
     const imported = view.name === 'add' ? view.imported : undefined
+    const idea = view.name === 'add' ? view.idea : undefined
     return (
       <>
         {error}
         <RecipeForm
-          key={editing?.id ?? imported?.sourceUrl ?? 'new'}
+          key={editing?.id ?? imported?.sourceUrl ?? idea?.id ?? 'new'}
           units={units}
           initial={editing}
           imported={imported}
+          idea={idea?.recipe}
           onSubmit={async (input) => {
-            const saved = await recipes.saveRecipe(editing?.id ?? null, input)
+            const saved = await recipes.saveRecipe(editing?.id ?? null, input, idea?.toBuy)
+            if (saved && idea) ideas.remove(idea.id)
             if (saved) setView({ name: 'show', id: saved.id })
           }}
           onCancel={() => {
@@ -140,6 +150,9 @@ export function RecipesScreen({
     )
   }
 
+  // New ideas need no saved recipes; ranking does.
+  const canSuggest = recipes.recipes.length > 0 || ideas.available
+
   function suggestions() {
     // Without the inventory every recipe would look like it's missing everything.
     if (stocked.loading) return <p className="hint">Checking what’s in stock…</p>
@@ -150,29 +163,32 @@ export function RecipesScreen({
         </p>
       )
     }
+    const stock = { stocked: stocked.batches, units, matches: recipes.matches }
     return (
-      <WhatToCook
-        ranked={rankRecipes({
-          recipes: recipes.recipes,
-          stocked: stocked.batches,
-          units,
-          matches: recipes.matches,
-          cooks: recipes.cooks,
-        })}
-        cooksByRecipe={cooksByRecipe}
-        shoppingList={recipes.shoppingList}
-        onOpen={(id) => setView({ name: 'show', id })}
-        onAddToList={recipes.addToShoppingList}
-      />
+      <>
+        <NewIdeas
+          ideas={ideas}
+          stock={stock}
+          shoppingList={recipes.shoppingList}
+          onOpen={(idea) => setView({ name: 'add', idea })}
+          onAddToList={recipes.addToShoppingList}
+        />
+        {ideas.on !== null && <h3>From your recipes</h3>}
+        <WhatToCook
+          ranked={rankRecipes({ ...stock, recipes: recipes.recipes, cooks: recipes.cooks })}
+          cooksByRecipe={cooksByRecipe}
+          shoppingList={recipes.shoppingList}
+          onOpen={(id) => setView({ name: 'show', id })}
+          onAddToList={recipes.addToShoppingList}
+        />
+      </>
     )
   }
 
   return (
     <>
       {error}
-      {recipes.recipes.length === 0 ? (
-        <p className="hint">No recipes yet. Tap + to add one the household cooks.</p>
-      ) : (
+      {canSuggest && (
         <div className="toolbar" role="group" aria-label="Show">
           <button type="button" aria-pressed={!suggesting} onClick={() => setSuggesting(false)}>
             All recipes
@@ -182,7 +198,10 @@ export function RecipesScreen({
           </button>
         </div>
       )}
-      {suggesting && recipes.recipes.length > 0 ? (
+      {!(suggesting && canSuggest) && recipes.recipes.length === 0 && (
+        <p className="hint">No recipes yet. Tap + to add one the household cooks.</p>
+      )}
+      {suggesting && canSuggest ? (
         suggestions()
       ) : (
         <ul className="recipes">
