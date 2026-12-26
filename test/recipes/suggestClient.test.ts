@@ -1,31 +1,18 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { StockedBatch } from '@shelftotable/core/inventory/types'
-import type { RankedRecipe } from '@shelftotable/core/recipes/rank'
+import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
 import { suggestRequest, supabaseSuggestClient } from '@shelftotable/core/recipes/suggestClient'
 import { suggestRequestSchema } from '../../supabase/functions/_shared/suggestions'
 
 const batch = (name: string, expiryDate: string | null, quantity = 1) =>
-  ({ quantity, unit: 'kg', expiryDate, product: { name } }) as StockedBatch
+  ({ id: 'secret', quantity, unit: 'kg', expiryDate, product: { name } }) as StockedBatch
 
-const ranked = (id: string) =>
-  ({
-    recipe: {
-      id,
-      title: `Recipe ${id}`,
-      steps: ['Secret step'],
-      ingredients: [
-        { name: 'flour', amount: 2, unit: 'cups', note: 'sifted' },
-        { name: 'eggs', amount: 2, unit: null, note: null },
-        { name: 'salt', amount: null, unit: null, note: null },
-      ],
-    },
-  }) as RankedRecipe
-
+const today = new Date(2026, 11, 26)
 const request = suggestRequest(
-  [ranked('a')],
   [batch('Rice', null), batch('Milk', '2026-12-27'), batch('Old jar', null, 0)],
-  new Date(2026, 11, 26),
-)
+  BUILT_IN_UNITS,
+  { styles: ['quick'], avoid: ['Rice pudding'], today },
+)!
 
 const clientAnswering = (...answers: { data: unknown; error: unknown }[]) => {
   const invoke = vi.fn(async () => answers.shift() ?? { data: null, error: new Error('none left') })
@@ -38,54 +25,68 @@ const httpError = (error: string) => ({
 })
 
 describe('suggestRequest', () => {
-  it('sends only the pantry in stock, soonest expiring first, and the recipes’ ingredients', () => {
+  it('sends only the pantry in stock, soonest expiring first, and the fixed choices', () => {
     expect(request).toEqual({
       today: '2026-12-26',
       pantry: [
         { name: 'Milk', quantity: 1, unit: 'kg', expiryDate: '2026-12-27' },
         { name: 'Rice', quantity: 1, unit: 'kg', expiryDate: null },
       ],
-      recipes: [
-        { id: 'a', title: 'Recipe a', ingredients: ['2 cups flour, sifted', '2 eggs', 'salt'] },
-      ],
+      units: BUILT_IN_UNITS.map((unit) => unit.code),
+      styles: ['quick'],
+      avoid: ['Rice pudding'],
     })
   })
 
   it('stays within what the function accepts', () => {
+    const titles = Array.from({ length: 30 }, (_, i) => `Dish ${i}`)
     const big = suggestRequest(
-      Array.from({ length: 20 }, (_, i) => ranked(String(i))),
       Array.from({ length: 400 }, () => batch('x'.repeat(250), null)),
+      BUILT_IN_UNITS,
+      { avoid: titles },
     )
     expect(suggestRequestSchema.safeParse(big).success).toBe(true)
-    expect(big.recipes.map((r) => r.id)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7'])
+    // The most recent titles are the ones to avoid.
+    expect(big?.avoid).toEqual(titles.slice(10))
+  })
+
+  it('leaves out meat and fish that has expired, but not other food', () => {
+    const meat = (name: string, expiryDate: string) => {
+      const item = batch(name, expiryDate)
+      return { ...item, product: { ...item.product, category: 'meat_fish' } }
+    }
+    const asked = suggestRequest(
+      [meat('Chicken', '2026-12-25'), meat('Salmon', '2026-12-26'), batch('Milk', '2026-12-25')],
+      BUILT_IN_UNITS,
+      { today },
+    )
+    expect(asked?.pantry.map((item) => item.name)).toEqual(['Milk', 'Salmon'])
+  })
+
+  it('has nothing to ask when nothing is in stock', () => {
+    expect(suggestRequest([batch('Old jar', null, 0)], BUILT_IN_UNITS)).toBeNull()
   })
 })
 
 describe('supabaseSuggestClient', () => {
-  it('asks once for the same pantry and recipes', async () => {
-    const { client, invoke } = clientAnswering({ data: { suggestions: [] }, error: null })
-    expect(await client.suggest(request)).toEqual({ suggestions: [] })
-    expect(await client.suggest(request)).toEqual({ suggestions: [] })
-    expect(invoke).toHaveBeenCalledTimes(1)
+  it('asks the function and returns its recipes', async () => {
+    const { client, invoke } = clientAnswering({ data: { recipes: [] }, error: null })
+    expect(await client.suggest(request)).toEqual({ recipes: [] })
     expect(invoke).toHaveBeenCalledWith('suggest-recipes', {
       body: request,
       timeout: expect.any(Number),
     })
   })
 
-  it('tries again after a failure', async () => {
-    const { client } = clientAnswering(
-      { data: null, error: httpError('daily_cap') },
-      { data: { suggestions: [] }, error: null },
-    )
+  it('passes on why the function refused', async () => {
+    const { client } = clientAnswering({ data: null, error: httpError('daily_cap') })
     expect(await client.suggest(request)).toEqual({ error: 'daily_cap' })
-    expect(await client.suggest(request)).toEqual({ suggestions: [] })
   })
 
   it.each([
     ['being offline or timing out', { data: null, error: { name: 'FunctionsFetchError' } }],
     ['an unknown code', { data: null, error: httpError('teapot') }],
-    ['a reply of the wrong shape', { data: { suggestions: [{ recipeId: 1 }] }, error: null }],
+    ['a reply of the wrong shape', { data: { recipes: [{ title: 1 }] }, error: null }],
   ])('reports %s as unavailable', async (_what, answer) => {
     const { client } = clientAnswering(answer)
     expect(await client.suggest(request)).toEqual({ error: 'unavailable' })

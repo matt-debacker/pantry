@@ -1,13 +1,13 @@
-// Supabase Edge Function (Deno): recipe suggestions from Claude (#76).
-// The app calls it with its pantry and the top of its ranked recipes; it answers
-// { suggestions } or { error }. See docs/supabase-setup.md for the API key.
+// Supabase Edge Function (Deno): new recipes from Claude (#76, #94).
+// The app calls it with its pantry; it answers { recipes } or { error }.
+// See docs/supabase-setup.md for the API key.
 import { createClient } from '@supabase/supabase-js'
 import { createGenerateStructured, type Effort } from '../_shared/ai.ts'
 import { handleSuggest, type Deps } from './handler.ts'
 
 const env = (name: string) => Deno.env.get(name) ?? ''
 
-// Without the key every call fails and the app keeps showing its own ranking.
+// Without the key every call fails and the app says ideas are unavailable.
 if (!env('ANTHROPIC_API_KEY')) console.error('ANTHROPIC_API_KEY is not set')
 
 const EFFORTS: Effort[] = ['low', 'medium', 'high']
