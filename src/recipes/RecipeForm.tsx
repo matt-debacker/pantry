@@ -18,6 +18,8 @@ interface Props {
   initial?: Recipe
   /** A recipe read from a link, to check and save as a new one. */
   imported?: RecipeInput & { sourceUrl: string }
+  /** A recipe Claude wrote, to check and save as a new one. */
+  idea?: RecipeInput
   onSubmit: (input: RecipeInput) => void | Promise<void>
   onCancel: () => void
   onDelete?: () => void
@@ -32,8 +34,16 @@ const draft = (i?: RecipeInput['ingredients'][number]): IngredientDraft => ({
   note: i?.note ?? '',
 })
 
-export function RecipeForm({ units, initial, imported, onSubmit, onCancel, onDelete }: Props) {
-  const start = initial ?? imported
+export function RecipeForm({
+  units,
+  initial,
+  imported,
+  idea,
+  onSubmit,
+  onCancel,
+  onDelete,
+}: Props) {
+  const start = initial ?? imported ?? idea
   const [title, setTitle] = useState(start?.title ?? '')
   const [ingredients, setIngredients] = useState<IngredientDraft[]>(() =>
     start?.ingredients.length ? start.ingredients.map(draft) : [draft(), draft()],
@@ -89,7 +99,9 @@ export function RecipeForm({ units, initial, imported, onSubmit, onCancel, onDel
     ? `Edit ${initial.title}`
     : imported
       ? 'Check the imported recipe'
-      : 'New recipe'
+      : idea
+        ? 'Check the new recipe'
+        : 'New recipe'
 
   return (
     <form className="item-form recipe-form" onSubmit={submit} aria-label={heading} noValidate>
@@ -97,6 +109,12 @@ export function RecipeForm({ units, initial, imported, onSubmit, onCancel, onDel
       {imported && (
         <p className="hint">
           Check the amounts and units. A line the app couldn't split is kept whole in its name.
+        </p>
+      )}
+      {idea && (
+        <p className="hint">
+          Claude wrote this recipe and nobody has tested it. Check the ingredients for allergies,
+          and the amounts and cooking times, before you save it.
         </p>
       )}
       <label>

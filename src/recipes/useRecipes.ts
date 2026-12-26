@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type { Reference } from '@shelftotable/core/inventory/types'
-import { notYetListed } from '@shelftotable/core/shopping/lines'
+import { matchingOneOffs, notYetListed } from '@shelftotable/core/shopping/lines'
 import { splitCombined } from '@shelftotable/core/recipes/parseIngredient'
 import type { RecipeStore } from '@shelftotable/core/recipes/store'
 import type {
@@ -96,9 +96,28 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
       setLoading(true)
       void reload()
     },
-    saveRecipe: async (id: string | null, input: RecipeInput): Promise<Recipe | null> => {
+    /** `listed` are items that may be on the shopping list as one-offs; they become the recipe's. */
+    saveRecipe: async (
+      id: string | null,
+      input: RecipeInput,
+      listed: ShoppingItemInput[] = [],
+    ): Promise<Recipe | null> => {
       const saved: Recipe[] = []
-      const ok = await run(async () => saved.push(await store.saveRecipe(id, input)))
+      const ok = await run(async () => {
+        const recipe = await store.saveRecipe(id, input)
+        saved.push(recipe)
+        const oneOffs = matchingOneOffs(listed, state.shoppingList)
+        if (oneOffs.length === 0) return
+        try {
+          await store.addToShoppingList(
+            oneOffs.map(({ name, amount, unit }) => ({ name, amount, unit, recipeId: recipe.id })),
+          )
+          await store.removeShoppingItems(oneOffs.map((item) => item.id))
+        } catch (err) {
+          // The recipe is saved; failing here would have the person save it twice.
+          console.warn('Could not link the shopping list to the recipe', err)
+        }
+      })
       return ok ? saved[0] : null
     },
     removeRecipe: (id: string) => run(() => store.removeRecipe(id)),
