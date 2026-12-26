@@ -1,3 +1,4 @@
+import { planProductUse } from '@shelftotable/core/inventory/consume'
 import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
 import type { StockedBatch } from '@shelftotable/core/inventory/types'
 import { RANKING, rankReason, rankRecipes } from '@shelftotable/core/recipes/rank'
@@ -120,10 +121,18 @@ describe('expiring food', () => {
     expect(r.parts.expiry).toBe(0)
   })
 
+  it('credits a small need beside a bigger fresh batch, since the expiring one is taken first', () => {
+    const milk = [batch('Milk', 5, 'L', '2027-02-01'), batch('Milk', 1, 'L', '2026-12-27')]
+    const [r] = rank([recipe('Tea', item('milk', 50, 'ml'))], milk)
+    expect(r.usesUp).toEqual(['Milk'])
+    const [first] = planProductUse(milk, r.lines[0].amount!, r.lines[0].unit!, BUILT_IN_UNITS)
+    expect(first.batch.expiryDate).toBe('2026-12-27')
+  })
+
   it('counts an item once when it is listed twice or has two expiring batches', () => {
     const [r] = rank(
       [recipe('Milk', item('milk', 100, 'ml'), item('milk', null))],
-      [batch('Milk', 1, 'l', '2026-12-26'), batch('Milk', 1, 'l', '2026-12-27')],
+      [batch('Milk', 1, 'L', '2026-12-26'), batch('Milk', 1, 'L', '2026-12-27')],
     )
     expect(r.parts.expiry).toBe(RANKING.expiringItem)
   })
@@ -154,8 +163,8 @@ describe('penalties', () => {
 
 it('leaves out mostly missing recipes unless they use something expiring', () => {
   const mostlyMissing = recipe('Stew', item('beef', 1), item('leek', 1), item('milk', 1, 'cups'))
-  expect(rank([mostlyMissing, recipe('Empty')], [batch('Milk', 1, 'l')])).toEqual([])
-  expect(titles(rank([mostlyMissing], [batch('Milk', 1, 'l', '2026-12-27')]))).toEqual(['Stew'])
+  expect(rank([mostlyMissing, recipe('Empty')], [batch('Milk', 1, 'L')])).toEqual([])
+  expect(titles(rank([mostlyMissing], [batch('Milk', 1, 'L', '2026-12-27')]))).toEqual(['Stew'])
 })
 
 it('shortens long lists in the reason and lists a shortfall to buy', () => {

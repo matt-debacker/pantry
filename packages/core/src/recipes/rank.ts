@@ -53,7 +53,10 @@ function coverageOf(lines: PlanLine[]): number {
   return total === 0 ? 0 : covered / total
 }
 
-/** Names of the expired or soon to expire products the plan draws on, soonest first. */
+/**
+ * Names of the expired or soon to expire products the plan draws on, soonest first. Cooking takes
+ * the soonest-expiring batch first, so any use of a product reaches its expiring batch.
+ */
 function expiringUsed(
   lines: PlanLine[],
   stocked: StockedBatch[],

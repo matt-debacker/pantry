@@ -151,7 +151,13 @@ export function RecipesScreen({
     }
     return (
       <WhatToCook
-        ranked={rankRecipes({ ...recipes, stocked: stocked.batches, units })}
+        ranked={rankRecipes({
+          recipes: recipes.recipes,
+          stocked: stocked.batches,
+          units,
+          matches: recipes.matches,
+          cooks: recipes.cooks,
+        })}
         cooksByRecipe={cooksByRecipe}
         shoppingList={recipes.shoppingList}
         onOpen={(id) => setView({ name: 'show', id })}
