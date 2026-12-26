@@ -103,7 +103,9 @@ const NEVER_SIMILAR = new Set(
   bread cheese`.split(/\s+/),
 )
 /** The same for the word before: potatoes won't do for sweet potatoes. */
-const DIFFERENT_KIND = ['sweet', 'green', 'spring']
+const DIFFERENT_KIND = 'sweet green spring coffee vanilla cocoa coconut cauliflower jelly'.split(
+  ' ',
+)
 
 /**
  * In-stock batches of a more general item than the ingredient asks for: "Tomatoes" for beefsteak
@@ -174,7 +176,12 @@ export function checkRecipe(recipe: Recipe, stocked: StockedBatch[], units: Unit
     }))
     const result = checkIngredient(ingredient, available, units)
     if (result.status === 'missing' && available.length === 0) {
-      const similar = productNames(similarBatches(ingredient.name, stocked))
+      const similar = productNames(
+        similarBatches(
+          ingredient.name,
+          stocked.filter((b) => (left.get(b.id) ?? 0) > 0),
+        ),
+      )
       if (similar.length > 0) return { ...result, status: 'similar' as const, matches: similar }
     }
     if (result.have === null || ingredient.amount === null) return result

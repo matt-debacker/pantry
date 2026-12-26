@@ -125,6 +125,9 @@ describe('similarBatches', () => {
     ['cherry tomatoes', 'Beefsteak tomatoes'],
     ['tomato soup', 'Tomatoes'],
     ['牛乳', '小麦粉'],
+    ['coffee beans', 'Beans'],
+    ['vanilla beans', 'Beans'],
+    ['cauliflower rice', 'Rice'],
   ])('does not offer for %s: %s', (ingredient, product) => {
     expect(similar(ingredient, product)).toBe(false)
   })
@@ -142,6 +145,15 @@ it.each([
 })
 
 describe('checkRecipe', () => {
+  it('does not offer something similar that an earlier line used up', () => {
+    const lines = checkRecipe(
+      recipe([item('tomatoes', 2), item('beefsteak tomatoes', 1)]),
+      [batch('Tomatoes', 2, 'count')],
+      BUILT_IN_UNITS,
+    )
+    expect(lines.map((l) => l.status)).toEqual(['enough', 'missing'])
+  })
+
   it('never lists water to buy, and leaves out what something similar may do for', () => {
     const wanted = recipe([
       item('water', 2, 'cups'),

@@ -167,7 +167,7 @@ export function planCook(
       : evaluateLine(ingredient, productId, available, units, change.override)
     const similar =
       result.flag === 'missing' && productId === null && !water
-        ? (similarBatches(ingredient.name, inStock)[0]?.product.name ?? null)
+        ? (similarBatches(ingredient.name, available)[0]?.product.name ?? null)
         : null
     let flag = result.flag ?? (ambiguous && !skipped ? 'check' : null)
     if (similar) flag = 'similar'
