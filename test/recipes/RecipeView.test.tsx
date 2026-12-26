@@ -52,12 +52,15 @@ async function setup(
     onRemoveCook: vi.fn(),
     onAddToList: vi.fn(async () => added),
   }
+  const product = { ...flour, pack: null }
+  const batches = (await inventory.listBatches()).map((b) => ({ ...b, product }))
   render(
     <RecipeView
       recipe={shown}
       cooks={cooks}
       units={BUILT_IN_UNITS}
-      inventory={inventory}
+      batches={batches}
+      stockLoading={false}
       {...props}
     />,
   )

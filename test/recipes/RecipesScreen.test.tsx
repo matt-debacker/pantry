@@ -269,4 +269,33 @@ describe('RecipesScreen', () => {
     expect(await screen.findByText('In stock')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeDisabled()
   })
+
+  it('shows what is left in stock right after cooking', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    const flour = await inventory.addProduct({ name: 'Flour', category: 'dry_goods', brand: null })
+    await inventory.addBatch({
+      productId: flour.id,
+      quantity: 800,
+      unit: 'g',
+      location: 'pantry',
+      expiryDate: null,
+    })
+    await store.saveRecipe(null, {
+      title: 'Loaf',
+      steps: [],
+      ingredients: [{ name: 'flour', amount: 500, unit: 'g', note: null }],
+    })
+    render(<ScreenWithAdd store={store} inventory={inventory} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /Loaf/ }))
+    expect(await screen.findByText('In stock')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
+    await user.click(screen.getByRole('button', { name: /Next/ }))
+    await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
+    // 300 g left of the 500 g it needs.
+    expect(await screen.findByText('Not enough')).toBeInTheDocument()
+  })
 })
