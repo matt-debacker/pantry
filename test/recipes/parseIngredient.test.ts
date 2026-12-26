@@ -156,6 +156,7 @@ describe('salt and pepper on one line', () => {
 
   it.each([
     ['Salt and pepper', ['Salt', null], ['pepper', null]],
+    ['A pinch of salt and pepper', ['salt', 'A pinch'], ['pepper', 'A pinch']],
     ['Salt and black pepper to taste', ['Salt', 'to taste'], ['black pepper', 'to taste']],
     [
       'Kosher salt & freshly ground black pepper, to taste',

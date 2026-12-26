@@ -104,13 +104,14 @@ const joinNotes = (...notes: (string | null | undefined)[]) =>
 
 /** "Salt and black pepper, to taste": two things to have in, written as one line without an amount. */
 const SALT_AND_PEPPER =
-  /^((?:[a-z-]+ )*?salt) (?:and|&) ((?:[a-z-]+ )*?pepper)(?:\s*,\s*(.+)| (to taste))?$/i
+  /^(?:((?:an? )?(?:[a-z]+ )?(?:pinch|dash|sprinkle)(?:es)?) of )?((?:[a-z-]+ )*?salt) (?:and|&) ((?:[a-z-]+ )*?pepper)(?:\s*,\s*(.+)| (to taste))?$/i
 
 function saltAndPepper(text: string): string[] | null {
   const match = SALT_AND_PEPPER.exec(text.replace(/\s+/g, ' ').trim())
   if (!match) return null
-  const note = match[3] ?? match[4]
-  return [match[1], match[2]].map((name) => (note ? `${name}, ${note}` : name))
+  const [, pinch, salt, pepper, note, toTaste] = match
+  // "A pinch of" is about both of them.
+  return [salt, pepper].map((name) => [name, pinch, note ?? toTaste].filter(Boolean).join(', '))
 }
 
 const fit = (text: string | null) => (text === null ? null : text.slice(0, MAX_TEXT))
