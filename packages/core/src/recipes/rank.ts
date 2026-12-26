@@ -164,7 +164,7 @@ function nameList(names: string[]): string {
 /** One line on why a recipe is suggested: "Uses up Spinach and Yoghurt, need to buy feta". */
 export function rankReason({ usesUp, toBuy, mayWork, lines }: StockPlan): string {
   const names = [...new Set(toBuy.map((item) => item.name))]
-  const checkAmounts = lines.some((line) => line.flag === 'unconvertible')
+  const checkAmounts = lines.some(({ flag }) => flag === 'unconvertible' || flag === 'unsure')
   const parts = [
     usesUp.length > 0 && `uses up ${nameList(usesUp)}`,
     names.length > 0 && `need to buy ${nameList(names)}`,

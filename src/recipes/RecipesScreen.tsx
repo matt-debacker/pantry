@@ -12,7 +12,7 @@ import { RecipeForm } from './RecipeForm'
 import { RecipeView } from './RecipeView'
 import { WhatToCook } from './WhatToCook'
 import { rankRecipes } from '@shelftotable/core/recipes/rank'
-import { checkRecipe } from '@shelftotable/core/recipes/stock'
+import { checkRecipe } from '@shelftotable/core/recipes/matching'
 import type { RecipeStore } from '@shelftotable/core/recipes/store'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import type { Cook, Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
@@ -208,7 +208,7 @@ export function RecipesScreen({
           {recipes.recipes.map((recipe) => {
             const summary = stocked.loading
               ? null
-              : stockSummary(checkRecipe(recipe, stocked.batches, units))
+              : stockSummary(checkRecipe(recipe, stocked.batches, units, recipes.matches))
             return (
               <li key={recipe.id}>
                 <button

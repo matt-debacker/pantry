@@ -10,8 +10,8 @@ import { CookConfirm } from './CookConfirm'
 import { CookForm } from './CookForm'
 import { cookSummary, formatDate } from '@shelftotable/core/recipes/format'
 import { stockSummary, tintFor } from '@shelftotable/core/recipes/look'
+import { checkRecipe } from '@shelftotable/core/recipes/matching'
 import {
-  checkRecipe,
   missingItems,
   wholeIngredient,
   type IngredientStock,
@@ -69,7 +69,7 @@ function ingredientText(i: Ingredient, units: Unit[]) {
 }
 
 export function RecipeView(props: Props) {
-  const { recipe, cooks, units } = props
+  const { recipe, cooks, units, matches } = props
   const { batches, loading } = useInventory(props.inventory)
   const [logging, setLogging] = useState(false)
   // The date, rating and notes from step one, while step two (confirm) is showing.
@@ -77,7 +77,10 @@ export function RecipeView(props: Props) {
   const [cookStatus, setCookStatus] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
 
-  const stock = useMemo(() => checkRecipe(recipe, batches, units), [recipe, batches, units])
+  const stock = useMemo(
+    () => checkRecipe(recipe, batches, units, matches),
+    [recipe, batches, units, matches],
+  )
   const toBuy = useMemo(() => missingItems(recipe, stock), [recipe, stock])
   const summary = loading ? null : stockSummary(stock)
 
@@ -223,7 +226,7 @@ export function RecipeView(props: Props) {
               recipe={recipe}
               batches={batches}
               units={units}
-              matches={props.matches}
+              matches={matches}
               onBack={() => setDraft(null)}
               onConfirm={async (uses) => {
                 if (await props.onCook(draft, uses)) {

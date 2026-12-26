@@ -1,3 +1,4 @@
+import { roundTo3Decimals } from '../lib/round'
 import type { Unit } from '../inventory/types'
 import { parseAmount } from './format'
 import { takeModifiers } from './modifiers'
@@ -232,7 +233,7 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
   if (!name) return whole
   return {
     name: fit(name)!,
-    amount: Math.round(amount * 1000) / 1000,
+    amount: roundTo3Decimals(amount),
     unit: unit?.code ?? null,
     note: fit(joinNotes(range, bracket?.[1], ...size, note)),
   }

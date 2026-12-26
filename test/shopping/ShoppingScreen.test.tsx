@@ -158,6 +158,38 @@ describe('ShoppingScreen', () => {
     expect(await store.listShoppingList()).toEqual([])
   })
 
+  it('does not list an ingredient whose remembered match is in stock', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    const flour = await inventory.addProduct({
+      name: 'Bread flour',
+      category: 'dry_goods',
+      brand: null,
+    })
+    await inventory.addBatch({
+      productId: flour.id,
+      quantity: 1000,
+      unit: 'g',
+      location: 'pantry',
+      expiryDate: null,
+    })
+    await store.saveRecipe(null, {
+      title: 'Loaf',
+      steps: [],
+      ingredients: [{ name: 'strong white flour', amount: 500, unit: 'g', note: null }],
+    })
+    store.listMatches = async () => [
+      { ingredientKey: 'strong white flour', productId: flour.id, updatedAt: '' },
+    ]
+    render(<ShoppingScreen store={store} inventory={inventory} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Add from a recipe' }))
+    await user.click(screen.getByRole('button', { name: 'Loaf' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Everything for Loaf is in stock.')
+    expect(await store.listShoppingList()).toEqual([])
+  })
+
   it('clears the status message after a few seconds', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {

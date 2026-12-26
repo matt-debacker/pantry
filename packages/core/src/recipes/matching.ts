@@ -1,7 +1,16 @@
+import { roundTo3Decimals } from '../lib/round'
 import { planProductUse } from '../inventory/consume'
 import { unitFactor } from '../inventory/reference'
 import type { StockedBatch, Unit } from '../inventory/types'
-import { batchesNamed, isWater, missingItems, similarBatches, words } from './stock'
+import {
+  batchesNamed,
+  isWater,
+  missingItems,
+  similarBatches,
+  words,
+  type IngredientStock,
+  type StockStatus,
+} from './stock'
 import type { CookUse, Ingredient, IngredientMatch, Recipe, ShoppingItemInput } from './types'
 
 /**
@@ -18,9 +27,11 @@ export function ingredientKey(name: string): string {
  * - similar: only a more general item is in stock (`similar` names it); nothing is subtracted
  * - unconvertible: the amount's unit doesn't convert to any batch's unit, so nothing is subtracted
  * - short: less in stock than needed; what is there is subtracted
+ * - unsure: short going by the batches that convert, but others can't be compared (a bag of flour
+ *   against grams), so there may be enough; what converts is subtracted
  * - check: several products fit the name and none was remembered
  */
-export type LineFlag = 'missing' | 'similar' | 'unconvertible' | 'short' | 'check'
+export type LineFlag = 'missing' | 'similar' | 'unconvertible' | 'short' | 'unsure' | 'check'
 
 export interface Candidate {
   productId: string
@@ -60,8 +71,6 @@ export interface PlanLine {
 
 type Evaluation = Pick<PlanLine, 'flag' | 'amount' | 'unit' | 'have'>
 
-const round3 = (n: number) => Math.round(n * 1000) / 1000
-
 /**
  * How one ingredient stands against one product's in-stock batches. `available`
  * holds batches with what's left of them (quantity 0 or less is ignored). An
@@ -87,16 +96,20 @@ export function evaluateLine(
 
   let have = 0
   let converts = false
+  let skipped = false
   for (const batch of batches) {
     const factor = unitFactor(batch.unit, unit, units, batch.product.pack)
-    if (factor === null) continue
+    if (factor === null) {
+      skipped = true
+      continue
+    }
     have += batch.quantity * factor
     converts = true
   }
   if (!converts) return { flag: 'unconvertible', ...none }
-  have = round3(have)
-  const short = Math.round(have * 1000) < Math.round(amount * 1000)
-  return { flag: short ? 'short' : null, amount, unit, have }
+  have = roundTo3Decimals(have)
+  if (have >= roundTo3Decimals(amount)) return { flag: null, amount, unit, have }
+  return { flag: skipped ? 'unsure' : 'short', amount, unit, have }
 }
 
 /** Soonest expiry among a product's in-stock batches; undated last. */
@@ -211,17 +224,47 @@ export function cookUses(lines: PlanLine[]): CookUse[] {
   )
 }
 
+const FLAG_STATUS: Record<LineFlag, StockStatus> = {
+  missing: 'missing',
+  similar: 'similar',
+  unconvertible: 'unknown',
+  short: 'some',
+  unsure: 'unknown',
+  // The product may be the wrong one, but there is enough of it.
+  check: 'enough',
+}
+
+/** A plan line as the recipe screens show it. */
+function lineStock(line: PlanLine): IngredientStock {
+  const { ingredient, flag, similar, productId, candidates } = line
+  if (isWater(ingredient.name)) return { ingredient, status: 'enough', matches: [], have: null }
+  let status = flag ? FLAG_STATUS[flag] : 'enough'
+  // In stock, but the recipe doesn't say how much it needs.
+  if (status === 'enough' && line.amount === null) status = 'unknown'
+  const matched = candidates.find((c) => c.productId === productId)?.name
+  const name = similar ?? (status === 'missing' ? null : matched)
+  return {
+    ingredient,
+    status,
+    matches: name ? [name] : [],
+    have: status === 'unknown' ? null : line.have,
+  }
+}
+
+/**
+ * How each ingredient of a recipe stands against the inventory. It reads the same plan that cooking
+ * uses, so every screen agrees on what is in stock and what to buy.
+ */
+export function checkRecipe(
+  recipe: Recipe,
+  stocked: StockedBatch[],
+  units: Unit[],
+  remembered: IngredientMatch[],
+): IngredientStock[] {
+  return planCook(recipe, stocked, units, remembered).map(lineStock)
+}
+
 /** What a plan leaves to buy: missing ingredients in full, and the shortfall of short ones. */
 export function plannedPurchases(recipe: Recipe, lines: PlanLine[]): ShoppingItemInput[] {
-  const status = (flag: LineFlag | null) =>
-    flag === 'missing' || flag === 'similar' ? flag : flag === 'short' ? 'some' : 'unknown'
-  return missingItems(
-    recipe,
-    lines.map(({ ingredient, flag, have }) => ({
-      ingredient,
-      status: status(flag),
-      matches: [],
-      have,
-    })),
-  )
+  return missingItems(recipe, lines.map(lineStock))
 }

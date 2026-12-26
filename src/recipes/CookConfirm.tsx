@@ -66,6 +66,10 @@ function lineNote(line: PlanLine, units: Unit[]): string | null {
       return line.unit && line.have !== null && line.ingredient.amount !== null
         ? `Only ${formatAmount(line.have, line.unit, units)} of ${formatAmount(line.amount ?? 0, line.unit, units)} in stock. All of it is taken off.`
         : 'Not enough in stock. All of it is taken off.'
+    case 'unsure':
+      return line.unit && line.have !== null
+        ? `${formatAmount(line.have, line.unit, units)} in stock, and more in a unit that doesn’t convert. Only the ${formatAmount(line.have, line.unit, units)} is taken off.`
+        : null
     case 'check':
       return 'Several items fit. Check this is the right one.'
     default:

@@ -1,5 +1,5 @@
-import { unitFactor } from '../inventory/reference'
-import type { StockedBatch, Unit } from '../inventory/types'
+import { roundTo3Decimals } from '../lib/round'
+import type { StockedBatch } from '../inventory/types'
 import { takeModifiers } from './modifiers'
 import type { Ingredient, Recipe, ShoppingItemInput } from './types'
 
@@ -16,7 +16,7 @@ export type StockStatus = 'enough' | 'some' | 'unknown' | 'similar' | 'missing'
 export interface IngredientStock {
   ingredient: Ingredient
   status: StockStatus
-  /** Names of the inventory items it matched, or that may do when the status is similar. */
+  /** Name of the inventory item it matched, or that may do when the status is similar; else empty. */
   matches: string[]
   /** How much is in stock in the ingredient's unit, when it could be added up. */
   have: number | null
@@ -36,8 +36,8 @@ export function words(text: string): string[] {
  * ingredient appears in the item's name, and the item's name ends with the
  * ingredient's last word (the thing itself). So "flour" finds "All-purpose
  * flour" and "eggs" finds "Large egg", but "egg" doesn't find "Egg noodles".
- * It's still loose: "butter" finds "Peanut butter". Issue #12 replaces this
- * with matches the household confirms.
+ * It's still loose: "butter" finds "Peanut butter". It only decides when the
+ * household has no remembered match in stock (see planCook in matching.ts).
  */
 export function nameMatches(ingredientName: string, productName: string): boolean {
   const wanted = words(ingredientName)
@@ -125,82 +125,6 @@ export function similarBatches(ingredientName: string, stocked: StockedBatch[]):
   })
 }
 
-const productNames = (batches: StockedBatch[]) => [...new Set(batches.map((b) => b.product.name))]
-
-export function checkIngredient(
-  ingredient: Ingredient,
-  stocked: StockedBatch[],
-  units: Unit[],
-): IngredientStock {
-  if (isWater(ingredient.name)) return { ingredient, status: 'enough', matches: [], have: null }
-  const batches = batchesNamed(ingredient.name, stocked)
-  const matches = productNames(batches)
-  if (batches.length === 0) return { ingredient, status: 'missing', matches, have: null }
-  if (ingredient.amount === null) return { ingredient, status: 'unknown', matches, have: null }
-
-  // No unit means a plain count ("2 eggs").
-  const unit = ingredient.unit ?? 'count'
-  let have = 0
-  let converted = false
-  let skipped = false
-  for (const batch of batches) {
-    const factor = unitFactor(batch.unit, unit, units, batch.product.pack)
-    if (factor === null) {
-      skipped = true
-      continue
-    }
-    have += batch.quantity * factor
-    converted = true
-  }
-  if (!converted) return { ingredient, status: 'unknown', matches, have: null }
-  have = Math.round(have * 1000) / 1000
-  // Enough from the batches that convert is enough. Short, with other batches
-  // that can't be compared (a bag in cups against grams), may still be enough.
-  if (skipped && have < ingredient.amount)
-    return { ingredient, status: 'unknown', matches, have: null }
-  return { ingredient, status: have >= ingredient.amount ? 'enough' : 'some', matches, have }
-}
-
-/**
- * Checks every ingredient. Lines are checked in order against what earlier
- * lines left, so flour listed twice (dough and dusting) needs both amounts.
- */
-export function checkRecipe(recipe: Recipe, stocked: StockedBatch[], units: Unit[]) {
-  const left = new Map(stocked.map((b) => [b.id, b.quantity]))
-  return recipe.ingredients.map((ingredient) => {
-    // Which products fit is decided on the full stock, as planCook does. A line that runs out of
-    // diced tomatoes is short; it doesn't move on to the plain ones.
-    const available = batchesNamed(ingredient.name, stocked).map((b) => ({
-      ...b,
-      quantity: left.get(b.id) ?? 0,
-    }))
-    const result = checkIngredient(ingredient, available, units)
-    if (result.status === 'missing' && available.length === 0) {
-      const similar = productNames(
-        similarBatches(
-          ingredient.name,
-          stocked.filter((b) => (left.get(b.id) ?? 0) > 0),
-        ),
-      )
-      if (similar.length > 0) return { ...result, status: 'similar' as const, matches: similar }
-    }
-    if (result.have === null || ingredient.amount === null) return result
-    // Set aside what this line uses, in the ingredient's unit, batch by batch.
-    let need = ingredient.amount
-    const unit = ingredient.unit ?? 'count'
-    for (const batch of available) {
-      if (batch.quantity <= 0) continue
-      if (need <= 0) break
-      const factor = unitFactor(batch.unit, unit, units, batch.product.pack)
-      if (factor === null) continue
-      const used = Math.min(batch.quantity, need / factor)
-      left.set(batch.id, batch.quantity - used)
-      need -= used * factor
-    }
-    return result
-  })
-}
-
 /** An ingredient in full, as an item for the shopping list. */
 export function wholeIngredient(recipe: Recipe, ingredient: Ingredient): ShoppingItemInput {
   const { name, amount, unit } = ingredient
@@ -215,7 +139,7 @@ export function missingItems(recipe: Recipe, stock: IngredientStock[]): Shopping
   return stock.flatMap(({ ingredient, status, have }): ShoppingItemInput[] => {
     if (status === 'missing') return [wholeIngredient(recipe, ingredient)]
     if (status === 'some' && ingredient.amount !== null && have !== null) {
-      const short = Math.round((ingredient.amount - have) * 1000) / 1000
+      const short = roundTo3Decimals(ingredient.amount - have)
       return [{ name: ingredient.name, amount: short, unit: ingredient.unit, recipeId: recipe.id }]
     }
     return []
