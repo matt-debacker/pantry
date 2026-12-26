@@ -137,6 +137,18 @@ describe('handleSuggest', () => {
     expect(deps.startCall).not.toHaveBeenCalled()
   })
 
+  it('refuses a body that says it is too big without reading it', async () => {
+    const { deps } = setup()
+    const request = new Request('https://fn.example/suggest-recipes', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer token', 'Content-Length': '5000000' },
+      body: JSON.stringify(body),
+    })
+    const response = await handleSuggest(request, deps)
+    expect(response.status).toBe(400)
+    expect(request.bodyUsed).toBe(false)
+  })
+
   it('still returns suggestions when the log cannot be written', async () => {
     const { call } = setup(undefined, { finishCall: async () => Promise.reject(new Error('down')) })
     expect((await call()).status).toBe(200)

@@ -123,7 +123,7 @@ The `suggest-recipes` function (`supabase/functions/suggest-recipes/`) asks Clau
 
 Then turn on **AI suggestions** on the "What can I cook?" view. It is off by default and applies to the whole household.
 
-Optional secrets, each with a default: `AI_MODEL` (`claude-haiku-5-5`), `AI_EFFORT` (`low`; also `medium` or `high`) and `AI_DAILY_CAP` (`50` calls per household in 24 hours).
+Optional secrets, each with a default: `AI_MODEL` (`claude-haiku-5-5`), `AI_EFFORT` (`low`; also `medium` or `high`) and `AI_DAILY_CAP` (`50` calls per household in 24 hours; `0` stops all calls).
 
 Every call is logged in `ai_calls`. To see the last ones, run this in **SQL Editor**:
 

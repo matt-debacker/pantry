@@ -76,6 +76,9 @@ async function suggest(request: Request, deps: Deps): Promise<SuggestResponse> {
   const userId = authorization ? await deps.userIdFor(authorization) : null
   if (!userId) return { error: 'signed_out' }
 
+  // Turned away before reading when it says it's too big; checked again once read.
+  if (Number(request.headers.get('Content-Length')) > MAX_BODY_CHARS * 4)
+    return { error: 'invalid_request' }
   const text = await request.text()
   const body =
     text.length <= MAX_BODY_CHARS ? suggestRequestSchema.safeParse(parseJson(text)) : null
