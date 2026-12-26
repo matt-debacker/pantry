@@ -77,6 +77,15 @@ export function urgentRows(items: StockedBatch[], today: Date = new Date()): Pro
   return sortRows(groupByProduct(urgent), 'expiry')
 }
 
+/** One line for the closed Use soon strip, such as "2 expired, 5 expiring". */
+export function urgentSummary(urgent: ProductRow[], today: Date = new Date()): string {
+  const expired = urgent.filter((row) => expiryStatus(row.soonest, today) === 'expired').length
+  const expiring = urgent.length - expired
+  return [expired && `${expired} expired`, expiring && `${expiring} expiring`]
+    .filter(Boolean)
+    .join(', ')
+}
+
 /** How many products each location tab holds (ignoring search and category). */
 export function locationCounts(items: StockedBatch[]): Record<Location | 'all', number> {
   const sets: Record<Location | 'all', Set<string>> = {
@@ -200,5 +209,24 @@ export function saveFilters(filters: Filters, storage?: Pick<Storage, 'setItem'>
     ;(storage ?? platform.storage()).setItem(STORAGE_KEY, JSON.stringify(filters))
   } catch {
     // Storage can be full or blocked (private mode); the filters just won't be remembered.
+  }
+}
+
+const USE_SOON_KEY = 'pantry.useSoonOpen'
+
+/** Whether this device left the Use soon strip open; closed until someone opens it. */
+export function loadUseSoonOpen(storage?: Pick<Storage, 'getItem'>): boolean {
+  try {
+    return (storage ?? platform.storage()).getItem(USE_SOON_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+export function saveUseSoonOpen(open: boolean, storage?: Pick<Storage, 'setItem'>) {
+  try {
+    ;(storage ?? platform.storage()).setItem(USE_SOON_KEY, String(open))
+  } catch {
+    // As with the filters, blocked storage just means the choice won't be remembered.
   }
 }

@@ -570,22 +570,43 @@ describe('InventoryScreen pantry view', () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   }
 
-  it('lists expired and soon-to-expire items in a Use soon strip', async () => {
+  it('sums up urgent items in a closed Use soon strip that opens to list them', async () => {
     const { user } = await setup([
       { ...milk, expiryDate: daysFromNow(1) },
       { ...peas, expiryDate: daysFromNow(-2) },
       rice,
     ])
     const strip = await screen.findByRole('region', { name: 'Use soon' })
-    expect(strip).toHaveTextContent('Use soon (2)')
+    const toggle = within(strip).getByRole('button', { name: 'Use soon · 1 expired, 1 expiring' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(strip).queryAllByRole('listitem')).toHaveLength(0)
+
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
     const entries = within(strip).getAllByRole('listitem')
     expect(entries[0]).toHaveTextContent('Peas')
     expect(entries[0]).toHaveTextContent('Expired 2 days ago')
     expect(entries[1]).toHaveTextContent('Milk')
     expect(within(strip).queryByText('Rice')).not.toBeInTheDocument()
 
-    await user.click(within(strip).getByRole('button', { name: /^Use soon/ }))
+    await user.click(toggle)
     expect(within(strip).queryAllByRole('listitem')).toHaveLength(0)
+  })
+
+  it('remembers whether the Use soon strip was left open', async () => {
+    const { store, user } = await setup([{ ...milk, expiryDate: daysFromNow(1) }])
+    const toggle = () => screen.findByRole('button', { name: /^Use soon/ })
+    const reopenScreen = () => {
+      cleanup()
+      render(<ScreenWithAdd store={store} />)
+    }
+    await user.click(await toggle())
+    reopenScreen()
+    expect(await toggle()).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(await toggle())
+    reopenScreen()
+    expect(await toggle()).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('shows where each item lives and badges only urgent expiry dates', async () => {
@@ -601,6 +622,7 @@ describe('InventoryScreen pantry view', () => {
   it('opens the product in the list when a Use soon entry is tapped', async () => {
     const { user } = await setup([{ ...milk, expiryDate: daysFromNow(1) }, cheese])
     await user.click(await screen.findByRole('button', { name: /^Pantry/ }))
+    await user.click(screen.getByRole('button', { name: /^Use soon/ }))
     await user.click(screen.getByRole('button', { name: /^Milk/ }))
     expect(screen.getByRole('listitem', { name: 'Milk, 1 L' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')

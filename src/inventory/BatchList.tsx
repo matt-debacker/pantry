@@ -8,13 +8,16 @@ import {
   DEFAULT_FILTERS,
   groupByProduct,
   loadFilters,
+  loadUseSoonOpen,
   locationCounts,
   matchesQuery,
   rowAmount,
   saveFilters,
+  saveUseSoonOpen,
   sortRows,
   toSections,
   urgentRows,
+  urgentSummary,
   type Filters,
   type SortKey,
 } from './pantryView'
@@ -50,10 +53,11 @@ export function BatchList({
   const [query, setQuery] = useState('')
   const [filters, setFilters] = useState<Filters>(loadFilters)
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [soonOpen, setSoonOpen] = useState(true)
+  const [soonOpen, setSoonOpen] = useState(loadUseSoonOpen)
   // Bumped by the Use soon strip so tapping an already-open product still scrolls to it.
   const [scrollTick, setScrollTick] = useState(0)
   useEffect(() => saveFilters(filters), [filters])
+  useEffect(() => saveUseSoonOpen(soonOpen), [soonOpen])
   // Bring a newly opened row into view, e.g. after tapping a Use soon entry far above it.
   useEffect(() => {
     if (expanded) document.getElementById(`row-${expanded}`)?.scrollIntoView?.({ block: 'nearest' })
@@ -112,7 +116,9 @@ export function BatchList({
               <span className="soon-icon">
                 <Icon name="clock" size={22} />
               </span>
-              Use soon ({soon.length})
+              <span>
+                Use soon <span className="soon-summary">· {urgentSummary(soon)}</span>
+              </span>
               <span className="chevron">
                 <Icon name="chevronDown" size={20} />
               </span>
