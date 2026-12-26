@@ -641,6 +641,16 @@ button.leave {
   text-align: left;
 }
 
+/* Wider gaps than the plain list, so each card keeps its own button. */
+ol.recipes {
+  gap: var(--space-6);
+}
+
+.add-missing {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
 .monogram {
   display: grid;
   place-items: center;

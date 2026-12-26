@@ -8,6 +8,8 @@ import { ImportLinkForm } from './ImportLinkForm'
 import { monogram, stockSummary, tintFor } from '@shelftotable/core/recipes/look'
 import { RecipeForm } from './RecipeForm'
 import { RecipeView } from './RecipeView'
+import { WhatToCook } from './WhatToCook'
+import { rankRecipes } from '@shelftotable/core/recipes/rank'
 import { checkRecipe } from '@shelftotable/core/recipes/stock'
 import type { RecipeStore } from '@shelftotable/core/recipes/store'
 import type { Unit } from '@shelftotable/core/inventory/types'
@@ -38,6 +40,8 @@ export function RecipesScreen({
   const recipes = useRecipes(store, inventory)
   const stocked = useInventory(inventory)
   const [view, setView] = useState<View>(() => viewFor(request) ?? { name: 'list' })
+  // Kept apart from the view, so going back from a recipe returns to the same list.
+  const [suggesting, setSuggesting] = useState(false)
   // A new pick while this screen is already open; a half-filled form of the same kind is kept.
   const [handled, setHandled] = useState(request?.id)
   if (request && request.id !== handled) {
@@ -135,11 +139,50 @@ export function RecipesScreen({
     )
   }
 
+  function suggestions() {
+    // Without the inventory every recipe would look like it's missing everything.
+    if (stocked.loading) return <p className="hint">Checking what’s in stock…</p>
+    if (stocked.error) {
+      return (
+        <p role="alert" className="error">
+          {stocked.error}
+        </p>
+      )
+    }
+    return (
+      <WhatToCook
+        ranked={rankRecipes({
+          recipes: recipes.recipes,
+          stocked: stocked.batches,
+          units,
+          matches: recipes.matches,
+          cooks: recipes.cooks,
+        })}
+        cooksByRecipe={cooksByRecipe}
+        shoppingList={recipes.shoppingList}
+        onOpen={(id) => setView({ name: 'show', id })}
+        onAddToList={recipes.addToShoppingList}
+      />
+    )
+  }
+
   return (
     <>
       {error}
       {recipes.recipes.length === 0 ? (
         <p className="hint">No recipes yet. Tap + to add one the household cooks.</p>
+      ) : (
+        <div className="toolbar" role="group" aria-label="Show">
+          <button type="button" aria-pressed={!suggesting} onClick={() => setSuggesting(false)}>
+            All recipes
+          </button>
+          <button type="button" aria-pressed={suggesting} onClick={() => setSuggesting(true)}>
+            What can I cook?
+          </button>
+        </div>
+      )}
+      {suggesting && recipes.recipes.length > 0 ? (
+        suggestions()
       ) : (
         <ul className="recipes">
           {recipes.recipes.map((recipe) => {

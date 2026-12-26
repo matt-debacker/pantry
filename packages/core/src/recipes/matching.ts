@@ -1,8 +1,8 @@
 import { planProductUse } from '../inventory/consume'
 import { unitFactor } from '../inventory/reference'
 import type { StockedBatch, Unit } from '../inventory/types'
-import { nameMatches, words } from './stock'
-import type { CookUse, Ingredient, IngredientMatch, Recipe } from './types'
+import { missingItems, nameMatches, words } from './stock'
+import type { CookUse, Ingredient, IngredientMatch, Recipe, ShoppingItemInput } from './types'
 
 /**
  * An ingredient's name as the database keys remembered matches: lower case,
@@ -187,5 +187,20 @@ export function cookUses(lines: PlanLine[]): CookUse[] {
             unit: line.unit,
           },
         ],
+  )
+}
+
+/** What a plan leaves to buy: missing ingredients in full, and the shortfall of short ones. */
+export function plannedPurchases(recipe: Recipe, lines: PlanLine[]): ShoppingItemInput[] {
+  const status = (flag: LineFlag | null) =>
+    flag === 'missing' ? 'missing' : flag === 'short' ? 'some' : 'unknown'
+  return missingItems(
+    recipe,
+    lines.map(({ ingredient, flag, have }) => ({
+      ingredient,
+      status: status(flag),
+      matches: [],
+      have,
+    })),
   )
 }

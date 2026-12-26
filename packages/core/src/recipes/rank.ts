@@ -1,0 +1,148 @@
+import { daysUntil, expiryStatus } from '../inventory/dates'
+import { unitFactor } from '../inventory/reference'
+import type { StockedBatch, Unit } from '../inventory/types'
+import { planCook, plannedPurchases, type PlanLine } from './matching'
+import type { Cook, IngredientMatch, Recipe, ShoppingItemInput } from './types'
+
+/** Weights for ranking what to cook. Coverage is worth 0 to 1, so the rest are relative to that. */
+export const RANKING = {
+  /** Each expiring item used. Two outweigh having every ingredient: using up food comes first. */
+  expiringItem: 0.6,
+  /** How much an ingredient without an amount ("salt to taste") counts towards coverage. */
+  noAmountLine: 0.25,
+  /** Taken off a recipe cooked today, fading to nothing after this many days. */
+  recentCook: 0.5,
+  recentCookDays: 14,
+  /** Taken off for each star the average rating is below this. */
+  lowRatingPerStar: 0.25,
+  lowRatingBelow: 3,
+  /** Recipes covered less than this are left out, unless they use something expiring. */
+  minCoverage: 0.5,
+}
+
+export interface RankedRecipe {
+  recipe: Recipe
+  /** The parts added up: coverage + expiry - recentCook - lowRating. */
+  score: number
+  parts: { coverage: number; expiry: number; recentCook: number; lowRating: number }
+  lines: PlanLine[]
+  /** Names of the expired or soon to expire items it uses, soonest first. */
+  usesUp: string[]
+  toBuy: ShoppingItemInput[]
+}
+
+export interface RankingInput {
+  recipes: Recipe[]
+  stocked: StockedBatch[]
+  units: Unit[]
+  matches: IngredientMatch[]
+  cooks: Cook[]
+  today?: Date
+}
+
+/** The share of a recipe's ingredients in stock, 0 to 1. A short one counts for the part there is. */
+function coverageOf(lines: PlanLine[]): number {
+  let total = 0
+  let covered = 0
+  for (const { ingredient, flag, have } of lines) {
+    const weight = ingredient.amount === null ? RANKING.noAmountLine : 1
+    total += weight
+    if (flag === 'missing') continue
+    covered += flag === 'short' ? (weight * (have ?? 0)) / (ingredient.amount ?? 1) : weight
+  }
+  return total === 0 ? 0 : covered / total
+}
+
+/**
+ * Names of the expired or soon to expire products the plan draws on, soonest first. Cooking takes
+ * the soonest-expiring batch first, so any use of a product reaches its expiring batch.
+ */
+function expiringUsed(
+  lines: PlanLine[],
+  stocked: StockedBatch[],
+  units: Unit[],
+  today: Date,
+): string[] {
+  const used = stocked.filter((batch) => {
+    const status = expiryStatus(batch.expiryDate, today)
+    if (batch.quantity <= 0 || (status !== 'expired' && status !== 'soon')) return false
+    return lines.some(
+      (line) =>
+        line.productId === batch.productId &&
+        // With an amount to subtract, only batches in a unit that converts are drawn on.
+        (line.unit === null ||
+          unitFactor(batch.unit, line.unit, units, batch.product.pack) !== null),
+    )
+  })
+  used.sort((a, b) => (a.expiryDate ?? '').localeCompare(b.expiryDate ?? ''))
+  return [...new Map(used.map((b) => [b.productId, b.product.name])).values()]
+}
+
+function recentCookPenalty(cooks: Cook[], today: Date): number {
+  if (cooks.length === 0) return 0
+  const daysAgo = Math.min(...cooks.map((c) => Math.max(0, -daysUntil(c.cookedOn, today))))
+  return RANKING.recentCook * Math.max(0, 1 - daysAgo / RANKING.recentCookDays)
+}
+
+function lowRatingPenalty(cooks: Cook[]): number {
+  const ratings = cooks.flatMap((c) => (c.rating === null ? [] : [c.rating]))
+  if (ratings.length === 0) return 0
+  const average = ratings.reduce((a, b) => a + b, 0) / ratings.length
+  return RANKING.lowRatingPerStar * Math.max(0, RANKING.lowRatingBelow - average)
+}
+
+/**
+ * The household's recipes in the order to suggest them: ones that use up expiring food first, then
+ * by how much is in stock, with recently cooked and low-rated ones lower. Recipes that use nothing
+ * expiring and are mostly missing are left out.
+ */
+export function rankRecipes({
+  recipes,
+  stocked,
+  units,
+  matches,
+  cooks,
+  today = new Date(),
+}: RankingInput): RankedRecipe[] {
+  return recipes
+    .map((recipe): RankedRecipe => {
+      const lines = planCook(recipe, stocked, units, matches)
+      const usesUp = expiringUsed(lines, stocked, units, today)
+      const mine = cooks.filter((c) => c.recipeId === recipe.id)
+      const parts = {
+        coverage: coverageOf(lines),
+        expiry: RANKING.expiringItem * usesUp.length,
+        recentCook: recentCookPenalty(mine, today),
+        lowRating: lowRatingPenalty(mine),
+      }
+      const score = parts.coverage + parts.expiry - parts.recentCook - parts.lowRating
+      return { recipe, score, parts, lines, usesUp, toBuy: plannedPurchases(recipe, lines) }
+    })
+    .filter((r) => r.usesUp.length > 0 || r.parts.coverage >= RANKING.minCoverage)
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.parts.coverage - a.parts.coverage ||
+        a.recipe.title.localeCompare(b.recipe.title) ||
+        a.recipe.id.localeCompare(b.recipe.id),
+    )
+}
+
+/** "feta", "feta and milk" or "feta, milk and 2 more". */
+function nameList(names: string[]): string {
+  const shown = names.length > 3 ? [...names.slice(0, 2), `${names.length - 2} more`] : names
+  if (shown.length < 2) return shown.join('')
+  return `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}`
+}
+
+/** One line on why a recipe is suggested: "Uses up Spinach and Yoghurt, need to buy feta". */
+export function rankReason({ usesUp, toBuy, lines }: RankedRecipe): string {
+  const names = [...new Set(toBuy.map((item) => item.name))]
+  const checkAmounts = lines.some((line) => line.flag === 'unconvertible')
+  const stock =
+    names.length > 0
+      ? `need to buy ${nameList(names)}`
+      : `everything is in stock${checkAmounts ? ', but check the amounts' : ''}`
+  if (usesUp.length > 0) return `Uses up ${nameList(usesUp)}, ${stock}`
+  return stock[0].toUpperCase() + stock.slice(1)
+}
