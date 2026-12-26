@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { Household } from '@shelftotable/core/household/householdClient'
 import { platform } from '../platform'
+import { inviteCodeFromText } from '../platform/deepLink'
 import { initials } from '@shelftotable/core/household/initials'
 import { onAppFocus } from './onAppFocus'
 import type {
@@ -101,7 +102,10 @@ export function HouseholdScreen({
     setNotice(null)
     if (navigator.share) {
       try {
-        const text = `Join ${household.name} on Shelf To Table to share our pantry, fridge and freezer.`
+        const code = inviteCodeFromText(url)
+        const text =
+          `Join ${household.name} on Shelf To Table to share our pantry, fridge and freezer.` +
+          (code ? `\nInvite code: ${code}` : '')
         await navigator.share({ title: `Join ${household.name}`, text, url })
         return
       } catch (err) {

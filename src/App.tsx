@@ -123,6 +123,10 @@ export default function App({
   const [pendingInvite, setPendingInvite] = useState(capturePendingInvite)
   // Bumped after an invite is handled so HouseholdGate reloads the (possibly new) household.
   const [householdKey, setHouseholdKey] = useState(0)
+  const receiveInvite = useCallback((code: string) => {
+    savePendingInvite(code)
+    setPendingInvite(code)
+  }, [])
   const finishInvite = useCallback(() => {
     clearPendingInvite()
     setPendingInvite(null)
@@ -146,16 +150,13 @@ export default function App({
   useEffect(() => {
     if (store) return
     return platform.onOpenUrl((address) => {
-      void handleDeepLink(address, supabase?.auth ?? null, (code) => {
-        savePendingInvite(code)
-        setPendingInvite(code)
-      })
+      void handleDeepLink(address, supabase?.auth ?? null, receiveInvite)
         .then(setLinkError)
         .catch(() =>
           setLinkError('That sign-in link did not work. Send a new email and try again.'),
         )
     })
-  }, [store])
+  }, [store, receiveInvite])
 
   const auth = useMemo<AuthClient | null>(
     () => (supabase ? supabaseAuthClient(supabase) : null),
@@ -230,6 +231,7 @@ export default function App({
           key={householdKey}
           households={households}
           header={<AppHeader>{signOut}</AppHeader>}
+          onInviteCode={receiveInvite}
         >
           {(household, refresh) =>
             activeRecipes && (

@@ -125,4 +125,32 @@ describe('HouseholdGate', () => {
     onChange()
     expect(await screen.findByLabelText('Household name')).toBeInTheDocument()
   })
+
+  it('lets someone without a household join with a pasted invite code or link', async () => {
+    const onInviteCode = vi.fn()
+    const user = userEvent.setup()
+    const code = 'b'.repeat(32)
+    render(
+      <HouseholdGate households={fakeHouseholds()} onInviteCode={onInviteCode}>
+        {() => null}
+      </HouseholdGate>,
+    )
+    const box = await screen.findByLabelText('Invite code or link')
+
+    await user.type(box, 'not an invite')
+    await user.click(screen.getByRole('button', { name: 'Join with invite' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("doesn't look like")
+    expect(onInviteCode).not.toHaveBeenCalled()
+
+    await user.clear(box)
+    await user.type(box, `shelftotable://join/${code}`)
+    await user.click(screen.getByRole('button', { name: 'Join with invite' }))
+    expect(onInviteCode).toHaveBeenCalledWith(code)
+  })
+
+  it('hides the invite box when nothing can handle a code', async () => {
+    renderGate(fakeHouseholds())
+    await screen.findByLabelText('Household name')
+    expect(screen.queryByLabelText('Invite code or link')).not.toBeInTheDocument()
+  })
 })

@@ -12,11 +12,14 @@ type State =
 export function HouseholdGate({
   households,
   header,
+  onInviteCode,
   children,
 }: {
   households: HouseholdClient
   /** Shown above the loading, error and create screens; the household's own screens bring theirs. */
   header?: ReactNode
+  /** Lets someone without a household paste an invite code instead of creating one. */
+  onInviteCode?: (code: string) => void
   /** `refresh` re-checks the household, for example after renaming or leaving it. */
   children: (household: Household, refresh: () => void) => ReactNode
 }) {
@@ -105,6 +108,7 @@ export function HouseholdGate({
         <CreateHouseholdScreen
           households={households}
           onCreated={(household) => setState({ status: 'ready', household })}
+          onInviteCode={onInviteCode}
         />
       </>
     )
