@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Unit } from '../inventory/types'
+import { functionErrorCode } from '../lib/functionError'
 import { parseIngredientLine } from './parseIngredient'
 import type { RecipeInput } from './types'
 
@@ -43,10 +44,7 @@ function isWellFormed(recipe: Partial<FunctionRecipe> | undefined): recipe is Fu
 
 /** The failure code in an Edge Function error response, or "failed". */
 async function failureFrom(error: unknown): Promise<ImportFailure> {
-  const response = (error as { context?: unknown }).context
-  if (!(response instanceof Response)) return 'failed'
-  const body: unknown = await response.json().catch(() => null)
-  const code = body && typeof body === 'object' && 'error' in body ? body.error : null
+  const code = await functionErrorCode(error)
   return KNOWN_FAILURES.find((known) => known === code) ?? 'failed'
 }
 
