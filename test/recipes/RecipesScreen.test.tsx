@@ -236,4 +236,37 @@ describe('RecipesScreen', () => {
     expect(await within(card).findByText('Have 1 of 2')).toHaveClass('tone-warn')
     expect(within(card).getByText('RB')).toBeInTheDocument()
   })
+
+  it('counts a remembered match as in stock in the list and on the recipe', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    const flour = await inventory.addProduct({
+      name: 'Bread flour',
+      category: 'dry_goods',
+      brand: null,
+    })
+    await inventory.addBatch({
+      productId: flour.id,
+      quantity: 1000,
+      unit: 'g',
+      location: 'pantry',
+      expiryDate: null,
+    })
+    await store.saveRecipe(null, {
+      title: 'Loaf',
+      steps: [],
+      ingredients: [{ name: 'strong white flour', amount: 500, unit: 'g', note: null }],
+    })
+    store.listMatches = async () => [
+      { ingredientKey: 'strong white flour', productId: flour.id, updatedAt: '' },
+    ]
+    render(<ScreenWithAdd store={store} inventory={inventory} />)
+    const card = await screen.findByRole('button', { name: /Loaf/ })
+    expect(await within(card).findByText('Have the one ingredient')).toBeInTheDocument()
+
+    await userEvent.click(card)
+    expect(await screen.findByText('In stock')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeDisabled()
+  })
 })

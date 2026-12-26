@@ -1,3 +1,4 @@
+import { roundTo3Decimals } from '../lib/round'
 import type { Unit } from '../inventory/types'
 import { splitCombined } from './parseIngredient'
 import { planStock, type StockInput, type StockPlan } from './rank'
@@ -25,7 +26,7 @@ function tidyIngredient(
   { name, amount, unit, note }: SuggestedRecipe['ingredients'][number],
   units: Unit[],
 ): Ingredient {
-  const rounded = amount === null ? 0 : Math.round(amount * 1000) / 1000
+  const rounded = amount === null ? 0 : roundTo3Decimals(amount)
   if (rounded <= 0) return { name, amount: null, unit: null, note }
   const wanted = unit?.trim().toLowerCase()
   // A plain count ("2 eggs") has no unit.

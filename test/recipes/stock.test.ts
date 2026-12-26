@@ -1,14 +1,15 @@
 import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
-import type { StockedBatch } from '@shelftotable/core/inventory/types'
+import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
+import { checkRecipe as check, planCook } from '@shelftotable/core/recipes/matching'
+import { planStock } from '@shelftotable/core/recipes/rank'
 import {
   batchesNamed,
-  checkRecipe,
   isWater,
   similarBatches,
   missingItems,
   nameMatches,
 } from '@shelftotable/core/recipes/stock'
-import type { Ingredient, Recipe } from '@shelftotable/core/recipes/types'
+import type { Ingredient, IngredientMatch, Recipe } from '@shelftotable/core/recipes/types'
 
 const batch = (name: string, quantity: number, unit: string): StockedBatch => ({
   id: `${name}-${unit}`,
@@ -58,7 +59,7 @@ describe('nameMatches', () => {
     ['rice', 'Rice noodles', false],
     ['egg', 'Egg noodles', false],
     ['flour', 'Flour tortillas', false],
-    // A known limit until #12: the last word matching isn't enough here.
+    // A known limit when nothing is remembered: the last word matching isn't enough here.
     ['butter', 'Peanut butter', true],
     ['flour', 'Flower pot', false],
   ])('%s in %s: %s', (ingredient, product, expected) => {
@@ -144,6 +145,13 @@ it.each([
   expect(isWater(name)).toBe(expected)
 })
 
+const checkRecipe = (
+  r: Recipe,
+  stocked: StockedBatch[],
+  units: Unit[],
+  matches: IngredientMatch[] = [],
+) => check(r, stocked, units, matches)
+
 describe('checkRecipe', () => {
   it('does not offer something similar that an earlier line used up', () => {
     const lines = checkRecipe(
@@ -208,13 +216,13 @@ describe('checkRecipe', () => {
 
   it('is not sure when short and some batches cannot be compared', () => {
     const mixed = [batch('Flour', 100, 'g'), batch('Flour', 1, 'bags')]
-    const [short, enough] = checkRecipe(
-      recipe([item('flour', 500, 'g'), item('flour', 50, 'g')]),
-      mixed,
-      units,
-    )
-    expect(short).toMatchObject({ status: 'unknown', have: null })
-    expect(enough).toMatchObject({ status: 'enough', have: 100 })
+    const wanted = recipe([item('flour', 50, 'g'), item('flour', 500, 'g')])
+    const lines = checkRecipe(wanted, mixed, units)
+    expect(lines[0]).toMatchObject({ status: 'enough', have: 100 })
+    expect(lines[1]).toMatchObject({ status: 'unknown', have: null })
+    expect(missingItems(wanted, lines)).toEqual([])
+    // Cooking still takes off what converts.
+    expect(planCook(wanted, mixed, units, [])[1]).toMatchObject({ flag: 'unsure', have: 50 })
   })
 
   it('checks a repeated ingredient against what earlier lines left', () => {
@@ -254,5 +262,34 @@ describe('checkRecipe', () => {
       { name: 'basil', amount: null, unit: null, recipeId: 'r1' },
       { name: 'salt', amount: 1, unit: 'tsp', recipeId: 'r1' },
     ])
+  })
+
+  describe('with remembered matches', () => {
+    const bread = recipe([item('strong white flour', 500, 'g'), item('yeast', 7, 'g')])
+    const matches = [
+      { ingredientKey: 'strong white flour', productId: 'Bread flour', updatedAt: '' },
+    ]
+
+    it('counts the remembered product as in stock', () => {
+      const [flour] = checkRecipe(bread, [batch('Bread flour', 1000, 'g')], units, matches)
+      expect(flour).toMatchObject({ status: 'enough', matches: ['Bread flour'], have: 1000 })
+    })
+
+    it('goes by name again when the remembered product is out of stock', () => {
+      const stocked = [batch('Bread flour', 0, 'g'), batch('Strong white flour', 1, 'kg')]
+      const [flour] = checkRecipe(bread, stocked, units, matches)
+      expect(flour).toMatchObject({ status: 'enough', matches: ['Strong white flour'] })
+    })
+
+    it.each([
+      ['enough', [batch('Bread flour', 1000, 'g')], ['yeast']],
+      ['short', [batch('Bread flour', 200, 'g')], ['strong white flour', 'yeast']],
+      ['unsure', [batch('Bread flour', 200, 'g'), batch('Bread flour', 1, 'bags')], ['yeast']],
+      ['missing', [], ['strong white flour', 'yeast']],
+    ])('agrees with "What can I cook?" on what to buy: %s', (_, stocked, names) => {
+      const toBuy = missingItems(bread, checkRecipe(bread, stocked, units, matches))
+      expect(toBuy.map((i) => i.name)).toEqual(names)
+      expect(planStock(bread, { stocked, units, matches }).toBuy).toEqual(toBuy)
+    })
   })
 })

@@ -1,3 +1,4 @@
+import { roundTo3Decimals } from '../lib/round'
 import { compareByExpiry, subtractQuantity } from './dates'
 import { unitFactor } from './reference'
 import type { StockedBatch, Unit } from './types'
@@ -6,6 +7,33 @@ import type { StockedBatch, Unit } from './types'
 export interface BatchChange {
   batch: StockedBatch
   left: number
+}
+
+/**
+ * Takes `amount` off the batches in the order given. `factor` says how many of a batch's units make
+ * one of the amount's units; a batch where it is null doesn't convert and is skipped. Running out of
+ * stock just stops.
+ */
+function takeInOrder(
+  batches: StockedBatch[],
+  amount: number,
+  factor: (batch: StockedBatch) => number | null,
+): BatchChange[] {
+  const changes: BatchChange[] = []
+  // Still to take off, in the amount's unit. Kept unrounded so converting back and forth between
+  // units can't leave rounding dust.
+  let remaining = amount
+  for (const batch of batches) {
+    const f = factor(batch)
+    if (f === null) continue
+    const wanted = remaining * f
+    if (roundTo3Decimals(wanted) <= 0) break
+    const left = subtractQuantity(batch.quantity, wanted)
+    changes.push({ batch, left })
+    if (left > 0) break
+    remaining -= batch.quantity / f
+  }
+  return changes
 }
 
 /**
@@ -27,27 +55,9 @@ export function planConsumption(
     // Same order as the use_some database function: expiry, then oldest first.
     .sort((a, b) => compareByExpiry(a, b) || a.createdAt.localeCompare(b.createdAt))
 
-  /** How many of a batch's units make one of the chosen batch's units, or null if they don't convert. */
-  const factor = (batch: StockedBatch) =>
-    batch === chosen ? 1 : unitFactor(chosen.unit, batch.unit, units, chosen.product.pack)
-
-  const changes: BatchChange[] = []
-  // Still to take off, in the chosen batch's unit. Kept unrounded so converting
-  // back and forth between units can't leave rounding dust.
-  let remaining = amount
-
-  for (const batch of [chosen, ...others]) {
-    const f = factor(batch)
-    if (f === null) continue
-    const wanted = remaining * f
-    if (Math.round(wanted * 1000) <= 0) break
-    const left = subtractQuantity(batch.quantity, wanted)
-    changes.push({ batch, left })
-    if (left > 0) break
-    remaining -= batch.quantity / f
-  }
-
-  return changes
+  return takeInOrder([chosen, ...others], amount, (batch) =>
+    batch === chosen ? 1 : unitFactor(chosen.unit, batch.unit, units, chosen.product.pack),
+  )
 }
 
 /**
@@ -68,17 +78,7 @@ export function planProductUse(
       a.createdAt.localeCompare(b.createdAt) ||
       a.id.localeCompare(b.id),
   )
-  const changes: BatchChange[] = []
-  let remaining = amount
-  for (const batch of ordered) {
-    const f = unitFactor(unit, batch.unit, units, batch.product.pack)
-    if (f === null) continue
-    const wanted = remaining * f
-    if (Math.round(wanted * 1000) <= 0) break
-    const left = subtractQuantity(batch.quantity, wanted)
-    changes.push({ batch, left })
-    if (left > 0) break
-    remaining -= batch.quantity / f
-  }
-  return changes
+  return takeInOrder(ordered, amount, (batch) =>
+    unitFactor(unit, batch.unit, units, batch.product.pack),
+  )
 }

@@ -4,6 +4,7 @@
  * https://openfoodfacts.github.io/openfoodfacts-server/api/
  */
 
+import { roundTo3Decimals } from '../lib/round'
 import type { PackContents } from '../inventory/types'
 
 /** What a lookup can fill in. Everything is a suggestion the person can change. */
@@ -111,10 +112,9 @@ function packageSize(
   if (!base || !Number.isFinite(amount) || amount <= 0) {
     return { packageSize: null, packageUnit: null }
   }
-  const round = (value: number) => Math.round(value * 1000) / 1000
   if (amount >= 1000)
-    return { packageSize: round(amount / 1000), packageUnit: base === 'g' ? 'kg' : 'L' }
-  return { packageSize: round(amount), packageUnit: base }
+    return { packageSize: roundTo3Decimals(amount / 1000), packageUnit: base === 'g' ? 'kg' : 'L' }
+  return { packageSize: roundTo3Decimals(amount), packageUnit: base }
 }
 
 /** Count words on labels, singular or plural, mapped to our unit codes. */

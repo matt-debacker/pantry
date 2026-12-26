@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import { useInventory } from '../inventory/useInventory'
 import type { AddRequest } from '../nav/AddSheet'
-import { checkRecipe, missingItems } from '@shelftotable/core/recipes/stock'
+import { checkRecipe } from '@shelftotable/core/recipes/matching'
+import { missingItems } from '@shelftotable/core/recipes/stock'
 import type { RecipeStore } from '@shelftotable/core/recipes/store'
 import type { Recipe } from '@shelftotable/core/recipes/types'
 import { useRecipes } from '../recipes/useRecipes'
@@ -97,7 +98,7 @@ export function ShoppingScreen({
 
   async function addFromRecipe(recipe: Recipe) {
     setSheet(null)
-    const stock = checkRecipe(recipe, stocked.batches, units)
+    const stock = checkRecipe(recipe, stocked.batches, units, recipes.matches)
     const missing = missingItems(recipe, stock)
     if (missing.length === 0) {
       return setStatus(

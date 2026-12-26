@@ -1,3 +1,4 @@
+import { roundTo3Decimals } from '../lib/round'
 import type { Category, PackContents, Reference, Unit } from './types'
 
 /**
@@ -66,7 +67,7 @@ export const BUILT_IN_REFERENCE: Reference = {
 export function convert(amount: number, from: Unit, to: Unit): number | null {
   if (from.code === to.code) return amount
   if (from.dimension !== to.dimension || from.toBase === null || to.toBase === null) return null
-  return Math.round(((amount * from.toBase) / to.toBase) * 1000) / 1000
+  return roundTo3Decimals((amount * from.toBase) / to.toBase)
 }
 
 /**

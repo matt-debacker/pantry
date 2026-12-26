@@ -1,3 +1,4 @@
+import { roundTo3Decimals } from '../lib/round'
 import type { StockedBatch } from './types'
 
 /** Formats a Date as a local YYYY-MM-DD string. */
@@ -57,7 +58,7 @@ export function compareByExpiry(a: StockedBatch, b: StockedBatch): number {
 
 /** Subtracts without float noise (quantities are stored to 3 decimals). */
 export function subtractQuantity(quantity: number, used: number): number {
-  return Math.max(0, Math.round((quantity - used) * 1000) / 1000)
+  return Math.max(0, roundTo3Decimals(quantity - used))
 }
 
 /** A short label for a row's expiry pill: "Expired", "Today", "Tomorrow", "12 days". */

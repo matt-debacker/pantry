@@ -1,3 +1,4 @@
+import { roundTo3Decimals } from '../lib/round'
 import type { Cook } from './types'
 
 /** A YYYY-MM-DD date as "Dec 1", in the person's locale. */
@@ -37,6 +38,6 @@ export function parseAmount(text: string): number {
  */
 export function amountToSave(text: string): number | null {
   if (!text.trim()) return null
-  const amount = Math.round(parseAmount(text) * 1000) / 1000
+  const amount = roundTo3Decimals(parseAmount(text))
   return Number.isFinite(amount) && amount > 0 ? amount : NaN
 }
