@@ -1,6 +1,12 @@
 import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
 import type { Recipe, ShoppingItem } from '@shelftotable/core/recipes/types'
-import { addedText, lineText, notYetListed, shoppingLines } from '@shelftotable/core/shopping/lines'
+import {
+  addedText,
+  lineText,
+  matchingOneOffs,
+  notYetListed,
+  shoppingLines,
+} from '@shelftotable/core/shopping/lines'
 
 const recipe = (id: string, title: string) => ({ id, title }) as Recipe
 const item = (id: string, fields: Partial<ShoppingItem>): ShoppingItem => ({
@@ -111,5 +117,19 @@ describe('lineText', () => {
     expect(lineText({ name: 'flour', amount: 2, unit: 'cups' }, units)).toBe('2 cups flour')
     expect(lineText({ name: 'eggs', amount: 0.1 + 0.2, unit: null }, units)).toBe('0.3 eggs')
     expect(lineText({ name: 'bread', amount: null, unit: null }, units)).toBe('bread')
+  })
+})
+
+describe('matchingOneOffs', () => {
+  it('finds only the same thing and amount, still to buy and for no recipe', () => {
+    const list = [
+      item('same', { name: 'Feta', amount: 100, unit: 'g' }),
+      item('other amount', { name: 'feta', amount: 200, unit: 'g' }),
+      item('bought', { name: 'feta', amount: 100, unit: 'g', checkedAt: '2026-12-10T01:00:00Z' }),
+      item('for a recipe', { name: 'feta', amount: 100, unit: 'g', recipeId: 'r1' }),
+    ]
+    const wanted = [{ name: 'feta', amount: 100, unit: 'g', recipeId: null }]
+    expect(matchingOneOffs(wanted, list).map((i) => i.id)).toEqual(['same'])
+    expect(matchingOneOffs([], list)).toEqual([])
   })
 })
