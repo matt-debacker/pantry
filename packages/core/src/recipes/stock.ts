@@ -50,7 +50,7 @@ export function nameMatches(ingredientName: string, productName: string): boolea
 }
 
 /** Extra words to look past when matching. They stay in an ingredient's name, as they matter when buying. */
-const LOOSE_WORDS = new Set(['fresh', 'lean', 'organic'])
+const LOOSE_WORDS = new Set(['fresh', 'lean', 'organic', 'cooked'])
 const NOT_FRESH = ['dried', 'frozen', 'canned']
 
 /** The words that say what something is: "chopped fresh basil" → basil, "grated Parmesan cheese" → parmesan. */
@@ -124,13 +124,19 @@ export function checkIngredient(
 export function checkRecipe(recipe: Recipe, stocked: StockedBatch[], units: Unit[]) {
   const left = new Map(stocked.map((b) => [b.id, b.quantity]))
   return recipe.ingredients.map((ingredient) => {
-    const available = stocked.map((b) => ({ ...b, quantity: left.get(b.id) ?? 0 }))
+    // Which products fit is decided on the full stock, as planCook does. A line that runs out of
+    // diced tomatoes is short; it doesn't move on to the plain ones.
+    const available = batchesNamed(ingredient.name, stocked).map((b) => ({
+      ...b,
+      quantity: left.get(b.id) ?? 0,
+    }))
     const result = checkIngredient(ingredient, available, units)
     if (result.have === null || ingredient.amount === null) return result
     // Set aside what this line uses, in the ingredient's unit, batch by batch.
     let need = ingredient.amount
     const unit = ingredient.unit ?? 'count'
-    for (const batch of batchesNamed(ingredient.name, available)) {
+    for (const batch of available) {
+      if (batch.quantity <= 0) continue
       if (need <= 0) break
       const factor = unitFactor(batch.unit, unit, units, batch.product.pack)
       if (factor === null) continue

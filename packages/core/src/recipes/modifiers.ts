@@ -1,14 +1,14 @@
 /**
  * Words that say how an ingredient is cut, sized or prepared, not what it is: "large eggs" are
  * eggs. Left out on purpose are words that make it a different item to buy or stock, such as
- * ground, dried, crushed, toasted, smoked, unsalted or baby.
+ * ground, dried, cooked, crushed, toasted, smoked, unsalted or baby.
  */
 const MODIFIERS = new Set(
   `large medium small jumbo ripe large-sized medium-sized small-sized bite-sized
   chopped minced diced sliced grated shredded cubed halved quartered julienned torn snipped crumbled
   mashed peeled pitted seeded deseeded cored stemmed trimmed deveined boneless skinless bone-in skin-on
   beaten whisked melted softened squeezed sifted packed heaping
-  rinsed drained washed thawed chilled cold warm lukewarm boiling cooked`.split(/\s+/),
+  rinsed drained washed thawed chilled cold warm lukewarm boiling`.split(/\s+/),
 )
 
 /** These only count with a modifier (or "ground") after them: "finely chopped", "freshly ground". */

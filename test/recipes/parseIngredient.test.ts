@@ -54,6 +54,8 @@ describe('parseIngredientLine', () => {
     ['1/2 tsp crushed red pepper', 'crushed red pepper'],
     ['2 cups fresh spinach', 'fresh spinach'],
     ['1 can diced tomatoes', 'diced tomatoes'],
+    ['2 jars sliced olives', 'sliced olives'],
+    ['2 cups cooked chicken', 'cooked chicken'],
     ['2 large', 'large'],
   ])('keeps words in %j that say what to buy', (line, name) => {
     expect(parse(line)).toMatchObject({ name, note: null })

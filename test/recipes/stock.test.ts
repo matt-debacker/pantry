@@ -80,6 +80,7 @@ describe('batchesNamed', () => {
     ['shredded mozzarella', 'Mozzarella cheese'],
     ['grated parmesan', 'Parmesan cheese'],
     ['Freshly ground pepper', 'Black pepper'],
+    ['cooked pasta', 'Penne pasta'],
     ['tomatoes', 'Tomatoes, diced'],
   ])('looks past modifiers: %s finds %s', (ingredient, product) => {
     expect(found(ingredient, product)).toEqual([product])
@@ -102,6 +103,15 @@ describe('batchesNamed', () => {
 })
 
 describe('checkRecipe', () => {
+  it('does not move on to a looser match when an earlier line used up the exact one', () => {
+    const lines = checkRecipe(
+      recipe([item('diced tomatoes', 2, 'cans'), item('diced tomatoes', 1, 'cans')]),
+      [batch('Diced tomatoes', 2, 'cans'), batch('Tomatoes', 5, 'cans')],
+      BUILT_IN_UNITS,
+    )
+    expect(lines.map((l) => l.status)).toEqual(['enough', 'missing'])
+  })
+
   it('sets aside what a loosely matched line uses', () => {
     const [first, second] = checkRecipe(
       recipe([item('large eggs', 2), item('eggs, beaten', 2)]),
