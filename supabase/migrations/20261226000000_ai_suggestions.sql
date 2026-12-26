@@ -30,6 +30,7 @@ create index ai_calls_household_started_idx on public.ai_calls (household_id, st
 
 -- No policies: only the Edge Function (service role) reads or writes the log.
 alter table public.ai_calls enable row level security;
+revoke all on public.ai_calls from anon, authenticated;
 
 -- Checks that `member` may make an AI call now, and logs its start. Returns the
 -- new call's id, or why it was refused: no_household, ai_off, or daily_cap when
@@ -43,6 +44,11 @@ declare
   home uuid;
   allowed boolean;
 begin
+  -- A missing cap must not mean no cap.
+  if daily_cap is null then
+    raise exception 'daily_cap is required';
+  end if;
+
   -- v1 has one household per person, as in current_household_id. The lock makes
   -- two calls at once count one after the other, so both can't take the last one.
   select h.id, h.ai_suggestions into home, allowed

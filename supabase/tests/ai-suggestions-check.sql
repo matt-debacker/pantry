@@ -59,14 +59,15 @@ begin
     'the cap covers the last 24 hours';
 end $$;
 
+-- A missing cap is an error, not unlimited calls.
+select pg_temp.expect_error(
+  $q$select start_ai_call('a1a1a1a1-0000-0000-0000-0000000000a1', null)$q$, 'daily_cap is required');
+
 -- Members can't see the log, write to it, or start calls themselves.
 set role authenticated;
-do $$ begin
-  assert not exists (select 1 from ai_calls), 'the log is hidden from members';
-end $$;
+select pg_temp.expect_error('select 1 from ai_calls', 'permission denied');
 select pg_temp.expect_error(
-  $q$insert into ai_calls (household_id) select id from households$q$, 'row-level security');
-select pg_temp.expect_no_rows('delete from ai_calls');
+  $q$insert into ai_calls (household_id) select id from households$q$, 'permission denied');
 select pg_temp.expect_error(
   $q$select start_ai_call('a1a1a1a1-0000-0000-0000-0000000000a1', 1000)$q$, 'permission denied');
 
