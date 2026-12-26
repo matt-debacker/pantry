@@ -124,6 +124,7 @@ describe('similarBatches', () => {
     ['sweet potatoes', 'Potatoes'],
     ['cherry tomatoes', 'Beefsteak tomatoes'],
     ['tomato soup', 'Tomatoes'],
+    ['牛乳', '小麦粉'],
   ])('does not offer for %s: %s', (ingredient, product) => {
     expect(similar(ingredient, product)).toBe(false)
   })

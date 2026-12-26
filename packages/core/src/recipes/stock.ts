@@ -113,7 +113,9 @@ const DIFFERENT_KIND = ['sweet', 'green', 'spring']
 export function similarBatches(ingredientName: string, stocked: StockedBatch[]): StockedBatch[] {
   const wanted = coreWords(ingredientName)
   const thing = wanted[wanted.length - 1]
-  if (NEVER_SIMILAR.has(thing) || DIFFERENT_KIND.some((w) => wanted.includes(w))) return []
+  // Names without Latin letters have no words to compare.
+  if (!thing || NEVER_SIMILAR.has(thing) || DIFFERENT_KIND.some((w) => wanted.includes(w)))
+    return []
   return stocked.filter((b) => {
     if (b.quantity <= 0) return false
     const product = coreWords(b.product.name)

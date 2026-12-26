@@ -62,6 +62,18 @@ describe('ingredientKey', () => {
   })
 })
 
+describe('planCook with water', () => {
+  const water = recipe(item('pasta water', 1, 'cups'))
+  const stock = [batch('Sparkling water', 2, 'L')]
+
+  it('needs no product, unless the person picks one', () => {
+    const [tap] = planCook(water, stock, units, [])
+    expect(tap).toMatchObject({ productId: null, flag: null, amount: null })
+    const [picked] = planCook(water, stock, units, [], { 0: { productId: 'Sparkling water' } })
+    expect(picked).toMatchObject({ productId: 'Sparkling water', flag: null, amount: 1 })
+  })
+})
+
 describe('planCook suggestions', () => {
   const stock = [
     batch('All-purpose flour', 1, 'kg', '2026-12-30'),
