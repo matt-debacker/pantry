@@ -101,7 +101,9 @@ describe('HouseholdScreen', () => {
     expect(client.createInvite).toHaveBeenCalledWith('h1')
     expect(share).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Share link' }))
-    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: link }))
+    expect(share).toHaveBeenCalledWith(
+      expect.objectContaining({ url: link, text: expect.stringContaining('Invite code: abc') }),
+    )
     expect(screen.getByText(link)).toBeInTheDocument()
     expect(screen.queryByText('Link copied')).not.toBeInTheDocument()
   })
