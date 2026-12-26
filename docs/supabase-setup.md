@@ -106,3 +106,30 @@ Without the APNs secrets the function still sends web push and leaves iPhone tok
 The web app needs the same public key as `VITE_VAPID_PUBLIC_KEY` in `.env.local` (and in the host's environment variables) so browsers can subscribe.
 
 Members turn the digest on under **Household > Daily expiry digest**, which asks the browser for permission and saves the hour in their own time zone. On iPhone and iPad, web push only works once Shelf To Table is added to the Home Screen (iOS 16.4 or later) and opened from there. `npm run dev` doesn't run the service worker, so to try notifications locally use `npm run build && npm run preview -- --port 5173` (port 5173 keeps sign-in working).
+
+### AI recipe suggestions (optional)
+
+The `suggest-recipes` function (`supabase/functions/suggest-recipes/`) asks Claude about the top of the "What can I cook?" list. Without it, or with AI turned off, the app shows its own ranking.
+
+1. **Run the migration** `supabase/migrations/20261226000000_ai_suggestions.sql`, the same way as the other migrations.
+2. **Make an API key.** In the [Claude Console](https://platform.claude.com/), buy a small amount of credit under [Billing](https://platform.claude.com/spending/billing) and leave auto-reload off, so the credit is the most it can ever spend. This is billed separately from a Claude subscription. Then create a key under [API keys](https://platform.claude.com/keys/api-keys), scoped to one workspace.
+3. **Add the secret.** In the Supabase dashboard, open **Edge Functions > Secrets** and add `ANTHROPIC_API_KEY`. Keep the key out of chat and commits.
+4. **Deploy it.** This function shares files with others through `_shared/`, so use the CLI. In Terminal, in the repo folder:
+
+   ```sh
+   npx supabase@latest login
+   npx supabase@latest functions deploy suggest-recipes --use-api --remote=<project-ref>
+   ```
+
+Then turn on **AI suggestions** on the "What can I cook?" view. It is off by default and applies to the whole household.
+
+Optional secrets, each with a default: `AI_MODEL` (`claude-haiku-5-5`), `AI_EFFORT` (`low`; also `medium` or `high`) and `AI_DAILY_CAP` (`50` calls per household in 24 hours).
+
+Every call is logged in `ai_calls`. To see the last ones, run this in **SQL Editor**:
+
+```sql
+select started_at, model, outcome, stop_reason, input_tokens, output_tokens, latency_ms
+from ai_calls order by started_at desc limit 20;
+```
+
+An `outcome` of `rejected` usually means the key is wrong or the credit has run out; the function's **Logs** show the status.
