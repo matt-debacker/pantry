@@ -52,6 +52,8 @@ export function useStoreData<T>(
   const reload = useCallback(() => startLoad(false), [startLoad])
 
   useEffect(() => {
+    // Drops any load from a store used before this one.
+    shown.current = ++started.current
     void reload()
     let timer: ReturnType<typeof setTimeout> | undefined
     const reloadSoon = () => {
@@ -63,8 +65,6 @@ export function useStoreData<T>(
     const stopSync = store.subscribe?.(reloadSoon)
     const stopFocus = onAppFocus(reloadSoon)
     return () => {
-      // Loads from a store no longer in use are dropped.
-      shown.current = ++started.current
       clearTimeout(timer)
       stopSync?.()
       stopFocus()
