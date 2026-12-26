@@ -3,6 +3,8 @@ import type { StockedBatch } from '@shelftotable/core/inventory/types'
 import {
   batchesNamed,
   checkRecipe,
+  isWater,
+  similarBatches,
   missingItems,
   nameMatches,
 } from '@shelftotable/core/recipes/stock'
@@ -102,7 +104,55 @@ describe('batchesNamed', () => {
   })
 })
 
+describe('similarBatches', () => {
+  const similar = (ingredient: string, product: string) =>
+    similarBatches(ingredient, [batch(product, 1, 'count')]).length > 0
+
+  it.each([
+    ['beefsteak tomatoes', 'Tomatoes'],
+    ['brown sugar', 'Sugar'],
+    ['small red onion', 'Onions'],
+  ])('offers what is in stock for %s: %s', (ingredient, product) => {
+    expect(similar(ingredient, product)).toBe(true)
+  })
+
+  it.each([
+    ['peanut butter', 'Butter'],
+    ['coconut milk', 'Milk'],
+    ['almond flour', 'Flour'],
+    ['bell pepper', 'Pepper'],
+    ['sweet potatoes', 'Potatoes'],
+    ['cherry tomatoes', 'Beefsteak tomatoes'],
+    ['tomato soup', 'Tomatoes'],
+  ])('does not offer for %s: %s', (ingredient, product) => {
+    expect(similar(ingredient, product)).toBe(false)
+  })
+})
+
+it.each([
+  ['reserved pasta water', true],
+  ['ice water', true],
+  ['boiling water', true],
+  ['coconut water', false],
+  ['pasta', false],
+  ['ice', false],
+])('isWater(%s): %s', (name, expected) => {
+  expect(isWater(name)).toBe(expected)
+})
+
 describe('checkRecipe', () => {
+  it('never lists water to buy, and leaves out what something similar may do for', () => {
+    const wanted = recipe([
+      item('water', 2, 'cups'),
+      item('beefsteak tomatoes', 2, 'lb'),
+      item('vodka', 1, 'cups'),
+    ])
+    const lines = checkRecipe(wanted, [batch('Tomatoes', 6, 'count')], BUILT_IN_UNITS)
+    expect(lines.map((l) => l.status)).toEqual(['enough', 'similar', 'missing'])
+    expect(lines[1].matches).toEqual(['Tomatoes'])
+    expect(missingItems(wanted, lines).map((i) => i.name)).toEqual(['vodka'])
+  })
+
   it('does not move on to a looser match when an earlier line used up the exact one', () => {
     const lines = checkRecipe(
       recipe([item('diced tomatoes', 2, 'cans'), item('diced tomatoes', 1, 'cans')]),

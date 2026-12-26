@@ -8,14 +8,15 @@ import type { Ingredient, Recipe, ShoppingItemInput } from './types'
  * - enough: in stock, at least the amount needed
  * - some: in stock, but less than needed
  * - unknown: in stock, but the amount can't be compared (no amount, or units that don't convert)
+ * - similar: only a more general item is in stock ("Tomatoes" for beefsteak tomatoes), which may do
  * - missing: nothing in stock
  */
-export type StockStatus = 'enough' | 'some' | 'unknown' | 'missing'
+export type StockStatus = 'enough' | 'some' | 'unknown' | 'similar' | 'missing'
 
 export interface IngredientStock {
   ingredient: Ingredient
   status: StockStatus
-  /** Names of the inventory items it matched. */
+  /** Names of the inventory items it matched, or that may do when the status is similar. */
   matches: string[]
   /** How much is in stock in the ingredient's unit, when it could be added up. */
   have: number | null
@@ -50,6 +51,7 @@ export function nameMatches(ingredientName: string, productName: string): boolea
 }
 
 /** Extra words to look past when matching. They stay in an ingredient's name, as they matter when buying. */
+// "Cooked" too: cooked pasta is made from the dry pasta in stock, so that is what gets used up.
 const LOOSE_WORDS = new Set(['fresh', 'lean', 'organic', 'cooked'])
 const NOT_FRESH = ['dried', 'frozen', 'canned']
 
@@ -84,13 +86,51 @@ export function batchesNamed(ingredientName: string, stocked: StockedBatch[]): S
     : inStock.filter((b) => looselyMatches(ingredientName, b.product.name))
 }
 
+/** Water comes from the tap: "ice water", "reserved pasta water", but not "coconut water". */
+const WATER_WORDS = new Set(
+  'water tap ice iced hot plain filtered reserved pasta starchy cooking for'.split(' '),
+)
+
+/** Whether an ingredient is plain water, which is never bought, stocked or taken off. */
+export function isWater(ingredientName: string): boolean {
+  const all = words(takeModifiers(ingredientName).rest)
+  return all.includes('water') && all.every((w) => WATER_WORDS.has(w))
+}
+
+/** Things where the word before says what it is: butter won't do for peanut butter. */
+const NEVER_SIMILAR = new Set(
+  `butter milk cream oil flour sauce vinegar powder syrup paste pepper water wine juice extract seed
+  bread cheese`.split(/\s+/),
+)
+/** The same for the word before: potatoes won't do for sweet potatoes. */
+const DIFFERENT_KIND = ['sweet', 'green', 'spring']
+
+/**
+ * In-stock batches of a more general item than the ingredient asks for: "Tomatoes" for beefsteak
+ * tomatoes, "Sugar" for brown sugar. They may do, so they are offered and never counted as in stock.
+ * Only for an ingredient that batchesNamed finds nothing for.
+ */
+export function similarBatches(ingredientName: string, stocked: StockedBatch[]): StockedBatch[] {
+  const wanted = coreWords(ingredientName)
+  const thing = wanted[wanted.length - 1]
+  if (NEVER_SIMILAR.has(thing) || DIFFERENT_KIND.some((w) => wanted.includes(w))) return []
+  return stocked.filter((b) => {
+    if (b.quantity <= 0) return false
+    const product = coreWords(b.product.name)
+    return product[product.length - 1] === thing && product.every((w) => wanted.includes(w))
+  })
+}
+
+const productNames = (batches: StockedBatch[]) => [...new Set(batches.map((b) => b.product.name))]
+
 export function checkIngredient(
   ingredient: Ingredient,
   stocked: StockedBatch[],
   units: Unit[],
 ): IngredientStock {
+  if (isWater(ingredient.name)) return { ingredient, status: 'enough', matches: [], have: null }
   const batches = batchesNamed(ingredient.name, stocked)
-  const matches = [...new Set(batches.map((b) => b.product.name))]
+  const matches = productNames(batches)
   if (batches.length === 0) return { ingredient, status: 'missing', matches, have: null }
   if (ingredient.amount === null) return { ingredient, status: 'unknown', matches, have: null }
 
@@ -131,6 +171,10 @@ export function checkRecipe(recipe: Recipe, stocked: StockedBatch[], units: Unit
       quantity: left.get(b.id) ?? 0,
     }))
     const result = checkIngredient(ingredient, available, units)
+    if (result.status === 'missing' && available.length === 0) {
+      const similar = productNames(similarBatches(ingredient.name, stocked))
+      if (similar.length > 0) return { ...result, status: 'similar' as const, matches: similar }
+    }
     if (result.have === null || ingredient.amount === null) return result
     // Set aside what this line uses, in the ingredient's unit, batch by batch.
     let need = ingredient.amount
@@ -148,22 +192,19 @@ export function checkRecipe(recipe: Recipe, stocked: StockedBatch[], units: Unit
   })
 }
 
+/** An ingredient in full, as an item for the shopping list. */
+export function wholeIngredient(recipe: Recipe, ingredient: Ingredient): ShoppingItemInput {
+  const { name, amount, unit } = ingredient
+  return { name, amount, unit, recipeId: recipe.id }
+}
+
 /**
  * What to put on the shopping list: missing ingredients in full, and the
- * shortfall of ones there's not enough of.
+ * shortfall of ones there's not enough of. Ones where something similar may do are left out.
  */
 export function missingItems(recipe: Recipe, stock: IngredientStock[]): ShoppingItemInput[] {
   return stock.flatMap(({ ingredient, status, have }): ShoppingItemInput[] => {
-    if (status === 'missing') {
-      return [
-        {
-          name: ingredient.name,
-          amount: ingredient.amount,
-          unit: ingredient.unit,
-          recipeId: recipe.id,
-        },
-      ]
-    }
+    if (status === 'missing') return [wholeIngredient(recipe, ingredient)]
     if (status === 'some' && ingredient.amount !== null && have !== null) {
       const short = Math.round((ingredient.amount - have) * 1000) / 1000
       return [{ name: ingredient.name, amount: short, unit: ingredient.unit, recipeId: recipe.id }]

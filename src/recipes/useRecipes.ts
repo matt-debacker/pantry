@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type { Reference } from '@shelftotable/core/inventory/types'
 import { notYetListed } from '@shelftotable/core/shopping/lines'
+import { splitCombined } from '@shelftotable/core/recipes/parseIngredient'
 import type { RecipeStore } from '@shelftotable/core/recipes/store'
 import type {
   Cook,
@@ -48,8 +49,12 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
       store.listMatches(),
       store.listShoppingList(),
     ]).then(
-      ([reference, recipes, cooks, matches, shoppingList]) => {
+      ([reference, saved, cooks, matches, shoppingList]) => {
         if (request !== latest.current) return
+        const recipes = saved.map((recipe) => ({
+          ...recipe,
+          ingredients: splitCombined(recipe.ingredients, reference.units),
+        }))
         setState({ reference, recipes, cooks, matches, shoppingList })
         setError(null)
         setLoading(false)

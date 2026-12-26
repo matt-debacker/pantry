@@ -97,8 +97,15 @@ export function ShoppingScreen({
 
   async function addFromRecipe(recipe: Recipe) {
     setSheet(null)
-    const missing = missingItems(recipe, checkRecipe(recipe, stocked.batches, units))
-    if (missing.length === 0) return setStatus(`Everything for ${recipe.title} is in stock.`)
+    const stock = checkRecipe(recipe, stocked.batches, units)
+    const missing = missingItems(recipe, stock)
+    if (missing.length === 0) {
+      return setStatus(
+        stock.some((s) => s.status === 'similar')
+          ? `Nothing added: what’s in stock may work for ${recipe.title}. Open the recipe to check.`
+          : `Everything for ${recipe.title} is in stock.`,
+      )
+    }
     const added = await recipes.addToShoppingList(missing)
     if (added !== null) setStatus(addedText(added))
   }

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Unit } from '../inventory/types'
 import { functionErrorCode } from '../lib/functionError'
-import { parseIngredientLine } from './parseIngredient'
+import { parseIngredientLines } from './parseIngredient'
 import type { RecipeInput } from './types'
 
 /**
@@ -71,7 +71,7 @@ export async function importRecipeFromLink(
       steps: recipe.steps,
       ingredients: recipe.ingredients
         .filter((line) => line.trim())
-        .map((line) => parseIngredientLine(line, units)),
+        .flatMap((line) => parseIngredientLines(line, units)),
       sourceUrl: recipe.sourceUrl,
     },
   }

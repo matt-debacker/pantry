@@ -1,5 +1,9 @@
 import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
-import { parseIngredientLine } from '@shelftotable/core/recipes/parseIngredient'
+import {
+  parseIngredientLine,
+  parseIngredientLines,
+  splitCombined,
+} from '@shelftotable/core/recipes/parseIngredient'
 
 const parse = (line: string) => parseIngredientLine(line, BUILT_IN_UNITS)
 
@@ -143,5 +147,45 @@ describe('parseIngredientLine', () => {
     const parsed = parse(`1 cup ${long}, ${long}`)
     expect(parsed.name).toHaveLength(200)
     expect(parsed.note).toHaveLength(200)
+  })
+})
+
+describe('salt and pepper on one line', () => {
+  const lines = (text: string) =>
+    parseIngredientLines(text, BUILT_IN_UNITS).map(({ name, note }) => [name, note])
+
+  it.each([
+    ['Salt and pepper', ['Salt', null], ['pepper', null]],
+    ['Salt and black pepper to taste', ['Salt', 'to taste'], ['black pepper', 'to taste']],
+    [
+      'Kosher salt & freshly ground black pepper, to taste',
+      ['Kosher salt', 'to taste'],
+      ['black pepper', 'freshly ground, to taste'],
+    ],
+  ])('splits %j', (text, salt, pepper) => {
+    expect(lines(text)).toEqual([salt, pepper])
+  })
+
+  it.each(['macaroni and cheese', 'half and half', '1 tsp salt and pepper', 'salt'])(
+    'leaves %j as one',
+    (text) => {
+      expect(lines(text)).toHaveLength(1)
+    },
+  )
+
+  it('splits it in a saved recipe and leaves the rest as they are', () => {
+    const plain = (name: string, amount: number | null = null) => ({
+      name,
+      amount,
+      unit: null,
+      note: null,
+    })
+    const saved = [plain('large eggs', 2), plain('Salt and black pepper'), plain('chopped basil')]
+    expect(splitCombined(saved, BUILT_IN_UNITS)).toEqual([
+      plain('large eggs', 2),
+      plain('Salt'),
+      plain('black pepper'),
+      plain('chopped basil'),
+    ])
   })
 })
