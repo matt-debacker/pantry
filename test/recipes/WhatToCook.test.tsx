@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import { LocalRecipeStore } from '@shelftotable/core/recipes/store'
+import type { SuggestClient, SuggestResult } from '@shelftotable/core/recipes/suggestClient'
 import { ScreenWithAdd } from './ScreenWithAdd'
 
 async function setup() {
@@ -75,5 +76,87 @@ describe('What can I cook?', () => {
     render(<ScreenWithAdd store={store} inventory={inventory} />)
     await user.click(await screen.findByRole('button', { name: 'What can I cook?' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+  })
+})
+
+describe('AI suggestions', () => {
+  const suggestion = (recipeId: string, reason: string) => ({
+    recipeId,
+    title: 'Any',
+    usesIngredients: [],
+    missingIngredients: [],
+    usesExpiring: [],
+    swaps: [],
+    reason,
+  })
+
+  /** Opens "What can I cook?" with a stand-in for the function's client. */
+  async function open(on: boolean, answer: (ids: Map<string, string>) => SuggestResult) {
+    const { store, inventory, user } = await setup()
+    const ids = new Map((await store.listRecipes()).map((r) => [r.title, r.id]))
+    const suggest = {
+      isOn: vi.fn(async () => on),
+      setOn: vi.fn<SuggestClient['setOn']>(async () => {}),
+      suggest: vi.fn<SuggestClient['suggest']>(async () => answer(ids)),
+    }
+    render(<ScreenWithAdd store={store} inventory={inventory} suggest={suggest} />)
+    await user.click(await screen.findByRole('button', { name: 'What can I cook?' }))
+    return { suggest, user }
+  }
+
+  it('asks nothing until the household turns it on', async () => {
+    const { suggest, user } = await open(false, (ids) => ({
+      suggestions: [suggestion(ids.get('Plain rice')!, 'Quick and easy.')],
+    }))
+    const toggle = await screen.findByRole('checkbox', { name: 'AI suggestions' })
+    expect(toggle).not.toBeChecked()
+    expect(screen.getByText(/to Anthropic/)).toBeInTheDocument()
+    expect(suggest.suggest).not.toHaveBeenCalled()
+
+    await user.click(toggle)
+    expect(suggest.setOn).toHaveBeenCalledWith(true)
+    expect(await screen.findByText('Quick and easy.')).toBeInTheDocument()
+  })
+
+  it('shows Claude’s picks first with its reasons, dropping recipes it made up', async () => {
+    const { suggest } = await open(true, (ids) => ({
+      suggestions: [
+        suggestion('made-up', 'Not a real one.'),
+        suggestion(ids.get('Plain rice')!, 'Quick and easy.'),
+        suggestion(ids.get('Plain rice')!, 'Said twice.'),
+      ],
+    }))
+    const picks = await screen.findByRole('region', { name: 'Claude’s picks' })
+    expect(within(picks).getAllByRole('listitem')).toHaveLength(1)
+    expect(picks).toHaveTextContent('Quick and easy.')
+    expect(picks).toHaveTextContent('Everything is in stock')
+    // The rest of the ranking stays below, and nothing is listed twice.
+    expect(screen.getAllByRole('button', { name: /Plain rice/ })).toHaveLength(1)
+    expect(screen.getByText('Spinach pie')).toBeInTheDocument()
+    expect(screen.queryByText('Not a real one.')).not.toBeInTheDocument()
+    expect(suggest.suggest).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['unavailable', /unavailable right now/],
+    ['daily_cap', /used all your AI suggestions/],
+  ] as const)('keeps the ranking with a note on %s', async (error, note) => {
+    await open(true, () => ({ error }))
+    expect(await screen.findByText(note)).toBeInTheDocument()
+    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('says so when Claude answers without a usable pick', async () => {
+    await open(true, () => ({ suggestions: [suggestion('made-up', 'Not a real one.')] }))
+    expect(await screen.findByText(/no picks this time/)).toBeInTheDocument()
+    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('keeps the setting and says so when it cannot be saved', async () => {
+    const { suggest, user } = await open(false, () => ({ suggestions: [] }))
+    suggest.setOn.mockRejectedValue(new Error('Offline'))
+    await user.click(await screen.findByRole('checkbox', { name: 'AI suggestions' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not change the AI setting')
+    expect(screen.getByRole('checkbox', { name: 'AI suggestions' })).not.toBeChecked()
   })
 })
