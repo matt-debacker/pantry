@@ -69,6 +69,32 @@ describe('HouseholdData', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('still shows a change when a background reload started after it fails', async () => {
+    const { store, live, stockLoads, show } = setup()
+    show()
+    await screen.findByText(/Nothing here yet/)
+    const milk = await store.addProduct({ name: 'Milk', category: 'dairy', brand: null })
+    await store.addBatch({
+      productId: milk.id,
+      quantity: 1,
+      unit: 'L',
+      location: 'fridge',
+      expiryDate: null,
+    })
+    const batches = await store.listBatches()
+    let finishFirst = () => {}
+    stockLoads.mockImplementationOnce(
+      () => new Promise((resolve) => (finishFirst = () => resolve(batches))),
+    )
+    stockLoads.mockRejectedValueOnce(new Error('Offline'))
+    live.stock()
+    await settle()
+    live.stock()
+    await settle()
+    finishFirst()
+    expect(await screen.findByRole('heading', { name: 'Milk' })).toBeInTheDocument()
+  })
+
   it('reloads the recipes after a change fails, and says so only on that tab', async () => {
     const { recipeStore, show, user } = setup()
     show()

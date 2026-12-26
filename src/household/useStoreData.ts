@@ -22,22 +22,25 @@ export function useStoreData<T>(
   const [loadError, setLoadError] = useState<string | null>(null)
   const [changeError, setChangeError] = useState<string | null>(null)
 
-  // Only the newest load may update state, so a slow older one can't overwrite it.
-  const latest = useRef(0)
+  // A load may only update state if no newer one already has, so a slow older one can't overwrite
+  // it. Loads still under way don't count: if the newer one fails, the older one's data is wanted.
+  const started = useRef(0)
+  const shown = useRef(0)
   const loaded = useRef(false)
   const startLoad = useCallback(
     (background: boolean) => {
-      const request = ++latest.current
+      const request = ++started.current
       return load().then(
         (next) => {
-          if (request !== latest.current) return
+          if (request < shown.current) return
+          shown.current = request
           loaded.current = true
           setData(next)
           setLoadError(null)
           setLoading(false)
         },
         (err: unknown) => {
-          if (request !== latest.current) return
+          if (request < shown.current) return
           // Nobody asked for a background load, so a failed one keeps the last good screen.
           if (!background || !loaded.current) setLoadError(message(err))
           setLoading(false)
@@ -60,6 +63,8 @@ export function useStoreData<T>(
     const stopSync = store.subscribe?.(reloadSoon)
     const stopFocus = onAppFocus(reloadSoon)
     return () => {
+      // Loads from a store no longer in use are dropped.
+      shown.current = ++started.current
       clearTimeout(timer)
       stopSync?.()
       stopFocus()
