@@ -34,6 +34,12 @@ export function notYetListed(items: ShoppingItemInput[], list: ShoppingItem[]) {
   return items.filter((item) => !listed.has(sameItemKey(item)))
 }
 
+/** One-offs still to buy that are exactly these items, such as ones added before their recipe was saved. */
+export function matchingOneOffs(items: ShoppingItemInput[], list: ShoppingItem[]): ShoppingItem[] {
+  const wanted = new Set(items.map((i) => `${sameItemKey({ ...i, recipeId: null })}|${i.amount}`))
+  return list.filter((i) => i.checkedAt === null && wanted.has(`${sameItemKey(i)}|${i.amount}`))
+}
+
 /** "Added 2 items to the shopping list.", or that they were all there already. */
 export function addedText(count: number): string {
   if (count === 0) return 'Those items are already on the shopping list.'

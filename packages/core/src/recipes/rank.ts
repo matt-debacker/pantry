@@ -21,11 +21,8 @@ export const RANKING = {
   minCoverage: 0.5,
 }
 
-export interface RankedRecipe {
-  recipe: Recipe
-  /** The parts added up: coverage + expiry - recentCook - lowRating. */
-  score: number
-  parts: { coverage: number; expiry: number; recentCook: number; lowRating: number }
+/** What cooking a recipe would use up, and what there is to buy for it. */
+export interface StockPlan {
   lines: PlanLine[]
   /** Names of the expired or soon to expire items it uses, soonest first. */
   usesUp: string[]
@@ -34,13 +31,23 @@ export interface RankedRecipe {
   mayWork: string[]
 }
 
-export interface RankingInput {
-  recipes: Recipe[]
+export interface RankedRecipe extends StockPlan {
+  recipe: Recipe
+  /** The parts added up: coverage + expiry - recentCook - lowRating. */
+  score: number
+  parts: { coverage: number; expiry: number; recentCook: number; lowRating: number }
+}
+
+export interface StockInput {
   stocked: StockedBatch[]
   units: Unit[]
   matches: IngredientMatch[]
-  cooks: Cook[]
   today?: Date
+}
+
+export interface RankingInput extends StockInput {
+  recipes: Recipe[]
+  cooks: Cook[]
 }
 
 /** The share of a recipe's ingredients in stock, 0 to 1. A short one counts for the part there is. */
@@ -82,6 +89,22 @@ function expiringUsed(
   return [...new Map(used.map((b) => [b.productId, b.product.name])).values()]
 }
 
+/** Checks a recipe, saved or not, against what's in stock. */
+export function planStock(
+  recipe: Recipe,
+  { stocked, units, matches, today = new Date() }: StockInput,
+): StockPlan {
+  const lines = planCook(recipe, stocked, units, matches)
+  return {
+    lines,
+    usesUp: expiringUsed(lines, stocked, units, today),
+    toBuy: plannedPurchases(recipe, lines),
+    mayWork: lines.flatMap(({ similar, ingredient }) =>
+      similar ? [`${similar} may work for ${ingredient.name}`] : [],
+    ),
+  }
+}
+
 function recentCookPenalty(cooks: Cook[], today: Date): number {
   if (cooks.length === 0) return 0
   const daysAgo = Math.min(...cooks.map((c) => Math.max(0, -daysUntil(c.cookedOn, today))))
@@ -110,21 +133,16 @@ export function rankRecipes({
 }: RankingInput): RankedRecipe[] {
   return recipes
     .map((recipe): RankedRecipe => {
-      const lines = planCook(recipe, stocked, units, matches)
-      const usesUp = expiringUsed(lines, stocked, units, today)
+      const plan = planStock(recipe, { stocked, units, matches, today })
       const mine = cooks.filter((c) => c.recipeId === recipe.id)
       const parts = {
-        coverage: coverageOf(lines),
-        expiry: RANKING.expiringItem * usesUp.length,
+        coverage: coverageOf(plan.lines),
+        expiry: RANKING.expiringItem * plan.usesUp.length,
         recentCook: recentCookPenalty(mine, today),
         lowRating: lowRatingPenalty(mine),
       }
       const score = parts.coverage + parts.expiry - parts.recentCook - parts.lowRating
-      const mayWork = lines.flatMap(({ similar, ingredient }) =>
-        similar ? [`${similar} may work for ${ingredient.name}`] : [],
-      )
-      const toBuy = plannedPurchases(recipe, lines)
-      return { recipe, score, parts, lines, usesUp, toBuy, mayWork }
+      return { recipe, score, parts, ...plan }
     })
     .filter((r) => r.usesUp.length > 0 || r.parts.coverage >= RANKING.minCoverage)
     .sort(
@@ -144,7 +162,7 @@ function nameList(names: string[]): string {
 }
 
 /** One line on why a recipe is suggested: "Uses up Spinach and Yoghurt, need to buy feta". */
-export function rankReason({ usesUp, toBuy, mayWork, lines }: RankedRecipe): string {
+export function rankReason({ usesUp, toBuy, mayWork, lines }: StockPlan): string {
   const names = [...new Set(toBuy.map((item) => item.name))]
   const checkAmounts = lines.some((line) => line.flag === 'unconvertible')
   const parts = [
