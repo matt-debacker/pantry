@@ -35,7 +35,7 @@ describe('push service worker', () => {
     await fire(listeners.push, { data })
     expect(self.registration.showNotification).toHaveBeenCalledWith('Shelf To Table: 1 expired', {
       body: 'Expired: Milk',
-      icon: '/favicon.svg',
+      icon: '/pwa-192.png',
       tag: 'expiry-digest',
       data: { url: 'https://pantry.example/' },
     })
