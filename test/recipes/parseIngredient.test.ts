@@ -26,7 +26,37 @@ describe('parseIngredientLine', () => {
   })
 
   it('reads a plain count with no unit', () => {
-    expect(parse('2 large eggs')).toEqual({ amount: 2, unit: null, name: 'large eggs', note: null })
+    expect(parse('2 eggs')).toEqual({ amount: 2, unit: null, name: 'eggs', note: null })
+  })
+
+  it.each([
+    ['2 Large Eggs', 2, null, 'Eggs', 'Large'],
+    ['2 Tablespoons Grated Parmesan', 2, 'tbsp', 'Parmesan', 'Grated'],
+    ['3/4 cup chopped fresh basil, divided', 0.75, 'cups', 'fresh basil', 'chopped, divided'],
+    ['1 small red onion', 1, null, 'red onion', 'small'],
+    ['2 boneless, skinless chicken breasts', 2, null, 'chicken breasts', 'boneless, skinless'],
+    ['2 cups peeled and finely diced carrots', 2, 'cups', 'carrots', 'peeled and finely diced'],
+    ['1/2 cup unsalted melted butter', 0.5, 'cups', 'unsalted butter', 'melted'],
+    ['1 cup (240 ml) warm milk', 1, 'cups', 'milk', '240 ml, warm'],
+    ['Freshly ground black pepper', null, null, 'black pepper', 'Freshly ground'],
+    ['3 large cloves garlic, minced', 3, 'cloves', 'garlic', 'large, minced'],
+    ['1 heaping cup flour', 1, 'cups', 'flour', 'heaping'],
+  ])(
+    'moves how it is cut, sized or prepared in %j to the note',
+    (line, amount, unit, name, note) => {
+      expect(parse(line)).toEqual({ amount, unit, name, note })
+    },
+  )
+
+  it.each([
+    ['1 lb ground beef', 'ground beef'],
+    ['1 tsp dried oregano', 'dried oregano'],
+    ['1/2 tsp crushed red pepper', 'crushed red pepper'],
+    ['2 cups fresh spinach', 'fresh spinach'],
+    ['1 can diced tomatoes', 'diced tomatoes'],
+    ['2 large', 'large'],
+  ])('keeps words in %j that say what to buy', (line, name) => {
+    expect(parse(line)).toMatchObject({ name, note: null })
   })
 
   it('reads a line with no amount, splitting off a note', () => {

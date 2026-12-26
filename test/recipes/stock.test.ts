@@ -1,6 +1,11 @@
 import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
 import type { StockedBatch } from '@shelftotable/core/inventory/types'
-import { checkRecipe, missingItems, nameMatches } from '@shelftotable/core/recipes/stock'
+import {
+  batchesNamed,
+  checkRecipe,
+  missingItems,
+  nameMatches,
+} from '@shelftotable/core/recipes/stock'
 import type { Ingredient, Recipe } from '@shelftotable/core/recipes/types'
 
 const batch = (name: string, quantity: number, unit: string): StockedBatch => ({
@@ -59,7 +64,54 @@ describe('nameMatches', () => {
   })
 })
 
+describe('batchesNamed', () => {
+  const found = (ingredient: string, ...products: string[]) =>
+    batchesNamed(
+      ingredient,
+      products.map((p) => batch(p, 1, 'count')),
+    ).map((b) => b.product.name)
+
+  it.each([
+    ['large eggs', 'Eggs'],
+    ['ripe tomatoes', 'Tomatoes'],
+    ['chopped fresh basil', 'Fresh basil'],
+    ['chopped fresh basil', 'Basil'],
+    ['small red onion', 'Red onion'],
+    ['shredded mozzarella', 'Mozzarella cheese'],
+    ['grated parmesan', 'Parmesan cheese'],
+    ['Freshly ground pepper', 'Black pepper'],
+    ['tomatoes', 'Tomatoes, diced'],
+  ])('looks past modifiers: %s finds %s', (ingredient, product) => {
+    expect(found(ingredient, product)).toEqual([product])
+  })
+
+  it.each([
+    ['chopped fresh basil', 'Dried basil'],
+    ['heavy cream', 'Cream cheese'],
+    ['cream cheese', 'Heavy cream'],
+    ['ground beef', 'Beef broth'],
+    ['crushed red pepper', 'Red pepper'],
+    ['small red onion', 'Yellow onion'],
+  ])('still tells %s from %s', (ingredient, product) => {
+    expect(found(ingredient, product)).toEqual([])
+  })
+
+  it('takes the product with every word when there is one', () => {
+    expect(found('diced tomatoes', 'Tomatoes', 'Diced tomatoes')).toEqual(['Diced tomatoes'])
+  })
+})
+
 describe('checkRecipe', () => {
+  it('sets aside what a loosely matched line uses', () => {
+    const [first, second] = checkRecipe(
+      recipe([item('large eggs', 2), item('eggs, beaten', 2)]),
+      [batch('Egg', 3, 'count')],
+      BUILT_IN_UNITS,
+    )
+    expect(first).toMatchObject({ status: 'enough', have: 3 })
+    expect(second).toMatchObject({ status: 'some', have: 1 })
+  })
+
   const stock = [
     batch('All-purpose flour', 1, 'kg'),
     batch('All-purpose flour', 200, 'g'),
