@@ -7,13 +7,16 @@ import {
   groupByProduct,
   describeAmount,
   loadFilters,
+  loadUseSoonOpen,
   matchesQuery,
   locationCounts,
   rowAmount,
   saveFilters,
+  saveUseSoonOpen,
   sortRows,
   toSections,
   urgentRows,
+  urgentSummary,
 } from '../../src/inventory/pantryView'
 import type { Location, PackContents, StockedBatch } from '@shelftotable/core/inventory/types'
 
@@ -190,6 +193,8 @@ describe('blocked storage', () => {
     })
     expect(loadFilters()).toEqual(DEFAULT_FILTERS)
     expect(() => saveFilters(DEFAULT_FILTERS)).not.toThrow()
+    expect(loadUseSoonOpen()).toBe(false)
+    expect(() => saveUseSoonOpen(true)).not.toThrow()
     vi.restoreAllMocks()
   })
 })
@@ -211,5 +216,19 @@ describe('urgentRows', () => {
     expect(rows.map((r) => r.name)).toEqual(['Old', 'Milk', 'Edge'])
     // Only the urgent batch of a product that is stored in two places counts.
     expect(rows[1].locations).toEqual(['fridge'])
+  })
+})
+
+describe('urgentSummary', () => {
+  const today = new Date(2026, 11, 6)
+  const old = batch('Old', 1, 'count', { expiryDate: '2026-12-01' })
+  const edge = batch('Edge', 1, 'count', { expiryDate: '2026-12-09' })
+  const milk = batch('Milk', 1, 'L', { expiryDate: '2026-12-06' })
+  const summary = (items: StockedBatch[]) => urgentSummary(urgentRows(items, today), today)
+
+  it('counts expired and expiring products, leaving out a zero', () => {
+    expect(summary([old, edge, milk])).toBe('1 expired, 2 expiring')
+    expect(summary([old])).toBe('1 expired')
+    expect(summary([edge, milk])).toBe('2 expiring')
   })
 })
