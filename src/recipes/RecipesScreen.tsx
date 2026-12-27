@@ -7,7 +7,7 @@ import type { RecipeIdea } from '@shelftotable/core/recipes/ideas'
 import { ImportLinkForm } from './ImportLinkForm'
 import { monogram, stockSummary, tintFor } from '@shelftotable/core/recipes/look'
 import { NewIdeas } from './NewIdeas'
-import { RecipeForm } from './RecipeForm'
+import { RecipeForm, type UnsavedRecipe } from './RecipeForm'
 import { RecipeView } from './RecipeView'
 import { WhatToCook } from './WhatToCook'
 import { rankRecipes } from '@shelftotable/core/recipes/rank'
@@ -29,6 +29,7 @@ export function RecipesScreen({
   request,
   importRecipe,
   ideas,
+  onUnsaved,
 }: {
   /** A pick from the Add sheet: open the new recipe form or the link import. */
   request?: AddRequest | null
@@ -36,6 +37,8 @@ export function RecipesScreen({
   importRecipe?: (url: string, units: Unit[]) => Promise<ImportResult>
   /** New recipes from Claude. */
   ideas: RecipeIdeas
+  /** Told whether the open form holds a recipe that would be lost by closing this screen. */
+  onUnsaved?: (unsaved: UnsavedRecipe | null) => void
 }) {
   const { recipes, inventory: stocked } = useHouseholdData()
   const [view, setView] = useState<View>(() => viewFor(request) ?? { name: 'list' })
@@ -119,6 +122,7 @@ export function RecipesScreen({
           initial={editing}
           imported={imported}
           idea={idea?.recipe}
+          onUnsaved={onUnsaved}
           onSubmit={async (input) => {
             const saved = await recipes.saveRecipe(editing?.id ?? null, input, idea?.toBuy)
             if (saved && idea) ideas.remove(idea.id)
