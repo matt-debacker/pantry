@@ -1,0 +1,68 @@
+import { useCallback, useEffect, useState } from 'react'
+import type {
+  AppNotification,
+  NotificationsClient,
+} from '@shelftotable/core/notifications/notificationsClient'
+import { onAppFocus } from '../household/onAppFocus'
+import { errorText } from '../lib/errorText'
+import { platform } from '../platform'
+
+/**
+ * The member's notifications and whether their screen is open. They load at the start, whenever
+ * the app comes back into view, and when the screen opens, which a tapped push also does.
+ * Without a client (nobody signed in) there are none.
+ */
+export function useNotifications(client: NotificationsClient | undefined) {
+  /** Null until the first load. */
+  const [notifications, setNotifications] = useState<AppNotification[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [isOpen, setIsOpen] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  const reload = useCallback(() => {
+    setError(null)
+    setAttempt((n) => n + 1)
+  }, [])
+  const open = useCallback(() => {
+    setIsOpen(true)
+    reload()
+  }, [reload])
+  const close = useCallback(() => setIsOpen(false), [])
+
+  useEffect(() => {
+    let active = true
+    client?.list().then(
+      (list) => active && setNotifications(list),
+      (err: unknown) => active && setError(errorText(err, 'Could not load your notifications')),
+    )
+    return () => {
+      active = false
+    }
+  }, [client, attempt])
+
+  useEffect(() => onAppFocus(reload), [reload])
+  useEffect(() => (client ? platform.nativePush?.onTap(open) : undefined), [client, open])
+
+  useEffect(() => {
+    const unread = (notifications ?? []).filter((n) => !n.read).map((n) => n.id)
+    if (!client || !isOpen || unread.length === 0) return
+    client.markRead(unread).then(
+      () =>
+        setNotifications(
+          (list) => list && list.map((n) => (unread.includes(n.id) ? { ...n, read: true } : n)),
+        ),
+      // They stay unread, and are marked again next time the screen opens.
+      () => {},
+    )
+  }, [client, isOpen, notifications])
+
+  return {
+    notifications,
+    unreadCount: (notifications ?? []).filter((n) => !n.read).length,
+    error,
+    isOpen,
+    open,
+    close,
+    reload,
+  }
+}

@@ -25,6 +25,8 @@ export interface DigestClient {
   savePushSubscription(subscription: BrowserPushSubscription): Promise<void>
   /** Remembers this phone (the iOS app's push token) for the digest, taking it over from anyone else who used it. */
   saveDeviceToken(token: string): Promise<void>
+  /** Stops the digest on this phone. The member's other phones keep getting it. */
+  removeDeviceToken(token: string): Promise<void>
 }
 
 export function supabaseDigestClient(client: SupabaseClient): DigestClient {
@@ -49,6 +51,9 @@ export function supabaseDigestClient(client: SupabaseClient): DigestClient {
     },
     async saveDeviceToken(token) {
       unwrap(await client.rpc('save_device_token', { token }))
+    },
+    async removeDeviceToken(token) {
+      unwrap(await client.from('device_tokens').delete().eq('token', token))
     },
   }
 }

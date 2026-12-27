@@ -19,7 +19,7 @@ import { HouseholdScreen } from './household/HouseholdScreen'
 import { supabaseHouseholdSettingsClient } from '@shelftotable/core/household/householdSettingsClient'
 import { supabaseInviteClient } from '@shelftotable/core/household/inviteClient'
 import { DigestSettingsSection } from './digest/DigestSettingsSection'
-import { registerPhoneIfDigestIsOn } from './digest/registerPhone'
+import { forgetPhone, registerPhoneIfDigestIsOn, silencePhone } from './digest/registerPhone'
 import { supabaseDigestClient } from '@shelftotable/core/digest/digestClient'
 import { JoinInviteScreen } from './household/JoinInviteScreen'
 import {
@@ -41,6 +41,9 @@ import type { UnsavedRecipe } from './recipes/RecipeForm'
 import { RecipesScreen } from './recipes/RecipesScreen'
 import { LocalRecipeStore, type RecipeStore } from '@shelftotable/core/recipes/store'
 import { SupabaseRecipeStore } from '@shelftotable/core/recipes/supabaseStore'
+import { supabaseNotificationsClient } from '@shelftotable/core/notifications/notificationsClient'
+import { NotificationsBell, NotificationsScreen } from './notifications/NotificationsScreen'
+import { useNotifications } from './notifications/useNotifications'
 import { ShoppingScreen } from './shopping/ShoppingScreen'
 import { ErrorMessage } from './ui/ErrorMessage'
 
@@ -73,6 +76,7 @@ function MainScreens({
   )
   // Here rather than on the Recipes tab, so ideas are still there after a look at another tab.
   const ideas = useRecipeIdeas(suggest)
+  const notices = useNotifications(householdId ? notificationsClient : undefined)
   const closeSheet = useCallback(() => setAdding(false), [])
   // A failed change is about the tab it was made on.
   const goTo = (next: Tab) => {
@@ -101,8 +105,11 @@ function MainScreens({
   return (
     <>
       <header className="screen-header">
-        <h1>{TITLES[shown]}</h1>
-        {subtitle}
+        <div>
+          <h1>{TITLES[shown]}</h1>
+          {subtitle}
+        </div>
+        {householdId && <NotificationsBell unread={notices.unreadCount} onOpen={notices.open} />}
       </header>
       {shown === 'pantry' && <InventoryScreen request={request} />}
       {(shown === 'recipes' || unsaved) && (
@@ -128,11 +135,21 @@ function MainScreens({
         onAdd={() => setAdding(true)}
       />
       {adding && <AddSheet tab={shown} onPick={pick} onClose={closeSheet} />}
+      {notices.isOpen && (
+        <NotificationsScreen
+          notifications={notices.notifications}
+          units={inventory.reference?.units ?? []}
+          error={notices.error}
+          onRetry={notices.reload}
+          onClose={notices.close}
+        />
+      )}
     </>
   )
 }
 
 const client = supabase
+const notificationsClient = client ? supabaseNotificationsClient(client) : undefined
 /** Recipe import from a link, which needs the Supabase Edge Function. */
 const importRecipe = client
   ? (url: string, units: Unit[]) => importRecipeFromLink(client, url, units)
@@ -236,6 +253,11 @@ export default function App({
     // The digest's settings say what went wrong, so a failure needn't interrupt here.
     if (digest && userId) void registerPhoneIfDigestIsOn(digest).catch(() => {})
   }, [digest, userId])
+  // However the session ended: signed out here or elsewhere, expired, or the account deleted.
+  const signedOut = !store && sessionCheck === 'done' && !userId
+  useEffect(() => {
+    if (signedOut) void silencePhone()
+  }, [signedOut])
   const invites = useMemo(
     () => (supabase && userId ? supabaseInviteClient(supabase) : null),
     [userId],
@@ -283,7 +305,8 @@ export default function App({
           clearPendingInvite()
           setPendingInvite(null)
           setLinkError(null)
-          void auth.signOut()
+          // Taking the phone off the account needs the session, so it comes first.
+          void (digest ? forgetPhone(digest) : Promise.resolve()).then(() => auth.signOut())
         }}
       >
         Sign out
