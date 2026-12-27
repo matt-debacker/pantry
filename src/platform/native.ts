@@ -54,7 +54,7 @@ export const nativePlatform: Platform = {
       const permission = await PushNotifications.requestPermissions()
       if (permission.receive !== 'granted') {
         throw new Error(
-          'Notifications are blocked for Shelf To Table. Allow them in Settings, then try again.',
+          'Notifications are blocked for Shelf To Table. Allow them in your iPhone’s Settings, under Notifications, then try again.',
         )
       }
       return new Promise<string>((resolve, reject) => {
@@ -70,9 +70,6 @@ export const nativePlatform: Platform = {
         }
         void PushNotifications.register()
       })
-    },
-    async isEnabled() {
-      return (await PushNotifications.checkPermissions()).receive === 'granted'
     },
   },
 }

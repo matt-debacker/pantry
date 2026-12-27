@@ -82,12 +82,3 @@ export async function subscribeThisBrowser(
   if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error('The browser gave no push address')
   return { endpoint, p256dh: keys.p256dh, auth: keys.auth }
 }
-
-/** Whether this browser already shows Shelf To Table's notifications. */
-export async function isThisBrowserSubscribed(): Promise<boolean> {
-  if (platform.nativePush) return platform.nativePush.isEnabled()
-  if (!('Notification' in window) || !('serviceWorker' in navigator)) return false
-  if (Notification.permission !== 'granted') return false
-  const registration = await navigator.serviceWorker.getRegistration()
-  return Boolean(await registration?.pushManager.getSubscription())
-}
