@@ -72,9 +72,7 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
     .filter(({ results }) => results.some(({ result }) => result === 'failed'))
     .filter(({ results }) => !results.some(({ result }) => result === 'sent'))
     .map(({ digest }) => digest)
-  const gone = results
-    .filter(({ result }) => result === 'gone')
-    .map(({ target }) => target.token)
+  const gone = results.filter(({ result }) => result === 'gone').map(({ target }) => target.token)
 
   // Cleanup and retries are independent: one failing doesn't stop the other,
   // and the run still reports the failure.
