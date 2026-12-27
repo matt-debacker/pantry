@@ -116,7 +116,8 @@ export function availableCategories(items: StockedBatch[], location: Location | 
 }
 
 export interface Section {
-  category: string
+  /** The category these rows share, or null when the section is the whole list. */
+  category: string | null
   rows: ProductRow[]
 }
 
@@ -135,6 +136,20 @@ export function toSections(rows: ProductRow[], categoryOrder: string[]): Section
   return [...byCategory.entries()]
     .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
     .map(([category, list]) => ({ category, rows: list }))
+}
+
+/**
+ * The sorted list as the screen shows it. By name, it's split into categories. By expiry, it's
+ * one section, as splitting it would put an expired item below fresher ones in another category.
+ */
+export function listSections(
+  rows: ProductRow[],
+  sort: SortKey,
+  categoryOrder: string[],
+): Section[] {
+  const sorted = sortRows(rows, sort)
+  if (sort === 'name') return toSections(sorted, categoryOrder)
+  return sorted.length > 0 ? [{ category: null, rows: sorted }] : []
 }
 
 /** "1 box (50 bags)": an amount, and what a pack of it holds when the unit is the pack. */

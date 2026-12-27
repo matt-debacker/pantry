@@ -8,6 +8,7 @@ import {
   availableCategories,
   DEFAULT_FILTERS,
   groupByProduct,
+  listSections,
   loadFilters,
   loadUseSoonOpen,
   locationCounts,
@@ -15,11 +16,10 @@ import {
   rowAmount,
   saveFilters,
   saveUseSoonOpen,
-  sortRows,
-  toSections,
   urgentRows,
   urgentSummary,
   type Filters,
+  type Section,
 } from './pantryView'
 import {
   LOCATION_LABELS,
@@ -69,6 +69,8 @@ export function BatchList({
 
   const soon = useMemo(() => urgentRows(items), [items])
   const labelOf = (code: string) => categoryLabels[code] ?? code
+  const titleOf = ({ category }: Section) =>
+    category === null ? 'Soonest expiry' : labelOf(category)
   const counts = useMemo(() => locationCounts(items), [items])
   const categories = useMemo(() => {
     const present = new Set(availableCategories(items, filters.location))
@@ -88,7 +90,7 @@ export function BatchList({
         (category === 'all' || item.product.category === category) &&
         matchesQuery(item, query),
     )
-    return toSections(sortRows(groupByProduct(shown), filters.sort), Object.keys(categoryLabels))
+    return listSections(groupByProduct(shown), filters.sort, Object.keys(categoryLabels))
   }, [items, filters.location, filters.sort, category, query, categoryLabels])
 
   const update = (change: Partial<Filters>) =>
@@ -201,12 +203,12 @@ export function BatchList({
       ) : (
         sections.map((section) => (
           <section
-            key={section.category}
+            key={section.category ?? 'all'}
             className="category"
-            aria-label={labelOf(section.category)}
+            aria-label={titleOf(section)}
           >
             <h3 className="overline">
-              {labelOf(section.category)} · {section.rows.length}
+              {titleOf(section)} · {section.rows.length}
             </h3>
             <ul className="groups">
               {section.rows.map((row) => {
