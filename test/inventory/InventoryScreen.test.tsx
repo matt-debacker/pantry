@@ -137,6 +137,31 @@ describe('InventoryScreen', () => {
       expect(category).toHaveValue('frozen')
       expect(expiry).toHaveValue('2031-05-01')
     })
+
+    it('stay as saved when editing an item, even one saved as Other', async () => {
+      const { user } = await setup([
+        { ...rice, name: 'Chicken breast', category: 'other', expiryDate: null },
+      ])
+      const batch = await openBatch(user, 'Chicken breast, 2 kg')
+      await user.click(within(batch).getByRole('button', { name: /^Edit/ }))
+      const form = within(screen.getByRole('form', { name: 'Edit Chicken breast' }))
+      expect(form.getByLabelText('Category')).toHaveValue('other')
+      expect(form.getByLabelText('Expiry date')).toHaveValue('')
+    })
+
+    it('follow the item a batch is renamed to, so that item keeps its category', async () => {
+      const { store, user } = await setup([rice, milk])
+      const batch = await openBatch(user, 'Rice, 2 kg')
+      await user.click(within(batch).getByRole('button', { name: /^Edit/ }))
+      const form = within(screen.getByRole('form', { name: 'Edit Rice' }))
+      await user.clear(form.getByLabelText('Name'))
+      await user.type(form.getByLabelText('Name'), 'Milk')
+      expect(form.getByLabelText('Category')).toHaveValue('dairy')
+      await user.click(form.getByRole('button', { name: 'Save changes' }))
+      await screen.findAllByText('2 batches')
+      const products = await store.listProducts()
+      expect(products.find((p) => p.name === 'Milk')?.category).toBe('dairy')
+    })
   })
 
   it('shows separate batches of the same product together', async () => {
@@ -346,8 +371,12 @@ describe('InventoryScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('holds'), '0')
+    await user.selectOptions(within(form).getByLabelText('Category'), 'snacks')
     await user.type(within(form).getByLabelText('Name'), 'Coffee')
     expect(within(form).getByLabelText('holds')).toHaveValue(10)
+    // Its category is read-only too, even after picking another one.
+    expect(within(form).getByLabelText('Category')).toHaveValue('beverages')
+    expect(within(form).getByLabelText('Category')).toBeDisabled()
     expect(within(form).getByLabelText('holds')).toBeDisabled()
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     expect(await screen.findByText(/^Coffee$/)).toBeInTheDocument()
