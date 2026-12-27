@@ -105,19 +105,19 @@ export function DigestSettingsSection({ client }: { client: DigestClient }) {
         One notification a day when food has expired or expires in the next 3 days. Tap it, or the
         bell at the top, for the list. Nothing is sent on days with nothing to report.
       </p>
-      <label className="digest-toggle">
-        <input
-          type="checkbox"
-          checked={settings.enabled}
-          disabled={busy}
-          onChange={(event) => void save({ enabled: event.target.checked })}
-        />
-        Send me a daily digest
-      </label>
-      {settings.enabled && (
-        <label className="digest-time">
-          Time
+      <div className="digest-row">
+        <label className="digest-toggle">
+          <input
+            type="checkbox"
+            checked={settings.enabled}
+            disabled={busy}
+            onChange={(event) => void save({ enabled: event.target.checked })}
+          />
+          Send me a daily digest
+        </label>
+        {settings.enabled && (
           <select
+            aria-label="Digest time"
             value={settings.sendHour}
             disabled={busy}
             onChange={(event) => void save({ sendHour: Number(event.target.value) })}
@@ -128,8 +128,8 @@ export function DigestSettingsSection({ client }: { client: DigestClient }) {
               </option>
             ))}
           </select>
-        </label>
-      )}
+        )}
+      </div>
       <ErrorMessage>{phoneError}</ErrorMessage>
       <ErrorMessage>{error}</ErrorMessage>
       {status && <p role="status">{status}</p>}

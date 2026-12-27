@@ -86,7 +86,7 @@ describe('DigestSettingsSection in the iOS app', () => {
     vi.mocked(client.save).mockRejectedValue(new Error('Network down'))
     render(<DigestSettingsSection client={client} />)
     await screen.findByText(/blocked/)
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Time' }), '18')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Digest time' }), '18')
     expect(await screen.findByText(/Network down/)).toBeInTheDocument()
     expect(screen.getByText(/blocked/)).toBeInTheDocument()
   })

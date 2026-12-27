@@ -29,16 +29,16 @@ describe('DigestSettingsSection in a browser', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       /^Your digest arrives around 8.AM, on days something is expiring\.$/,
     )
-    expect(screen.getByRole('combobox', { name: 'Time' })).toHaveValue('8')
+    expect(screen.getByRole('combobox', { name: 'Digest time' })).toHaveValue('8')
   })
 
   it('changes the hour and turns the digest off', async () => {
     const { client, user } = setup(fakeClient({ enabled: true, sendHour: 8, timeZone: 'UTC' }))
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Time' }), '18')
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Digest time' }), '18')
     expect(client.save).toHaveBeenLastCalledWith({ enabled: true, sendHour: 18, timeZone: zone })
     await user.click(screen.getByRole('checkbox', { name: 'Send me a daily digest' }))
     expect(client.save).toHaveBeenLastCalledWith({ enabled: false, sendHour: 18, timeZone: zone })
-    expect(screen.queryByRole('combobox', { name: 'Time' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Digest time' })).not.toBeInTheDocument()
   })
 
   it('keeps the digest off when saving fails', async () => {

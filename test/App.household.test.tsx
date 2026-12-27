@@ -123,4 +123,18 @@ describe('App household screen', () => {
     expect(screen.getByText('alex@example.com')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument()
   })
+
+  it('puts "Delete account" right after "Leave household", below Sign out', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Household' }))
+    await screen.findByText('Alex (you)')
+    const names = screen.getAllByRole('button').map((button) => button.textContent)
+    const signOut = names.indexOf('Sign out')
+    expect(names.slice(signOut, signOut + 3)).toEqual([
+      'Sign out',
+      'Leave household',
+      'Delete account',
+    ])
+  })
 })

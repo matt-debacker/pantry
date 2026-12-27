@@ -416,20 +416,18 @@ export default function App({
                   subtitle={<p className="household-name">{household.name}</p>}
                   household={
                     settings && userId ? (
-                      <>
-                        <HouseholdScreen
-                          household={household}
-                          userId={userId}
-                          client={settings}
-                          onLeft={refresh}
-                          onRenamed={refresh}
-                        >
-                          <StaplesSection />
-                          {digest && <DigestSettingsSection client={digest} />}
-                        </HouseholdScreen>
+                      <HouseholdScreen
+                        household={household}
+                        userId={userId}
+                        client={settings}
+                        onLeft={refresh}
+                        onRenamed={refresh}
+                        besideLeave={deleteAccount(household)}
+                      >
+                        <StaplesSection />
+                        {digest && <DigestSettingsSection client={digest} />}
                         {signOut}
-                        {deleteAccount(household)}
-                      </>
+                      </HouseholdScreen>
                     ) : null
                   }
                 />
