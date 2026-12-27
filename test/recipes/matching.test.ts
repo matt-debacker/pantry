@@ -1,11 +1,13 @@
 import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
 import type { StockedBatch } from '@shelftotable/core/inventory/types'
 import {
+  checkRecipe,
   cookUses,
   evaluateLine,
   ingredientKey,
   planCook,
 } from '@shelftotable/core/recipes/matching'
+import { missingItems } from '@shelftotable/core/recipes/stock'
 import type { Ingredient, Recipe } from '@shelftotable/core/recipes/types'
 
 const units = BUILT_IN_UNITS
@@ -273,5 +275,66 @@ describe('planCook with staples', () => {
     const [picked] = planCook(salted, stock, units, [], pick, ['Salt'])
     expect(picked).toMatchObject({ staple: false, productId: 'Salt', amount: 5 })
     expect(planCook(salted, stock, units, remembered)[0]).toMatchObject({ amount: 5 })
+  })
+})
+
+describe('expired meat and fish', () => {
+  const today = new Date(2026, 11, 26)
+  const meat = (name: string, quantity: number, expiryDate: string) => {
+    const plain = batch(name, quantity, 'g', expiryDate)
+    return { ...plain, product: { ...plain.product, category: 'meat_fish' as const } }
+  }
+  const curry = recipe(item('chicken', 300, 'g'))
+  const old = meat('Chicken', 500, '2026-12-22')
+  const plan = (stocked: StockedBatch[], changes?: Parameters<typeof planCook>[4]) =>
+    planCook(curry, stocked, units, [], changes, [], today)[0]
+
+  it('is marked expired on the recipe, and bought in full', () => {
+    const stock = checkRecipe(curry, [old], units, [], [], today)
+    expect(stock).toMatchObject([
+      { status: 'expired', expiredOn: '2026-12-22', matches: ['Chicken'], have: null },
+    ])
+    expect(missingItems(curry, stock)).toMatchObject([{ name: 'chicken', amount: 300 }])
+  })
+
+  it('can still be taken off the pantry when cooking, with its date', () => {
+    const line = plan([old])
+    expect(line).toMatchObject({ productId: 'Chicken', flag: null, expiredOn: '2026-12-22' })
+    expect(cookUses([line])).toMatchObject([{ productId: 'Chicken', amount: 300 }])
+    expect(plan([old], { 0: { skip: true } }).expiredOn).toBeNull()
+  })
+
+  it('gives way to something fresh that fits', () => {
+    const stocked = [old, meat('Free range chicken', 500, '2026-12-28')]
+    expect(plan(stocked)).toMatchObject({ productId: 'Free range chicken', expiredOn: null })
+    expect(checkRecipe(curry, stocked, units, [], [], today)[0].status).toBe('enough')
+  })
+
+  it('warns when the expired batch comes off before a fresh one', () => {
+    const stocked = [meat('Chicken', 500, '2026-12-28'), old]
+    expect(plan(stocked).expiredOn).toBe('2026-12-22')
+    expect(checkRecipe(curry, stocked, units, [], [], today)[0].status).toBe('enough')
+  })
+
+  it.each([
+    ['no amount', null, null],
+    ['a unit that does not convert', 2, 'cans'],
+  ])(
+    'warns beside a fresh batch with %s, as an entered amount comes off it first',
+    (_, n, unit) => {
+      const wanted = recipe(item('chicken', n, unit))
+      const stocked = [meat('Chicken', 500, '2026-12-28'), old]
+      const entered = { 0: { override: { amount: 100, unit: 'g' } } }
+      expect(planCook(wanted, stocked, units, [], {}, [], today)[0].expiredOn).toBe('2026-12-22')
+      expect(planCook(wanted, stocked, units, [], entered, [], today)[0].expiredOn).toBe(
+        '2026-12-22',
+      )
+    },
+  )
+
+  it('leaves other expired food alone', () => {
+    const soup = batch('Chicken', 500, 'g', '2026-12-22')
+    expect(plan([soup]).expiredOn).toBeNull()
+    expect(checkRecipe(curry, [soup], units, [], [], today)[0].status).toBe('enough')
   })
 })

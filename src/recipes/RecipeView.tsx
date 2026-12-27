@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { describeExpiry } from '@shelftotable/core/inventory/dates'
 import { formatAmount } from '@shelftotable/core/inventory/reference'
 import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
 import { Icon, type IconName } from '../ui/icons'
@@ -52,18 +53,23 @@ const STATUS_ICONS: Record<StockStatus, IconName> = {
   some: 'half',
   unknown: 'half',
   similar: 'half',
+  expired: 'cross',
   missing: 'cross',
 }
 
-const STATUS_TEXT: Record<Exclude<StockStatus, 'similar'>, string> = {
+const STATUS_TEXT: Record<Exclude<StockStatus, 'similar' | 'expired'>, string> = {
   enough: 'In stock',
   some: 'Not enough',
   unknown: 'In stock, check amount',
   missing: 'Missing',
 }
 
-const statusText = ({ status, matches, staple }: IngredientStock) =>
-  staple ? 'Always have' : status === 'similar' ? `${matches[0]} may work` : STATUS_TEXT[status]
+function statusText({ status, matches, expiredOn, staple }: IngredientStock) {
+  if (staple) return 'Always have'
+  if (status === 'similar') return `${matches[0]} may work`
+  if (status === 'expired') return describeExpiry(expiredOn)
+  return STATUS_TEXT[status]
+}
 
 function ingredientText(i: Ingredient, units: Unit[]) {
   const amount =

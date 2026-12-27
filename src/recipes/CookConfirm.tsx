@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { compareByExpiry } from '@shelftotable/core/inventory/dates'
+import { compareByExpiry, describeExpiry } from '@shelftotable/core/inventory/dates'
 import { formatAmount } from '@shelftotable/core/inventory/reference'
 import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
 import {
@@ -208,6 +208,11 @@ export function CookConfirm({
                     })
                   }
                 />
+              )}
+              {line.expiredOn && (
+                <p className="expired-note">
+                  {describeExpiry(line.expiredOn)}. Skip it if you used something else.
+                </p>
               )}
               {note && <p className="hint">{note}</p>}
             </li>

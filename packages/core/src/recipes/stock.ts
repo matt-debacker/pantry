@@ -1,4 +1,5 @@
 import { roundTo3Decimals } from '../lib/round'
+import { expiryStatus } from '../inventory/dates'
 import type { StockedBatch } from '../inventory/types'
 import { takeModifiers } from './modifiers'
 import type { Ingredient, Recipe, ShoppingItemInput } from './types'
@@ -9,9 +10,10 @@ import type { Ingredient, Recipe, ShoppingItemInput } from './types'
  * - some: in stock, but less than needed
  * - unknown: in stock, but the amount can't be compared (no amount, or units that don't convert)
  * - similar: only a more general item is in stock ("Tomatoes" for beefsteak tomatoes), which may do
+ * - expired: only expired meat or fish is in stock, so it has to be bought
  * - missing: nothing in stock
  */
-export type StockStatus = 'enough' | 'some' | 'unknown' | 'similar' | 'missing'
+export type StockStatus = 'enough' | 'some' | 'unknown' | 'similar' | 'expired' | 'missing'
 
 export interface IngredientStock {
   ingredient: Ingredient
@@ -20,9 +22,19 @@ export interface IngredientStock {
   matches: string[]
   /** How much is in stock in the ingredient's unit, when it could be added up. */
   have: number | null
+  /** The date it expired, when the status is expired; else null. */
+  expiredOn: string | null
   /** On the household's list of things it always has, so its amount isn't tracked. */
   staple?: boolean
 }
+
+/** Expired meat or fish, which nobody should be told to cook. */
+export const isExpiredMeat = ({ product, expiryDate }: StockedBatch, today: Date = new Date()) =>
+  product.category === 'meat_fish' && expiryStatus(expiryDate, today) === 'expired'
+
+/** What saved recipes and new ideas can count on: everything in stock but expired meat and fish. */
+export const cookableStock = (stocked: StockedBatch[], today: Date = new Date()) =>
+  stocked.filter((batch) => batch.quantity > 0 && !isExpiredMeat(batch, today))
 
 /** Lower case, single spaces, and a simple plural trimmed ("Eggs" → "egg"). */
 export function words(text: string): string[] {
@@ -167,12 +179,12 @@ export function wholeIngredient(recipe: Recipe, ingredient: Ingredient): Shoppin
 }
 
 /**
- * What to put on the shopping list: missing ingredients in full, and the
+ * What to put on the shopping list: missing and expired ingredients in full, and the
  * shortfall of ones there's not enough of. Ones where something similar may do are left out.
  */
 export function missingItems(recipe: Recipe, stock: IngredientStock[]): ShoppingItemInput[] {
   return stock.flatMap(({ ingredient, status, have }): ShoppingItemInput[] => {
-    if (status === 'missing') return [wholeIngredient(recipe, ingredient)]
+    if (status === 'missing' || status === 'expired') return [wholeIngredient(recipe, ingredient)]
     if (status === 'some' && ingredient.amount !== null && have !== null) {
       const short = roundTo3Decimals(ingredient.amount - have)
       return [{ name: ingredient.name, amount: short, unit: ingredient.unit, recipeId: recipe.id }]

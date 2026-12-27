@@ -4,6 +4,8 @@ import { unitFactor } from '../inventory/reference'
 import type { StockedBatch, Unit } from '../inventory/types'
 import {
   batchesNamed,
+  cookableStock,
+  isExpiredMeat,
   isStaple,
   isWater,
   missingItems,
@@ -69,6 +71,8 @@ export interface PlanLine {
   similar: string | null
   /** Something the household always has, so nothing is subtracted (unless the person picks a product). */
   staple: boolean
+  /** The earliest date of the expired meat or fish this line would use; null when there is none. */
+  expiredOn: string | null
   skipped: boolean
 }
 
@@ -141,7 +145,8 @@ function nameCandidates(name: string, inStock: StockedBatch[]): Candidate[] {
 /**
  * Plans what cooking a recipe takes out of stock, one line per ingredient.
  * Each ingredient gets the household's remembered product if it's still in
- * stock, otherwise the closest name match. `changes` (by ingredient index) holds
+ * stock, otherwise the closest name match. Expired meat and fish are suggested only when nothing
+ * else fits, as they may still need taking off the pantry. `changes` (by ingredient index) holds
  * the person's swaps, skips and overrides. Lines are planned in order against
  * what earlier lines leave, so flour listed twice needs both amounts. `staples` names what the
  * household always has, which counts as in stock and isn't taken off.
@@ -153,11 +158,13 @@ export function planCook(
   remembered: Map<string, string> | IngredientMatch[],
   changes: Record<number, LineChange | undefined> = {},
   staples: string[] = [],
+  today: Date = new Date(),
 ): PlanLine[] {
   const memory = Array.isArray(remembered)
     ? new Map(remembered.map((m) => [m.ingredientKey, m.productId]))
     : remembered
   const inStock = stocked.filter((b) => b.quantity > 0)
+  const cookable = cookableStock(stocked, today)
   const left = new Map(stocked.map((b) => [b.id, b.quantity]))
 
   return recipe.ingredients.map((ingredient, index) => {
@@ -166,11 +173,14 @@ export function planCook(
     // Water comes from the tap, so it needs no product unless the person picks one.
     const water = isWater(ingredient.name)
     const always = isStaple(ingredient.name, staples)
-    const byName = water || always ? [] : nameCandidates(ingredient.name, inStock)
-    // One remembered from before it was a staple would still be taken off.
-    const memorized = always
-      ? undefined
-      : inStock.find((b) => b.productId === memory.get(key))?.product
+    const fits = (batches: StockedBatch[]) => ({
+      byName: water || always ? [] : nameCandidates(ingredient.name, batches),
+      // One remembered from before it was a staple would still be taken off.
+      memorized: always ? undefined : batches.find((b) => b.productId === memory.get(key))?.product,
+    })
+    let found = fits(cookable)
+    if (!found.memorized && found.byName.length === 0) found = fits(inStock)
+    const { byName, memorized } = found
     const candidates = memorized
       ? [
           { productId: memorized.id, name: memorized.name },
@@ -196,13 +206,16 @@ export function planCook(
     if (similar) flag = 'similar'
     else if (staple || (water && productId === null)) flag = null
 
+    // Without an amount that converts, one can still be entered, and it comes off the soonest-expiring
+    // batch first. So an expired batch counts even beside a fresh one.
+    let used = skipped ? [] : available.filter((b) => b.productId === productId && b.quantity > 0)
     // Set aside what this line takes, so later lines see the rest.
     if (result.amount !== null && result.unit !== null) {
-      const mine = available.filter((b) => b.productId === productId && b.quantity > 0)
-      for (const c of planProductUse(mine, result.amount, result.unit, units)) {
-        left.set(c.batch.id, c.left)
-      }
+      const taken = planProductUse(used, result.amount, result.unit, units)
+      for (const c of taken) left.set(c.batch.id, c.left)
+      used = taken.map((c) => c.batch)
     }
+    const expired = used.filter((b) => isExpiredMeat(b, today))
     return {
       ingredient,
       key,
@@ -214,6 +227,7 @@ export function planCook(
       flag,
       similar,
       staple,
+      expiredOn: expired.length > 0 ? soonest(expired) : null,
       skipped,
     }
   })
@@ -248,8 +262,17 @@ const FLAG_STATUS: Record<LineFlag, StockStatus> = {
 /** A plan line as the recipe screens show it. */
 function lineStock(line: PlanLine): IngredientStock {
   const { ingredient, flag, similar, productId, candidates } = line
-  if (isWater(ingredient.name)) return { ingredient, status: 'enough', matches: [], have: null }
-  if (line.staple) return { ingredient, status: 'enough', matches: [], have: null, staple: true }
+  if (isWater(ingredient.name))
+    return { ingredient, status: 'enough', matches: [], have: null, expiredOn: null }
+  if (line.staple)
+    return {
+      ingredient,
+      status: 'enough',
+      matches: [],
+      have: null,
+      expiredOn: null,
+      staple: true,
+    }
   let status = flag ? FLAG_STATUS[flag] : 'enough'
   // In stock, but the recipe doesn't say how much it needs.
   if (status === 'enough' && line.amount === null) status = 'unknown'
@@ -260,12 +283,14 @@ function lineStock(line: PlanLine): IngredientStock {
     status,
     matches: name ? [name] : [],
     have: status === 'unknown' ? null : line.have,
+    expiredOn: null,
   }
 }
 
 /**
  * How each ingredient of a recipe stands against the inventory. It reads the same plan that cooking
- * uses, so every screen agrees on what is in stock and what to buy.
+ * uses, so every screen agrees on what is in stock and what to buy. An ingredient with only expired
+ * meat or fish to use is marked expired.
  */
 export function checkRecipe(
   recipe: Recipe,
@@ -273,8 +298,19 @@ export function checkRecipe(
   units: Unit[],
   remembered: IngredientMatch[],
   staples: string[],
+  today: Date = new Date(),
 ): IngredientStock[] {
-  return planCook(recipe, stocked, units, remembered, {}, staples).map(lineStock)
+  const plan = (batches: StockedBatch[]) =>
+    planCook(recipe, batches, units, remembered, {}, staples, today)
+  // Both plans have one line per ingredient, in the recipe's order.
+  const withExpired = plan(stocked)
+  return plan(cookableStock(stocked, today)).map((line, index) => {
+    const stock = lineStock(line)
+    const { expiredOn, productId, candidates } = withExpired[index]
+    if (stock.status !== 'missing' || expiredOn === null) return stock
+    const matches = candidates.filter((c) => c.productId === productId).map((c) => c.name)
+    return { ...stock, status: 'expired', matches, expiredOn }
+  })
 }
 
 /** What a plan leaves to buy: missing ingredients in full, and the shortfall of short ones. */
