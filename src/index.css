@@ -781,14 +781,52 @@ div.household-bar {
   text-align: left;
 }
 
-/* Wider gaps than the plain list, so each card keeps its own button. */
-ol.recipes {
-  gap: var(--space-6);
+/* One card holding the recipe and, as its last row, the button for what's missing. */
+.cook-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
 }
 
-.add-missing {
+/* The card draws the border and corners, so its buttons fill it edge to edge. */
+.cook-card > button {
   width: 100%;
-  margin-top: var(--space-2);
+  border: 0;
+  border-radius: 0;
+}
+
+/* Shrinking or an outer focus ring would break away from the card or be cut off by it. */
+.cook-card > button:active:enabled {
+  background: var(--surface-sunk);
+  transform: none;
+}
+
+.cook-card > button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* The focus ring follows the card's corners. */
+.cook-card > button:first-child {
+  border-top-left-radius: calc(var(--radius-md) - 1px);
+  border-top-right-radius: calc(var(--radius-md) - 1px);
+}
+
+.cook-card > button:last-child {
+  border-bottom-right-radius: calc(var(--radius-md) - 1px);
+  border-bottom-left-radius: calc(var(--radius-md) - 1px);
+}
+
+.cook-card > .add-missing {
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+  color: var(--herb);
+}
+
+/* Muted text, not faded, so the line above it keeps its color. */
+.cook-card > .add-missing:disabled {
+  color: var(--ink-muted);
+  opacity: 1;
 }
 
 /* New recipe ideas from Claude */
