@@ -1,6 +1,5 @@
-import { keyPemFromSecret, signAppleJwt, type AppleKey } from '../_shared/appleJwt.ts'
-import type { PushResult } from './handler.ts'
-import type { DigestMessage } from './message.ts'
+import { keyPemFromSecret, signAppleJwt, type AppleKey } from './appleJwt.ts'
+import type { PushMessage, PushResult } from './push.ts'
 
 /** What Apple's push service needs from the Apple Developer account. */
 export interface ApnsConfig extends AppleKey {
@@ -30,7 +29,7 @@ export const apnsJwt = (config: ApnsConfig, nowSeconds: number) =>
   signAppleJwt(config, { iss: config.teamId, iat: nowSeconds })
 
 /** The notification as the iPhone shows it. */
-export function apnsPayload(message: DigestMessage): string {
+export function apnsPayload(message: PushMessage): string {
   return JSON.stringify({
     aps: { alert: { title: message.title, body: message.body }, sound: 'default' },
     url: message.url,
@@ -51,7 +50,7 @@ export function apnsResultForResponse(
 }
 
 /**
- * Sends digests to iPhones. Apple has separate hosts for development and
+ * Sends messages to iPhones. Apple has separate hosts for development and
  * production builds, and a token only works on one. We can't tell from the token
  * which build it came from, so production goes first and a "BadDeviceToken"
  * answer is tried again on the sandbox (Xcode builds).
@@ -60,7 +59,7 @@ export function createApnsSender(
   config: ApnsConfig,
   fetchFn: typeof fetch = fetch,
   now: () => number = Date.now,
-): (token: string, message: DigestMessage) => Promise<PushResult> {
+): (token: string, message: PushMessage) => Promise<PushResult> {
   // Holds the promise, so a burst of sends shares one signing instead of each making a token.
   let cached: { jwt: Promise<string>; at: number } | null = null
 
@@ -76,7 +75,7 @@ export function createApnsSender(
     return cached.jwt
   }
 
-  async function post(host: string, token: string, message: DigestMessage) {
+  async function post(host: string, token: string, message: PushMessage) {
     const response = await fetchFn(`${host}/3/device/${token}`, {
       method: 'POST',
       headers: {
@@ -85,8 +84,7 @@ export function createApnsSender(
         'apns-push-type': 'alert',
         'apns-priority': '5',
         'apns-expiration': String(Math.floor(now() / 1000) + ONE_DAY_SECONDS),
-        // A newer digest replaces an undelivered older one.
-        'apns-collapse-id': 'expiry-digest',
+        'apns-collapse-id': message.topic,
         'content-type': 'application/json',
       },
       body: apnsPayload(message),

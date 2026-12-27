@@ -1,15 +1,14 @@
 // @vitest-environment node
 import { generateKeyPairSync } from 'node:crypto'
 import {
-  pushResultForStatus,
   runDigest,
   handleDigest,
   type Deps,
   type DueDigest,
-  type PushTarget,
 } from '../../supabase/functions/expiry-digest/handler'
+import { pushResultForStatus, type PushTarget } from '../../supabase/functions/_shared/push'
 import { digestMessage } from '../../supabase/functions/expiry-digest/message'
-import { vapidJwks } from '../../supabase/functions/expiry-digest/vapid'
+import { vapidJwks } from '../../supabase/functions/_shared/vapid'
 
 describe('digestMessage', () => {
   const titleFor = (...dates: string[]) =>
@@ -28,7 +27,12 @@ describe('digestMessage', () => {
         ],
         '2030-01-10',
       ),
-    ).toEqual({ title: '3 items expire soon', body: 'Tap to see the list.', url: '/' })
+    ).toEqual({
+      title: '3 items expire soon',
+      body: 'Tap to see the list.',
+      url: '/',
+      topic: 'expiry-digest',
+    })
   })
 
   it('counts expired items apart, and leaves out a count that is zero', () => {
