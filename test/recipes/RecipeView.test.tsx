@@ -259,8 +259,9 @@ describe('RecipeView', () => {
     expect(screen.getByText('Fluffy')).toBeInTheDocument()
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toContain('Fry')
 
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     await user.click(screen.getByRole('button', { name: /Delete cook on/ }))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('won’t be put back in the pantry'))
     expect(props.onRemoveCook).toHaveBeenCalledWith('c1')
   })
 
