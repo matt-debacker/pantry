@@ -108,6 +108,18 @@ describe('Switching tabs', () => {
     expect(screen.queryByRole('button', { name: 'Rice' })).not.toBeInTheDocument()
   })
 
+  it('keeps the recipe search, also after opening a recipe', async () => {
+    const { user, goTo, openToast } = await open()
+    await goTo('Recipes')
+    await user.type(await screen.findByRole('searchbox'), 'bread')
+    expect(screen.queryByRole('button', { name: /Soup/ })).not.toBeInTheDocument()
+    await goTo('Shopping')
+    await openToast()
+    await user.click(screen.getByRole('button', { name: 'Back to recipes' }))
+    expect(screen.getByRole('searchbox')).toHaveValue('bread')
+    expect(screen.queryByRole('button', { name: /Soup/ })).not.toBeInTheDocument()
+  })
+
   it('returns each tab to where it was scrolled', async () => {
     const { goTo, openToast } = await open()
     await openToast()

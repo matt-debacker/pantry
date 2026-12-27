@@ -29,6 +29,7 @@ export function ScreenWithAdd({
   suggest?: SuggestClient
 }) {
   const ideas = useRecipeIdeas(suggest)
+  const [search, setSearch] = useState('')
   const [inHousehold, setInHousehold] = useState(false)
   const [request, setRequest] = useState<AddRequest | null>(null)
   const pick = (action: AddAction) => setRequest((prev) => ({ action, id: (prev?.id ?? 0) + 1 }))
@@ -48,6 +49,8 @@ export function ScreenWithAdd({
         importRecipe={importRecipe}
         importPhoto={importPhoto}
         ideas={ideas}
+        search={search}
+        onSearch={setSearch}
         onOpenAiSetting={() => setInHousehold(true)}
       />
       {inHousehold && <AiSetting ideas={ideas} />}

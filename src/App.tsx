@@ -96,6 +96,7 @@ function MainScreens({
   // Bumped to close the open recipe.
   const [listTaps, setListTaps] = useState(0)
   const [search, setSearch] = useState('')
+  const [recipeSearch, setRecipeSearch] = useState('')
   // How far each tab was scrolled when it was left.
   const scrolls = useRef<Partial<Record<Tab, number>>>({})
   const suggest = useMemo(
@@ -164,6 +165,8 @@ function MainScreens({
             onUnsaved={setUnsaved}
             onRecipeOpen={setRecipeOpen}
             listTaps={listTaps}
+            search={recipeSearch}
+            onSearch={setRecipeSearch}
           />
         </div>
       )}
