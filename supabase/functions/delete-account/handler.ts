@@ -11,8 +11,11 @@ export interface Person {
 }
 
 export interface Deps {
-  /** The signed-in person the Authorization header belongs to, or null. */
-  personFor: (authorization: string) => Promise<Person | null>
+  /**
+   * The signed-in person the Authorization header belongs to, or null. 'deleted' when the token is
+   * genuine but its account no longer exists.
+   */
+  personFor: (authorization: string) => Promise<Person | 'deleted' | null>
   /** Deletes everything in one step, or rejects with nothing deleted. */
   deleteAccount: (userId: string, alsoRecipes: boolean) => Promise<void>
   /** Ends the app's access to their Apple Account; false when it couldn't. */
@@ -63,6 +66,12 @@ export async function handleDeleteAccount(request: Request, deps: Deps): Promise
     if (!person) return reply({ error: 'signed_out' })
     const asked = await readRequest(request)
     if (!asked) return reply({ error: 'invalid_request' })
+
+    // A retry, when the answer to the attempt that deleted the account got lost. Which Apple user it
+    // belonged to went with it, so Apple access may be left.
+    if (person === 'deleted') {
+      return reply({ deleted: true, appleAccessLeft: asked.appleCode !== undefined })
+    }
 
     await deps.deleteAccount(person.id, asked.alsoRecipes)
 

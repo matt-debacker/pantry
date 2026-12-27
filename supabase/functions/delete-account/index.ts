@@ -16,6 +16,7 @@ const supabase = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KE
 const deps: Deps = {
   personFor: async (authorization) => {
     const { data, error } = await supabase.auth.getUser(authorization.replace(/^Bearer\s+/i, ''))
+    if (error?.code === 'user_not_found') return 'deleted'
     // A refused token has a 4xx status; anything else means Auth couldn't be asked.
     if (error && !(error.status && error.status < 500)) throw error
     if (!data.user) return null

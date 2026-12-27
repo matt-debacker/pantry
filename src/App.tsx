@@ -9,8 +9,11 @@ import { useHouseholdData } from './household/useHouseholdData'
 import { HouseholdGate } from './household/HouseholdGate'
 import {
   supabaseHouseholdClient,
+  type Household,
   type HouseholdClient,
 } from '@shelftotable/core/household/householdClient'
+import { supabaseAccountClient } from '@shelftotable/core/household/accountClient'
+import { DeleteAccountSection } from './household/DeleteAccountSection'
 import { HouseholdScreen } from './household/HouseholdScreen'
 import { supabaseHouseholdSettingsClient } from '@shelftotable/core/household/householdSettingsClient'
 import { supabaseInviteClient } from '@shelftotable/core/household/inviteClient'
@@ -114,6 +117,18 @@ const importRecipe = client
   ? (url: string, units: Unit[]) => importRecipeFromLink(client, url, units)
   : undefined
 
+const DELETED = 'Your account is deleted.'
+const DELETED_APPLE_LEFT =
+  'Your account is deleted. Shelf To Table is still listed on your Apple Account. To remove it, ' +
+  'open Settings on your iPhone, tap your name, then Sign in with Apple, choose Shelf To Table ' +
+  'and tap Delete.'
+
+/** Whether someone has ever signed in to this account with Apple. */
+const usesApple = ({ user }: Session) => {
+  const providers: unknown = user.app_metadata?.providers
+  return Array.isArray(providers) && providers.includes('apple')
+}
+
 const TITLES: Record<Tab, string> = {
   pantry: 'Pantry',
   recipes: 'Recipes',
@@ -129,6 +144,8 @@ export default function App({
   recipeStore?: RecipeStore
 }) {
   const [session, setSession] = useState<Session | null>(null)
+  // Set once an account is deleted, for the sign-in screen that follows.
+  const [farewell, setFarewell] = useState<string | null>(null)
   const [checkedSession, setCheckedSession] = useState(false)
   const [pendingInvite, setPendingInvite] = useState(capturePendingInvite)
   // Bumped after an invite is handled so HouseholdGate reloads the (possibly new) household.
@@ -151,7 +168,10 @@ export default function App({
       .then(({ data }) => setSession(data.session))
       .catch(() => setSession(null))
       .finally(() => setCheckedSession(true))
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next)
+      if (event === 'SIGNED_IN') setFarewell(null)
+    })
     return () => data.subscription.unsubscribe()
   }, [store])
 
@@ -181,6 +201,7 @@ export default function App({
     [userId],
   )
   const settings = useMemo(() => (supabase ? supabaseHouseholdSettingsClient(supabase) : null), [])
+  const account = useMemo(() => (supabase ? supabaseAccountClient(supabase) : null), [])
   const digest = useMemo(() => (supabase ? supabaseDigestClient(supabase) : null), [])
   const invites = useMemo(
     () => (supabase && userId ? supabaseInviteClient(supabase) : null),
@@ -198,6 +219,26 @@ export default function App({
     if (store || !supabase) return new LocalRecipeStore(platform.storage())
     return userId ? new SupabaseRecipeStore(supabase) : null
   }, [recipeStore, store, userId])
+
+  const deleteAccount = (household: Household | null) =>
+    session &&
+    auth &&
+    account && (
+      <DeleteAccountSection
+        client={account}
+        userId={session.user.id}
+        household={household}
+        askApple={usesApple(session) ? platform.askApple : undefined}
+        onDeleted={({ appleAccessLeft }) => {
+          clearPendingInvite()
+          setPendingInvite(null)
+          setLinkError(null)
+          setFarewell(appleAccessLeft ? DELETED_APPLE_LEFT : DELETED)
+          // The account is gone, so leave its screens even if signing out can't reach the server.
+          void auth.signOut().catch(() => setSession(null))
+        }}
+      />
+    )
 
   const signOut = session && auth && (
     <div className="account">
@@ -238,6 +279,7 @@ export default function App({
           households={households}
           header={<AppHeader>{signOut}</AppHeader>}
           onInviteCode={receiveInvite}
+          footer={deleteAccount(null)}
         >
           {(household, refresh) =>
             activeRecipes && (
@@ -263,6 +305,7 @@ export default function App({
                           {digest && <DigestSettingsSection client={digest} />}
                         </HouseholdScreen>
                         {signOut}
+                        {deleteAccount(household)}
                       </>
                     ) : null
                   }
@@ -278,6 +321,11 @@ export default function App({
       ) : auth && checkedSession ? (
         <>
           <AppHeader />
+          {farewell && (
+            <p role="status" className="notice">
+              {farewell}
+            </p>
+          )}
           <p>Your household pantry, fridge and freezer in one place.</p>
           {pendingInvite && <p className="notice">Sign in to accept your household invite.</p>}
           <SignInScreen auth={auth} />

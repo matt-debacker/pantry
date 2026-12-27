@@ -52,6 +52,10 @@ extension AppleSignInPlugin: ASAuthorizationControllerDelegate {
             return
         }
         var result: [String: Any] = ["identityToken": identityToken, "nonce": nonce]
+        // Lets the server end the app's access when the person deletes their account.
+        if let code = credential.authorizationCode.flatMap({ String(data: $0, encoding: .utf8) }) {
+            result["authorizationCode"] = code
+        }
         // Apple only gives the name the first time someone uses the app.
         if let name = credential.fullName {
             let fullName = PersonNameComponentsFormatter().string(from: name)

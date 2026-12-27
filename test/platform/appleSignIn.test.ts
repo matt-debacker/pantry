@@ -7,7 +7,12 @@ import { askApple } from '../../src/platform/appleSignIn'
 
 describe('askApple', () => {
   it("hands back Apple's token, nonce and name", async () => {
-    const credential = { identityToken: 'token', nonce: 'nonce', fullName: 'Avery Apple' }
+    const credential = {
+      identityToken: 'token',
+      nonce: 'nonce',
+      authorizationCode: 'code',
+      fullName: 'Avery Apple',
+    }
     authorize.mockResolvedValueOnce(credential)
     expect(await askApple()).toEqual(credential)
   })
