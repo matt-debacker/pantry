@@ -13,6 +13,17 @@ function setup() {
 }
 
 describe('RecipesScreen', () => {
+  it('saves on Return in an ingredient name', async () => {
+    const { store, user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Rice')
+    await user.type(screen.getByLabelText('Ingredient 1'), 'rice{Enter}')
+
+    expect(await screen.findByRole('button', { name: 'Back to recipes' })).toBeVisible()
+    const [saved] = await store.listRecipes()
+    expect(saved.ingredients).toMatchObject([{ name: 'rice' }])
+  })
+
   it('adds a recipe with ingredients and steps', async () => {
     const { store, user } = setup()
     expect(await screen.findByText(/No recipes yet/)).toBeInTheDocument()

@@ -4,6 +4,7 @@ import { amountToSave } from '@shelftotable/core/recipes/format'
 import { UnitSelect } from '../ui/UnitSelect'
 import type { Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
 import { ErrorMessage } from '../ui/ErrorMessage'
+import { GrowingInput } from '../ui/GrowingInput'
 import { PhotoViewer } from './PhotoViewer'
 import { useOneAtATime } from '../ui/useOneAtATime'
 
@@ -168,6 +169,13 @@ export function RecipeForm({
         <legend>Ingredients</legend>
         {ingredients.map((row, index) => (
           <div className="ingredient-row" key={row.key}>
+            <GrowingInput
+              className="ingredient-name"
+              label={`Ingredient ${index + 1}`}
+              placeholder="flour"
+              value={row.name}
+              onChange={(name) => change(row.key, { name })}
+            />
             <input
               aria-label={`Amount ${index + 1}`}
               inputMode="decimal"
@@ -181,20 +189,16 @@ export function RecipeForm({
               value={row.unit}
               onChange={(unit) => change(row.key, { unit })}
             />
-            <input
-              aria-label={`Ingredient ${index + 1}`}
-              placeholder="flour"
-              value={row.name}
-              onChange={(e) => change(row.key, { name: e.target.value })}
-            />
-            <input
-              aria-label={`Note ${index + 1}`}
+            <GrowingInput
+              className="ingredient-note"
+              label={`Note ${index + 1}`}
               placeholder="note (optional)"
               value={row.note}
-              onChange={(e) => change(row.key, { note: e.target.value })}
+              onChange={(note) => change(row.key, { note })}
             />
             <button
               type="button"
+              className="ingredient-remove"
               aria-label={`Remove ingredient ${index + 1}`}
               onClick={() => setIngredients((rows) => rows.filter((r) => r.key !== row.key))}
             >
