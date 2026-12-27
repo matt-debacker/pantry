@@ -61,7 +61,8 @@ export function supabaseNotificationsClient(client: SupabaseClient): Notificatio
         await client
           .from('notifications')
           .update({ read_at: new Date().toISOString() })
-          .in('id', ids),
+          .in('id', ids)
+          .is('read_at', null),
       )
     },
   }

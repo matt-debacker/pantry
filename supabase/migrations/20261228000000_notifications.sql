@@ -41,8 +41,28 @@ do $$ begin
   end if;
 end $$;
 
+-- A digest lists the household's food, so it goes when its member leaves. security
+-- definer because members can't delete notifications.
+create or replace function public.drop_digests_on_leaving()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.notifications where user_id = old.user_id and kind = 'expiry_digest';
+  return null;
+end;
+$$;
+
+revoke all on function public.drop_digests_on_leaving() from public, anon, authenticated;
+
+create trigger household_members_drop_digests
+after delete on public.household_members
+for each row execute function public.drop_digests_on_leaving();
+
 -- As before, and now also saves each digest it returns as a notification and
--- drops the member's notifications older than 30 days. A digest that is released
+-- drops everyone's notifications older than 30 days. A digest that is released
 -- and claimed again updates its notification instead of adding another,
 -- unread again if the list changed.
 create or replace function public.claim_due_digests(at timestamptz default now())
@@ -81,9 +101,7 @@ as $$
           read_at = case when n.data = excluded.data then n.read_at end
   ),
   tidied as (
-    delete from public.notifications n
-    using claimed c
-    where n.user_id = c.user_id and n.created_at < at - interval '30 days'
+    delete from public.notifications where created_at < at - interval '30 days'
   )
   select d.user_id, d.channel, d.last_sent_on, d.items from digests d;
 $$;

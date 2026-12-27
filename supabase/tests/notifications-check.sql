@@ -82,11 +82,22 @@ do $$ begin
   assert (select count(*) from notifications) = 2, 'one per day';
 end $$;
 
--- After 30 days they go -----------------------------------------------------------
+-- After 30 days they go, even for someone who turned the digest off ----------------
+reset role;
+update digest_settings set enabled = false;
+set role service_role;
 select from claim_due_digests('2030-02-10 08:00+00');
 do $$ begin
-  assert (select string_agg(source_key, ',' order by source_key) from notifications)
-         = '2030-01-11,2030-02-10', 'older than 30 days is dropped';
+  assert (select string_agg(source_key, ',') from notifications) = '2030-01-11',
+    'older than 30 days is dropped';
+end $$;
+
+-- Leaving a household drops its food lists ---------------------------------------
+reset role;
+set role authenticated;
+select leave_household(household_id) from household_members where user_id = auth.uid();
+do $$ begin
+  assert not exists (select 1 from notifications), 'gone after leaving';
 end $$;
 
 reset role;

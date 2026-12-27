@@ -4,7 +4,8 @@ import { supabaseNotificationsClient } from '@shelftotable/core/notifications/no
 
 function clientWith(result: { data: unknown; error: unknown }) {
   const rows: Record<string, unknown> = {}
-  for (const method of ['select', 'eq', 'order', 'update', 'in']) rows[method] = vi.fn(() => rows)
+  for (const method of ['select', 'eq', 'order', 'update', 'in', 'is'])
+    rows[method] = vi.fn(() => rows)
   rows.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve)
   const client = { from: vi.fn(() => rows) } as unknown as SupabaseClient
   return { rows, notifications: supabaseNotificationsClient(client) }
