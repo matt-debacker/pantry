@@ -97,6 +97,7 @@ describe('App notifications', () => {
     let tap = () => {}
     platform.nativePush = {
       register: vi.fn(),
+      unregister: vi.fn(),
       onTap: (handler) => {
         tap = handler
         return () => {}
