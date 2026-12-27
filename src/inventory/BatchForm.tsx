@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { guessCategoryFromName } from '@shelftotable/core/inventory/guessCategory'
+import { usualLocation } from '@shelftotable/core/inventory/usualLocation'
 import { PackField, type PackDraft } from './PackField'
 import { LOCATION_ICONS } from './locationIcons'
 import { Icon } from '../ui/icons'
@@ -116,8 +117,8 @@ export function BatchForm({
   // A new batch follows the product's last unit until the user picks one themselves.
   // A unit a scan or the list already settled counts as picked, so fixing the name keeps it.
   const [unitTouched, setUnitTouched] = useState(Boolean(initial || scannedUnit || listUnit))
-  const [location, setLocation] = useState<Location>(initial?.location ?? 'pantry')
   /** What the person chose themselves; null until then, so the suggestions below apply. */
+  const [pickedLocation, setPickedLocation] = useState<Location | null>(initial?.location ?? null)
   const [pickedCategory, setPickedCategory] = useState<string | null>(null)
   const [pickedDate, setPickedDate] = useState<string | null>(
     initial ? (initial.expiryDate ?? '') : null,
@@ -152,6 +153,9 @@ export function BatchForm({
   const chosenCategory = reference.categories.find((c) => c.code === category)
   const suggestedDate = chosenCategory ? defaultExpiryDate(chosenCategory.shelfLifeDays) : ''
   const expiryDate = pickedDate ?? suggestedDate
+  // Where the item was last kept, else the usual place for its category. A name no item has
+  // renames `origin`, or copies it when shared, so it's still the same food.
+  const location = pickedLocation ?? (known ?? origin)?.lastLocation ?? usualLocation(category)
 
   /** The unit a name suggests without a typed pack: its last unit, its pack unit, or the default. */
   const unitForName = (productName: string) =>
@@ -339,7 +343,9 @@ export function BatchForm({
                 name="location"
                 value={l}
                 checked={location === l}
-                onChange={() => setLocation(l)}
+                onChange={() => setPickedLocation(l)}
+                // Tapping the suggested place is a pick too, and changes nothing.
+                onClick={() => setPickedLocation(l)}
               />
               <Icon name={LOCATION_ICONS[l]} size={18} />
               {LOCATION_LABELS[l]}

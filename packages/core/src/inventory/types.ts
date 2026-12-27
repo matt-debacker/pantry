@@ -53,6 +53,11 @@ export interface Product {
   packageUnit: string | null
   /** What one package holds, such as 1 box = 20 bags. Missing or null when not set. */
   pack?: PackContents | null
+  /**
+   * Where the household last kept it, even if it has since run out. Kept by the store as batches
+   * are added and moved. Missing or null when it was never stocked, and on shared products.
+   */
+  lastLocation?: Location | null
 }
 
 /** One `unit` (a box) holds `amount` of `contentsUnit` (20 bags), for one product. */

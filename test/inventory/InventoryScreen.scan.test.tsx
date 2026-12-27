@@ -56,6 +56,7 @@ describe('InventoryScreen scanning', () => {
     expect(within(form).getByText('Oatly, each package is 1 L (33.8 fl oz)')).toBeInTheDocument()
     expect(within(form).getByLabelText('Name')).toHaveValue('Oat milk')
     expect(within(form).getByLabelText('Category')).toHaveValue('dairy')
+    expect(within(form).getByRole('radio', { name: 'Fridge' })).toBeChecked()
     // Dairy's usual shelf life is 7 days.
     expect(within(form).getByLabelText('Expiry date')).toHaveValue(defaultExpiryDate(7))
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
@@ -118,6 +119,30 @@ describe('InventoryScreen scanning', () => {
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     await screen.findByRole('heading', { name: 'Oat drink' })
     expect(await store.findByBarcode('7394376616228')).toMatchObject({ category: 'dairy' })
+  })
+
+  it('starts a saved item where it was last kept, even when renamed', async () => {
+    const { store, user } = await setup()
+    const product = await store.addProduct({
+      name: 'Oat drink',
+      category: 'dairy',
+      brand: null,
+      barcode: '7394376616228',
+    })
+    const batch = await store.addBatch({
+      productId: product.id,
+      quantity: 1,
+      unit: 'L',
+      location: 'pantry',
+      expiryDate: null,
+    })
+    await store.removeBatch(batch.id)
+    cleanup()
+    render(<ScreenWithAdd store={store} />)
+    const form = await scan(user, '7394376616228')
+    expect(within(form).getByRole('radio', { name: 'Pantry' })).toBeChecked()
+    await user.type(within(form).getByLabelText('Name'), ' barista')
+    expect(within(form).getByRole('radio', { name: 'Pantry' })).toBeChecked()
   })
 
   it('keeps the category when Open Food Facts has no name for the code', async () => {
