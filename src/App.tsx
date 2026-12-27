@@ -1,8 +1,9 @@
 import { platform } from './platform'
 import { handleDeepLink } from './platform/handleDeepLink'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { supabaseAuthClient, type AuthClient } from './auth/authClient'
+import { SessionWait } from './auth/SessionWait'
 import { SignInScreen } from './auth/SignInScreen'
 import { HouseholdData } from './household/HouseholdData'
 import { useHouseholdData } from './household/useHouseholdData'
@@ -165,7 +166,8 @@ export default function App({
   const [session, setSession] = useState<Session | null>(null)
   // Set once an account is deleted, for the sign-in screen that follows.
   const [farewell, setFarewell] = useState<string | null>(null)
-  const [checkedSession, setCheckedSession] = useState(false)
+  // `unreachable` means there is a saved sign-in, but no answer when renewing it.
+  const [sessionCheck, setSessionCheck] = useState<'checking' | 'unreachable' | 'done'>('checking')
   const [pendingInvite, setPendingInvite] = useState(capturePendingInvite)
   // Bumped after an invite is handled so HouseholdGate reloads the (possibly new) household.
   const [householdKey, setHouseholdKey] = useState(0)
@@ -184,11 +186,18 @@ export default function App({
     // Show the sign-in screen even if the stored session can't be read.
     supabase.auth
       .getSession()
-      .then(({ data }) => setSession(data.session))
-      .catch(() => setSession(null))
-      .finally(() => setCheckedSession(true))
+      .then(({ data, error }) => {
+        setSession(data.session)
+        setSessionCheck(isAuthRetryableFetchError(error) ? 'unreachable' : 'done')
+      })
+      .catch(() => {
+        setSession(null)
+        setSessionCheck('done')
+      })
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next)
+      // Supabase keeps trying in the background, so an answer can still come later.
+      if (next || event === 'SIGNED_OUT') setSessionCheck('done')
       if (event === 'SIGNED_IN') setFarewell(null)
     })
     return () => data.subscription.unsubscribe()
@@ -337,7 +346,12 @@ export default function App({
         <HouseholdData store={activeStore} recipeStore={activeRecipes}>
           <MainScreens />
         </HouseholdData>
-      ) : auth && checkedSession ? (
+      ) : auth && sessionCheck !== 'done' ? (
+        <>
+          <AppHeader />
+          <SessionWait failed={sessionCheck === 'unreachable'} />
+        </>
+      ) : auth ? (
         <>
           <AppHeader />
           {farewell && (

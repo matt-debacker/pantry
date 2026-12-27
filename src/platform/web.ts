@@ -8,6 +8,7 @@ export const webPlatform: Platform = {
   inviteLink: (code) => `${window.location.origin}/join/${code}`,
   launchPath: () => window.location.pathname,
   resetLaunchPath: () => window.history.replaceState(null, '', '/'),
+  restart: () => window.location.reload(),
   storage: () => window.localStorage,
   isAppleMobile: () =>
     // iPadOS reports itself as a Mac, but Macs have no touch screen.

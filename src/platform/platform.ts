@@ -26,6 +26,8 @@ export interface Platform {
   launchPath(): string
   /** Forgets the launch path, so a reload doesn't act on it again. */
   resetLaunchPath(): void
+  /** Starts the app again from scratch, as if it had just been opened. */
+  restart(): void
   /** Small key-value storage for filters, pending invites and the offline stores. */
   storage(): Storage
   /** True on an iPhone or iPad, where web push has extra conditions. */
