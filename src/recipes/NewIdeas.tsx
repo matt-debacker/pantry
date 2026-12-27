@@ -4,7 +4,6 @@ import type { StockInput } from '@shelftotable/core/recipes/rank'
 import { cookableStock } from '@shelftotable/core/recipes/stock'
 import type { Style, SuggestError } from '@shelftotable/core/recipes/suggestClient'
 import type { ShoppingItem, ShoppingItemInput } from '@shelftotable/core/recipes/types'
-import { AiSetting } from './AiSetting'
 import { CookCards } from './CookCards'
 import type { RecipeIdeas } from './useRecipeIdeas'
 import { ErrorMessage } from '../ui/ErrorMessage'
@@ -29,10 +28,19 @@ interface Props {
   /** Opens an idea to read, edit and save. */
   onOpen: (idea: RecipeIdea) => void
   onAddToList: (items: ShoppingItemInput[]) => Promise<number | null>
+  /** Goes to the Household tab, where the setting is. */
+  onOpenSetting?: () => void
 }
 
 /** New recipes from Claude that use what's in the pantry. Shows nothing when AI isn't available. */
-export function NewIdeas({ ideas, stock, shoppingList, onOpen, onAddToList }: Props) {
+export function NewIdeas({
+  ideas,
+  stock,
+  shoppingList,
+  onOpen,
+  onAddToList,
+  onOpenSetting,
+}: Props) {
   const { on, loadSetting, styles, asking, failure, suggestions } = ideas
   useEffect(() => void loadSetting(), [loadSetting])
   if (on === null) return null
@@ -42,12 +50,17 @@ export function NewIdeas({ ideas, stock, shoppingList, onOpen, onAddToList }: Pr
   return (
     <section className="new-ideas" aria-label="New recipe ideas">
       <h3>New recipe ideas</h3>
-      <AiSetting
-        on={on}
-        saving={ideas.saving}
-        error={ideas.settingError}
-        onChange={(next) => void ideas.changeSetting(next)}
-      />
+      {!on && (
+        <>
+          <p className="hint">
+            Claude can write new recipes that use what’s in your pantry. Turn on AI suggestions in
+            the Household tab first.
+          </p>
+          <button type="button" onClick={onOpenSetting}>
+            Go to Household
+          </button>
+        </>
+      )}
       {on && (
         <>
           <div className="filters" role="group" aria-label="Style">

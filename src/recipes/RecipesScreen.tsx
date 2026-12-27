@@ -30,6 +30,7 @@ export function RecipesScreen({
   request,
   importRecipe,
   ideas,
+  onOpenAiSetting,
   onUnsaved,
   onRecipeOpen,
   listTaps,
@@ -40,6 +41,8 @@ export function RecipesScreen({
   importRecipe?: (url: string, units: Unit[]) => Promise<ImportResult>
   /** New recipes from Claude. */
   ideas: RecipeIdeas
+  /** Goes to the Household tab, where new recipes are turned on. */
+  onOpenAiSetting?: () => void
   /** Told whether the open form holds a recipe that would be lost by closing this screen. */
   onUnsaved?: (unsaved: UnsavedRecipe | null) => void
   /** Told whether a saved recipe is open, to read or edit. */
@@ -193,6 +196,7 @@ export function RecipesScreen({
           shoppingList={recipes.shoppingList}
           onOpen={(idea) => openForm({ name: 'add', idea })}
           onAddToList={recipes.addToShoppingList}
+          onOpenSetting={onOpenAiSetting}
         />
         {ideas.on !== null && <h3>From your recipes</h3>}
         <WhatToCook

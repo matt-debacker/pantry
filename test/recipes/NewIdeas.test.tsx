@@ -58,7 +58,8 @@ const askButton = () => screen.findByRole('button', { name: 'Suggest something n
 describe('New recipe ideas', () => {
   it('asks nothing until it is turned on and the button is pressed', async () => {
     const { suggest, user } = await open({ on: false })
-    const toggle = await screen.findByRole('checkbox', { name: 'AI suggestions' })
+    await user.click(await screen.findByRole('button', { name: 'Go to Household' }))
+    const toggle = await screen.findByRole('checkbox', { name: 'Suggest new recipes' })
     expect(screen.getByText(/to Anthropic/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Suggest something new' })).not.toBeInTheDocument()
 
@@ -140,11 +141,11 @@ describe('New recipe ideas', () => {
     expect(await askButton()).toBeEnabled()
   })
 
-  it('goes back to the setting when someone else turned it off', async () => {
+  it('points to the setting when someone else turned it off', async () => {
     const { user } = await open({ answer: { error: 'ai_off' } })
     await user.click(await askButton())
-    expect(await screen.findByText(/to Anthropic/)).toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'AI suggestions' })).not.toBeChecked()
+    expect(await screen.findByRole('button', { name: 'Go to Household' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Suggest something new' })).not.toBeInTheDocument()
   })
 
   it('has nothing to ask with an empty pantry', async () => {
@@ -156,7 +157,7 @@ describe('New recipe ideas', () => {
   it('shows only the ranking when the setting was never read', async () => {
     await open({ on: new Error('no column') })
     expect(await screen.findByText(/Nothing in your recipes is close/)).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByText('New recipe ideas')).not.toBeInTheDocument()
   })
 
   it('keeps ideas on screen when the setting cannot be read again', async () => {
@@ -189,8 +190,9 @@ describe('New recipe ideas', () => {
   it('keeps the setting and says so when it cannot be saved', async () => {
     const { suggest, user } = await open({ on: false })
     suggest.setOn.mockRejectedValue(new Error('Offline'))
-    await user.click(await screen.findByRole('checkbox', { name: 'AI suggestions' }))
+    await user.click(await screen.findByRole('button', { name: 'Go to Household' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Suggest new recipes' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not change the AI setting')
-    expect(screen.getByRole('checkbox', { name: 'AI suggestions' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Suggest new recipes' })).not.toBeChecked()
   })
 })
