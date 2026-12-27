@@ -2,11 +2,17 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { DigestSettingsSection } from '../../src/digest/DigestSettingsSection'
-import { registerPhoneIfDigestIsOn } from '../../src/digest/registerPhone'
+import {
+  forgetPhone,
+  registerPhoneIfDigestIsOn,
+  silencePhone,
+} from '../../src/digest/registerPhone'
 import type { DigestClient, DigestSettings } from '@shelftotable/core/digest/digestClient'
 
-const push = vi.hoisted(() => ({ register: vi.fn() }))
-vi.mock('../../src/platform', () => ({ platform: { nativePush: push } }))
+const push = vi.hoisted(() => ({ register: vi.fn(), unregister: vi.fn() }))
+vi.mock('../../src/platform', () => ({
+  platform: { nativePush: push, storage: () => window.localStorage },
+}))
 
 const on: DigestSettings = { enabled: true, sendHour: 8, timeZone: 'UTC' }
 const blocked = new Error('Notifications are blocked for Shelf To Table.')
@@ -16,10 +22,12 @@ function fakeClient(saved: DigestSettings | null = null): DigestClient {
     settings: vi.fn(async () => saved),
     save: vi.fn(async () => {}),
     saveDeviceToken: vi.fn(async () => {}),
+    removeDeviceToken: vi.fn(async () => {}),
   }
 }
 
 beforeEach(() => {
+  window.localStorage.clear()
   push.register.mockReset().mockResolvedValue('device-token')
 })
 
@@ -99,4 +107,48 @@ describe('registerPhoneIfDigestIsOn', () => {
       expect(client.saveDeviceToken).not.toHaveBeenCalled()
     },
   )
+})
+
+describe('signing out', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('takes the phone it saved off the account, once', async () => {
+    const client = fakeClient(on)
+    await registerPhoneIfDigestIsOn(client)
+    await forgetPhone(client)
+    await forgetPhone(client)
+    expect(client.removeDeviceToken).toHaveBeenCalledTimes(1)
+    expect(client.removeDeviceToken).toHaveBeenCalledWith('device-token')
+  })
+
+  it('has nothing to remove on a phone that was never saved', async () => {
+    const client = fakeClient(on)
+    await forgetPhone(client)
+    expect(client.removeDeviceToken).not.toHaveBeenCalled()
+  })
+
+  it('carries on when the server can’t be reached or doesn’t answer', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const client = fakeClient(on)
+    await registerPhoneIfDigestIsOn(client)
+    vi.mocked(client.removeDeviceToken).mockRejectedValueOnce(new Error('offline'))
+    await expect(forgetPhone(client)).resolves.toBeUndefined()
+
+    vi.useFakeTimers()
+    vi.mocked(client.removeDeviceToken).mockReturnValueOnce(new Promise(() => {}))
+    const waiting = forgetPhone(client)
+    await vi.advanceTimersByTimeAsync(3000)
+    await expect(waiting).resolves.toBeUndefined()
+  })
+
+  it('turns notifications off on the phone, and carries on if that fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    push.unregister.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('no'))
+    await silencePhone()
+    await expect(silencePhone()).resolves.toBeUndefined()
+    expect(push.unregister).toHaveBeenCalledTimes(2)
+  })
 })

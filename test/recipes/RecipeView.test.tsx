@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
+import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import { RecipeView } from '../../src/recipes/RecipeView'
 import type { Cook, CookInput, CookUse, Recipe } from '@shelftotable/core/recipes/types'
@@ -33,16 +34,22 @@ async function setup(
   shown: Recipe = recipe,
   added: number | null = 1,
   inStock = 'Flour',
+  /** Days until it expires, which makes it meat; left out for dry goods without a date. */
+  meatDays?: number,
 ) {
   window.localStorage.clear()
   const inventory = new LocalInventoryStore(window.localStorage, 'view-test')
-  const flour = await inventory.addProduct({ name: inStock, brand: null, category: 'dry_goods' })
+  const flour = await inventory.addProduct({
+    name: inStock,
+    brand: null,
+    category: meatDays === undefined ? 'dry_goods' : 'meat_fish',
+  })
   await inventory.addBatch({
     productId: flour.id,
     quantity: 5,
     unit: 'cups',
     location: 'pantry',
-    expiryDate: null,
+    expiryDate: meatDays === undefined ? null : defaultExpiryDate(meatDays),
   })
   const props = {
     onBack: vi.fn(),
@@ -85,6 +92,23 @@ describe('RecipeView', () => {
     expect(await screen.findByText(/You have Sugar, which may work/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
     expect(props.onCook).toHaveBeenCalledWith(expect.anything(), [])
+  })
+
+  it('shows expired meat as expired, warns when cooking and still takes it off', async () => {
+    const chicken = { name: 'chicken thighs', amount: 2, unit: 'cups', note: null }
+    const shown = { ...recipe, ingredients: [chicken] }
+    const { props, user } = await setup([], shown, 1, 'Chicken thighs', -4)
+    expect(await screen.findByText('Expired 4 days ago')).toBeInTheDocument()
+    expect(screen.queryByText('In stock')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeEnabled()
+
+    await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(await screen.findByText(/^Expired 4 days ago\. Skip it/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
+    expect(props.onCook).toHaveBeenCalledWith(expect.anything(), [
+      expect.objectContaining({ ingredientKey: 'chicken thighs', amount: 2, unit: 'cups' }),
+    ])
   })
 
   it('shows which ingredients are in stock and adds the missing ones to the list', async () => {

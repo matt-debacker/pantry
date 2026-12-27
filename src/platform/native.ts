@@ -90,6 +90,7 @@ export const nativePlatform: Platform = {
       })
       return registering
     },
+    unregister: () => PushNotifications.unregister(),
     onTap(handler) {
       // The plugin keeps a tap that comes before anyone listens, such as one that starts the app.
       const listener = PushNotifications.addListener(

@@ -48,6 +48,8 @@ export interface Platform {
   nativePush?: {
     /** Asks to show notifications, if the phone hasn't asked yet, and returns its push token. */
     register(): Promise<string>
+    /** Stops notifications on this phone until it registers again. Works offline. */
+    unregister(): Promise<void>
     /**
      * Calls back when a notification is tapped, including the tap that started the app.
      * Returns a function that stops listening.
