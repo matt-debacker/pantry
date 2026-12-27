@@ -22,7 +22,7 @@ export interface RecipeIdea extends StockPlan {
 }
 
 /** An ingredient the recipe form accepts. A unit the app doesn't know goes in the note with its amount. */
-function tidyIngredient(
+export function tidyIngredient(
   { name, amount, unit, note }: SuggestedRecipe['ingredients'][number],
   units: Unit[],
 ): Ingredient {

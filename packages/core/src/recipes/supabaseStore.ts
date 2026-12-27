@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { unwrap } from '../lib/supabaseError'
+import { photoBase64 } from './photoClient'
 import {
   cleanCook,
   cleanRecipe,
@@ -36,6 +37,7 @@ interface RecipeRow {
   title: string
   steps: string[]
   source_url: string | null
+  photo_path: string | null
   created_at: string
   updated_at: string
   recipe_ingredients: IngredientRow[]
@@ -63,8 +65,9 @@ interface ShoppingRow {
 }
 
 const RECIPE_COLUMNS =
-  'id, title, steps, source_url, created_at, updated_at, recipe_ingredients (position, name, amount, unit, note)'
+  'id, title, steps, source_url, photo_path, created_at, updated_at, recipe_ingredients (position, name, amount, unit, note)'
 const COOK_COLUMNS = 'id, recipe_id, cooked_on, rating, notes, cooked_by, created_at'
+const PHOTOS = 'recipe-photos'
 const SHOPPING_COLUMNS = 'id, name, amount, unit, recipe_id, checked_at, added_by, created_at'
 
 /** Postgres numeric comes back as a string; the app wants a number. */
@@ -83,6 +86,7 @@ const toRecipe = (row: RecipeRow): Recipe => ({
       note: i.note,
     })),
   sourceUrl: row.source_url,
+  photoPath: row.photo_path,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 })
@@ -126,6 +130,8 @@ export class SupabaseRecipeStore implements RecipeStore {
 
   async saveRecipe(id: string | null, input: RecipeInput) {
     const clean = cleanRecipe(input)
+    // Before the recipe, so if this fails nothing is saved and trying again can't save it twice.
+    const photoPath = id === null && input.photo ? await this.storePhoto(input.photo) : null
     // One call, so the recipe and its ingredients are saved together or not at all.
     const savedId = unwrap<string>(
       await this.client.rpc('save_recipe', {
@@ -136,14 +142,17 @@ export class SupabaseRecipeStore implements RecipeStore {
       }),
     )
     const sourceUrl = cleanSourceUrl(input.sourceUrl)
-    if (id === null && sourceUrl) {
-      // The recipe is already saved; losing its link isn't worth failing the save
+    if (id === null && (sourceUrl || photoPath)) {
+      // The recipe is already saved; losing its link or photo isn't worth failing the save
       // (and a retry would save it twice).
       const linked = await this.client
         .from('recipes')
-        .update({ source_url: sourceUrl })
+        .update({
+          ...(sourceUrl && { source_url: sourceUrl }),
+          ...(photoPath && { photo_path: photoPath }),
+        })
         .eq('id', savedId)
-      if (linked.error) console.warn('Could not save the recipe link', linked.error)
+      if (linked.error) console.warn('Could not save where the recipe came from', linked.error)
     }
     const result = await this.client
       .from('recipes')
@@ -151,6 +160,31 @@ export class SupabaseRecipeStore implements RecipeStore {
       .eq('id', savedId)
       .single()
     return toRecipe(unwrap<RecipeRow>(result))
+  }
+
+  /**
+   * Keeps a photo in the household's own folder and returns its path. The clean-photos function
+   * deletes photos no recipe uses, so nothing here has to.
+   */
+  private async storePhoto(photo: string): Promise<string> {
+    const household = unwrap<string>(await this.client.rpc('current_household_id'))
+    const path = `${household}/${crypto.randomUUID()}.jpg`
+    const bytes = Uint8Array.from(atob(photoBase64(photo)), (char) => char.charCodeAt(0))
+    const { error } = await this.client.storage.from(PHOTOS).upload(path, bytes, {
+      contentType: 'image/jpeg',
+      // A path is never used for another photo.
+      cacheControl: '31536000',
+    })
+    if (error) {
+      throw new Error('Couldn’t save the photo. Check your connection and try again.', {
+        cause: error,
+      })
+    }
+    return path
+  }
+
+  async loadPhoto(path: string) {
+    return unwrap<Blob>(await this.client.storage.from(PHOTOS).download(path))
   }
 
   async removeRecipe(id: string) {

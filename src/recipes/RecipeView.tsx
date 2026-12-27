@@ -26,6 +26,7 @@ import type {
   ShoppingItem,
   ShoppingItemInput,
 } from '@shelftotable/core/recipes/types'
+import { RecipePhoto } from './RecipePhoto'
 import { useOneAtATime } from '../ui/useOneAtATime'
 
 interface Props {
@@ -48,6 +49,8 @@ interface Props {
   onRemoveCook: (id: string) => void
   /** Adds the items not on the list yet; resolves to how many, or null when it failed. */
   onAddToList: (items: ShoppingItemInput[]) => Promise<number | null>
+  /** Loads the photo it was imported from; left out where photos aren't kept. */
+  loadPhoto?: (path: string) => Promise<Blob>
 }
 
 const STATUS_ICONS: Record<StockStatus, IconName> = {
@@ -146,6 +149,9 @@ export function RecipeView(props: Props) {
           </a>{' '}
           on {original.hostname.replace(/^www\./, '')}
         </p>
+      )}
+      {recipe.photoPath && props.loadPhoto && (
+        <RecipePhoto title={recipe.title} path={recipe.photoPath} loadPhoto={props.loadPhoto} />
       )}
 
       <h3>Ingredients</h3>

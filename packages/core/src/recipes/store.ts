@@ -27,6 +27,8 @@ export interface RecipeStore {
   listRecipes(): Promise<Recipe[]>
   /** Creates a recipe (id null) or replaces one's title, steps and ingredients. */
   saveRecipe(id: string | null, input: RecipeInput): Promise<Recipe>
+  /** The photo stored at a recipe's photoPath. Left out where photos aren't kept. */
+  loadPhoto?(path: string): Promise<Blob>
   /** Deletes a recipe and its cook log. */
   removeRecipe(id: string): Promise<void>
   /** Every logged cook, newest first. */

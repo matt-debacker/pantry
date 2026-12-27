@@ -61,6 +61,8 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
     }))
     return { reference, recipes, cooks, matches, staples }
   }, [store, inventory])
+  // The same function between renders, so a photo on screen isn't loaded again.
+  const loadPhoto = useMemo(() => store.loadPhoto?.bind(store), [store])
   const rest = useStoreData(store, load, EMPTY)
 
   // The shopping list is loaded on its own, so that ticking an item off reads nothing else.
@@ -113,6 +115,7 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
     // Nothing shows until the list has loaded too: adding to it checks what is already there.
     reference: list.data && rest.data.reference,
     shoppingList,
+    loadPhoto,
     loading: rest.loading || list.loading,
     error: list.error ?? rest.error,
     clearError,
