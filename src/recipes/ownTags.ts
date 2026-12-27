@@ -11,10 +11,10 @@ export function loadOwnTags(householdId: string): string[] {
   try {
     const saved: unknown = JSON.parse(platform.storage().getItem(keyFor(householdId)) ?? '[]')
     if (!Array.isArray(saved)) return []
-    return saved
-      .filter((tag): tag is string => typeof tag === 'string' && tag.trim() !== '')
-      .map((tag) => tag.slice(0, MAX_STYLE_LENGTH))
-      .slice(0, MAX_OWN_TAGS)
+    const tags = saved
+      .filter((tag) => typeof tag === 'string')
+      .map((tag) => tag.trim().slice(0, MAX_STYLE_LENGTH).trim())
+    return [...new Set(tags)].filter(Boolean).slice(0, MAX_OWN_TAGS)
   } catch {
     return []
   }

@@ -110,7 +110,7 @@ describe('New recipe ideas', () => {
   })
 
   it('starts with the tags saved on the device, not picked', async () => {
-    const { user } = await open({ tags: ['Nut-free'] })
+    const { user } = await open({ tags: ['Nut-free', ' Nut-free ', ' '] })
     const tag = await screen.findByRole('button', { name: 'Nut-free' })
     expect(tag).toHaveAttribute('aria-pressed', 'false')
     await user.click(tag)
