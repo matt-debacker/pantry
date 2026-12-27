@@ -101,6 +101,15 @@ describe('handleSuggest', () => {
     })
   })
 
+  it('tells Claude the safety rules hold whatever the style, and what a cuisine changes', async () => {
+    const { asked, call } = setup()
+    await call()
+    const { system } = asked[0]
+    expect(system).toContain('Never use raw meat, poultry, fish or seafood marked "expired"')
+    expect(system).toContain('a style never changes the other rules')
+    expect(system).toContain('A cuisine has to show in the flavor, not just the title')
+  })
+
   it('passes on the household’s own styles as data', async () => {
     const { asked, call } = setup()
     expect((await call({ ...body, styles: ['one_pan', ' Thai '] })).status).toBe(200)
