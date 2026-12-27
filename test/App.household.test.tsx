@@ -53,9 +53,10 @@ vi.mock('@shelftotable/core/household/householdSettingsClient', () => ({
 }))
 
 const setAi = vi.hoisted(() => vi.fn(async () => {}))
+const aiOn = vi.hoisted(() => vi.fn(async () => false))
 vi.mock('@shelftotable/core/recipes/suggestClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@shelftotable/core/recipes/suggestClient')>()),
-  supabaseSuggestClient: () => ({ isOn: async () => false, setOn: setAi, suggest: vi.fn() }),
+  supabaseSuggestClient: () => ({ isOn: aiOn, setOn: setAi, suggest: vi.fn() }),
 }))
 
 describe('App household screen', () => {
@@ -118,6 +119,33 @@ describe('App household screen', () => {
     await user.click(toggle)
     expect(setAi).toHaveBeenCalledWith(true)
     expect(toggle).toBeChecked()
+  })
+
+  it('keeps each household’s recipe idea tags apart', async () => {
+    aiOn.mockResolvedValue(true)
+    window.localStorage.setItem('pantry.ideaTags.h1', '["Thai"]')
+    const user = userEvent.setup()
+    render(<App />)
+    const openStyles = async () => {
+      await user.click(await screen.findByRole('button', { name: 'Recipes' }))
+      await user.click(await screen.findByRole('button', { name: 'What can I cook?' }))
+      await user.click(await screen.findByRole('button', { name: 'Style Any' }))
+    }
+    await openStyles()
+    await user.click(screen.getByRole('button', { name: 'Thai' }))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+
+    // Renaming reads the household again, which now answers with another one.
+    await user.click(screen.getByRole('button', { name: 'Household' }))
+    await user.click(await screen.findByRole('button', { name: 'Rename' }))
+    current.mockResolvedValue({ id: 'h2', name: 'The Joneses' })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('The Joneses', { selector: '.household-name' })
+
+    await openStyles()
+    expect(screen.queryByRole('button', { name: 'Thai' })).not.toBeInTheDocument()
+    aiOn.mockResolvedValue(false)
+    window.localStorage.removeItem('pantry.ideaTags.h1')
   })
 
   it('registers the phone for the digest once signed in, and carries on if that fails', async () => {
