@@ -95,6 +95,22 @@ do $$ begin
   assert (select count(*) from notifications where data ->> 'name' = 'Hal') = 2, 'Fay and Gus, not Hal';
 end $$;
 
+-- Joins are pushed too, but not once read or a day old -------------------------------
+do $$ begin
+  assert (select count(*) from notifications where push_claimed_at is null) = 3, 'three joins to push';
+end $$;
+update notifications set read_at = now() where data ->> 'name' = 'Gus';
+update notifications set created_at = now() - interval '25 hours'
+  where data ->> 'name' = 'Hal' and user_id = 'f2f2f2f2-0000-0000-0000-0000000000f2';
+do $$
+declare
+  pushed record;
+begin
+  select * into strict pushed from claim_unsent_notifications();
+  assert pushed.kind = 'member_joined' and pushed.data ->> 'name' = 'Hal'
+    and pushed.user_id = 'f1f1f1f1-0000-0000-0000-0000000000f1', 'only the new, unread one';
+end $$;
+
 -- Cancelling takes the invite back ---------------------------------------------------
 set role authenticated;
 select leave_household(:'home');
@@ -111,10 +127,19 @@ do $$ begin
   assert not exists (select 1 from notifications where kind = 'household_invite'), 'taken back';
 end $$;
 
--- At most 10 a day: three so far -----------------------------------------------------
+-- Someone who never confirmed the address isn't told -----------------------------------
+update auth.users set email_confirmed_at = null where email = 'hal@example.com';
 set role authenticated;
-select from generate_series(1, 7) n, lateral invite_by_email(:'home', 'p' || n || '@example.com');
-select pg_temp.expect_error(format('select invite_by_email(%L, %L)', :'home', 'p8@example.com'), 'a lot of invites');
+select from invite_by_email(:'home', 'hal@example.com');
+reset role;
+do $$ begin
+  assert not exists (select 1 from notifications where kind = 'household_invite'), 'not proven to be Hal';
+end $$;
+
+-- At most 10 a day: four so far -----------------------------------------------------
+set role authenticated;
+select from generate_series(1, 6) n, lateral invite_by_email(:'home', 'p' || n || '@example.com');
+select pg_temp.expect_error(format('select invite_by_email(%L, %L)', :'home', 'p7@example.com'), 'a lot of invites');
 
 -- Leaving drops who joined ------------------------------------------------------------
 select leave_household(:'home');

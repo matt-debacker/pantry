@@ -78,7 +78,8 @@ begin
   from auth.users u
   join public.households h on h.id = target_household
   left join public.profiles p on p.id = auth.uid()
-  where lower(u.email) = address;
+  -- Only the address's real owner, not someone who signed up with it and never proved it.
+  where lower(u.email) = address and u.email_confirmed_at is not null;
 
   return invite;
 end;
@@ -191,7 +192,8 @@ $$;
 
 -- Called by the send-notifications function with the service role. Hands over each
 -- invite notification that hasn't been pushed, once, unless it was already read or
--- is more than a day old. Claiming first means two overlapping runs never push twice.
+-- is more than a day old. Claiming first means two overlapping runs never push twice; a
+-- push that then fails isn't tried again, as the notification is in the app anyway.
 create or replace function public.claim_unsent_notifications()
 returns table (user_id uuid, kind text, source_key text, data jsonb)
 language sql
