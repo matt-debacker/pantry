@@ -253,6 +253,17 @@ export default function App({
     return userId ? new SupabaseRecipeStore(supabase) : null
   }, [recipeStore, store, userId])
 
+  const signOutHere = (client: AuthClient) => {
+    // An unanswered invite belongs to this person, not whoever signs in next.
+    clearPendingInvite()
+    setPendingInvite(null)
+    setLinkError(null)
+    // Leave now: offline, Supabase can spend 25 seconds renewing an old sign-in before it's removed.
+    setSession(null)
+    // It's removed from this device even if the server can't be told, so there's nothing to report.
+    client.signOut().catch(() => {})
+  }
+
   const deleteAccount = (household: Household | null) =>
     session &&
     auth &&
@@ -263,12 +274,8 @@ export default function App({
         household={household}
         askApple={usesApple(session) ? platform.askApple : undefined}
         onDeleted={({ appleAccessLeft }) => {
-          clearPendingInvite()
-          setPendingInvite(null)
-          setLinkError(null)
           setFarewell(appleAccessLeft ? DELETED_APPLE_LEFT : DELETED)
-          // The account is gone, so leave its screens even if signing out can't reach the server.
-          void auth.signOut().catch(() => setSession(null))
+          signOutHere(auth)
         }}
       />
     )
@@ -276,16 +283,7 @@ export default function App({
   const signOut = session && auth && (
     <div className="account">
       <span className="meta">{session.user.email}</span>
-      <button
-        type="button"
-        onClick={() => {
-          // An unanswered invite belongs to this person, not whoever signs in next.
-          clearPendingInvite()
-          setPendingInvite(null)
-          setLinkError(null)
-          void auth.signOut()
-        }}
-      >
+      <button type="button" onClick={() => signOutHere(auth)}>
         Sign out
       </button>
     </div>
