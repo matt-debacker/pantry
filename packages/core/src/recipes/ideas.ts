@@ -2,7 +2,7 @@ import { roundTo3Decimals } from '../lib/round'
 import type { Unit } from '../inventory/types'
 import { splitCombined } from './parseIngredient'
 import { planStock, type StockInput, type StockPlan } from './rank'
-import { suggestableStock, type SuggestedRecipe } from './suggestClient'
+import type { SuggestedRecipe } from './suggestClient'
 import type { Ingredient, RecipeInput } from './types'
 
 /** More to buy than this is called a big shop. */
@@ -43,9 +43,7 @@ function tidyIngredient(
  * Claude's recipes with what each uses up and what to buy, worked out here from the pantry rather
  * than taken from Claude. Ones that use the most expiring items come first, then the fewest to buy.
  */
-export function recipeIdeas(suggestions: Suggestion[], input: StockInput): RecipeIdea[] {
-  // The same food Claude was told about, so expired chicken counts as something to buy.
-  const stock = { ...input, stocked: suggestableStock(input.stocked, input.today) }
+export function recipeIdeas(suggestions: Suggestion[], stock: StockInput): RecipeIdea[] {
   return suggestions
     .map(({ id, title, description, steps, ingredients }): RecipeIdea => {
       const recipe = {

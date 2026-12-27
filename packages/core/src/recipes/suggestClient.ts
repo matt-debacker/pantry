@@ -11,10 +11,11 @@ import {
   type SuggestRequest,
   type Suggestions,
 } from '../../../../supabase/functions/_shared/suggestions.ts'
-import { compareByExpiry, expiryStatus, toISODate } from '../inventory/dates'
+import { compareByExpiry, toISODate } from '../inventory/dates'
 import type { StockedBatch, Unit } from '../inventory/types'
 import { functionErrorCode } from '../lib/functionError'
 import { unwrap } from '../lib/supabaseError'
+import { cookableStock } from './stock'
 
 export type { Style, SuggestedRecipe, SuggestError, SuggestRequest, Suggestions }
 
@@ -40,14 +41,6 @@ const KNOWN_ERRORS: SuggestError[] = [
   'daily_cap',
 ]
 
-/** What new recipes can use: everything in stock but expired meat and fish, which nobody should be told to cook. */
-export const suggestableStock = (stocked: StockedBatch[], today: Date = new Date()) =>
-  stocked.filter(
-    ({ quantity, product, expiryDate }) =>
-      quantity > 0 &&
-      !(product.category === 'meat_fish' && expiryStatus(expiryDate, today) === 'expired'),
-  )
-
 export interface SuggestOptions {
   styles?: Style[]
   /** Titles already suggested, oldest first. */
@@ -65,7 +58,7 @@ export function suggestRequest(
   units: Unit[],
   { styles = [], avoid = [], today = new Date() }: SuggestOptions = {},
 ): SuggestRequest | null {
-  const inStock = suggestableStock(stocked, today)
+  const inStock = cookableStock(stocked, today)
   if (inStock.length === 0) return null
   return {
     today: toISODate(today),
