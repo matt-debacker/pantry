@@ -1407,6 +1407,21 @@ ol.recipes {
   overflow-wrap: anywhere;
 }
 
+.toast.undo {
+  gap: var(--space-3);
+  padding-left: var(--space-4);
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.toast.undo p {
+  flex: 1;
+  min-width: 0;
+  margin: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+
 @media (min-width: 48rem) {
   .tab-bar {
     left: 50%;

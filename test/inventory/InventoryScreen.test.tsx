@@ -653,6 +653,31 @@ describe('InventoryScreen', () => {
     expect(await names(store)).toEqual(['Rice'])
   })
 
+  it('puts a used up batch back with Undo', async () => {
+    const { store, user } = await setup([rice, milk])
+    const before = await store.listBatches()
+    const batch = await openBatch(user, 'Milk, 1 L')
+    await user.click(within(batch).getByRole('button', { name: 'Used it up' }))
+    expect(await screen.findByText('Removed Milk.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('heading', { name: 'Milk' })).toBeInTheDocument()
+    expect(screen.queryByText('Removed Milk.')).not.toBeInTheDocument()
+    // Same amount, unit, location, expiry date and identity; no copy of the product left over.
+    expect(await store.listBatches()).toEqual(expect.arrayContaining(before))
+    expect(await store.listBatches()).toHaveLength(2)
+  })
+
+  it('offers no Undo when "Used it up" fails', async () => {
+    const { store, user } = await setup([rice])
+    vi.spyOn(store, 'removeBatch').mockRejectedValueOnce(new Error('Network down'))
+    const batch = await openBatch(user, 'Rice, 2 kg')
+    await user.click(within(batch).getByRole('button', { name: 'Used it up' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network down')
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+  })
+
   it('edits an item', async () => {
     const { store, user } = await setup([milk])
     const batch = await openBatch(user, 'Milk, 1 L')

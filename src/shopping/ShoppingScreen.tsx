@@ -16,6 +16,7 @@ import {
 } from '@shelftotable/core/shopping/lines'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { ErrorToast } from '../ui/ErrorToast'
+import { useUndo } from '../ui/useUndo'
 
 /** How long a status message stays up. */
 const STATUS_MS = 5000
@@ -39,6 +40,7 @@ export function ShoppingScreen({
   const [status, setStatus] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const field = useRef<HTMLInputElement>(null)
+  const { offer: offerUndo, toast: undoToast } = useUndo()
   const lines = useMemo(
     () => shoppingLines(recipes.shoppingList, recipes.recipes),
     [recipes.shoppingList, recipes.recipes],
@@ -106,6 +108,16 @@ export function ShoppingScreen({
     if (added !== null) setStatus(addedText(added))
   }
 
+  async function clearBought() {
+    const cleared = bought.flatMap((line) => line.items)
+    const message =
+      bought.length === 1
+        ? `Removed ${lineText(bought[0], units)}.`
+        : `Removed ${bought.length} bought items.`
+    if (!(await recipes.removeShoppingItems(itemIds(bought)))) return
+    offerUndo(message, () => void recipes.restoreShoppingItems(cleared))
+  }
+
   const row = (line: ShoppingLine) => {
     const text = lineText(line, units)
     return (
@@ -149,6 +161,7 @@ export function ShoppingScreen({
   return (
     <>
       {!editing && <ErrorToast onDismiss={recipes.clearError}>{recipes.error}</ErrorToast>}
+      {!recipes.error && undoToast}
       <form className="add-line" onSubmit={add} aria-label="Add to the list">
         <input
           ref={field}
@@ -191,11 +204,7 @@ export function ShoppingScreen({
             <h3 id="bought-heading" className="overline">
               Bought
             </h3>
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => void recipes.removeShoppingItems(itemIds(bought))}
-            >
+            <button type="button" className="quiet" onClick={() => void clearBought()}>
               Clear bought
             </button>
           </div>

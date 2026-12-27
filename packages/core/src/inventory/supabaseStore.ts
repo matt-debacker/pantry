@@ -204,6 +204,12 @@ export class SupabaseInventoryStore implements InventoryStore {
     unwrap(await this.client.from('batches').delete().eq('id', id))
   }
 
+  async restoreBatch(batch: Batch) {
+    // Its own id and date too, so it is the same batch again. Who added it becomes whoever undid.
+    const row = { ...batchRow(batch), id: batch.id, created_at: batch.createdAt }
+    unwrap(await this.client.from('batches').insert(row))
+  }
+
   async useSome(batchId: string, amount: number) {
     unwrap(await this.client.rpc('use_some', { batch_id: batchId, amount }))
   }

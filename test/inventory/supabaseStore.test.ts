@@ -165,3 +165,31 @@ describe('SupabaseInventoryStore subscribe', () => {
     expect(client.removeChannel).toHaveBeenCalledWith(channel)
   })
 })
+
+describe('SupabaseInventoryStore restoreBatch', () => {
+  it('inserts the removed batch with its id and date', async () => {
+    const builder = query({ data: null, error: null })
+    const from = vi.fn(() => builder)
+    const store = new SupabaseInventoryStore({ from } as unknown as SupabaseClient)
+
+    await store.restoreBatch({
+      id: 'b1',
+      productId: 'p1',
+      quantity: 2,
+      unit: 'kg',
+      location: 'pantry',
+      expiryDate: '2030-01-01',
+      createdAt: '2026-01-01T00:00:00Z',
+    })
+    expect(from).toHaveBeenCalledWith('batches')
+    expect(builder.insert).toHaveBeenCalledWith({
+      id: 'b1',
+      product_id: 'p1',
+      quantity: 2,
+      unit: 'kg',
+      location: 'pantry',
+      expiry_date: '2030-01-01',
+      created_at: '2026-01-01T00:00:00Z',
+    })
+  })
+})

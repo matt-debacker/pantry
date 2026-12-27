@@ -24,6 +24,8 @@ export interface InventoryStore {
   addBatch(input: BatchInput): Promise<Batch>
   updateBatch(id: string, changes: Partial<BatchInput>): Promise<Batch>
   removeBatch(id: string): Promise<void>
+  /** Puts a removed batch back as it was, for Undo. */
+  restoreBatch(batch: Batch): Promise<void>
   /**
    * "Used some": takes an amount (in the batch's unit) off a batch, spilling into
    * the product's other batches soonest-expiring first. All or nothing.
@@ -106,6 +108,10 @@ export class LocalInventoryStore extends LocalStore implements InventoryStore {
       'batches',
       this.read<Batch>('batches').filter((batch) => batch.id !== id),
     )
+  }
+
+  async restoreBatch(batch: Batch) {
+    this.write('batches', [...this.read<Batch>('batches'), batch])
   }
 
   async useSome(batchId: string, amount: number) {

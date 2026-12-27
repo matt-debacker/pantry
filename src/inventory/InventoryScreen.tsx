@@ -9,6 +9,7 @@ import { useHouseholdData } from '../household/useHouseholdData'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { ErrorToast } from '../ui/ErrorToast'
+import { useUndo } from '../ui/useUndo'
 
 type View =
   | { name: 'list' }
@@ -31,6 +32,7 @@ export function InventoryScreen({
   const { reference, products, batches, lastUnits, loading, error } = inventory
   const [view, setView] = useState<View>(() => viewFor(request))
   const toList = () => setView({ name: 'list' })
+  const { offer: offerUndo, toast: undoToast } = useUndo()
 
   // A new pick while this screen is already open. Picking Add item again keeps a half-filled
   // add form; any other pick starts what was asked for.
@@ -51,9 +53,16 @@ export function InventoryScreen({
     return <LoadingOrRetry loading={loading} error={errorLine} onRetry={inventory.retry} />
   }
 
+  async function markUsedUp(batch: StockedBatch) {
+    if (!(await inventory.removeBatch(batch))) return
+    offerUndo(`Removed ${batch.product.name}.`, () => void inventory.restoreBatch(batch))
+  }
+
   return (
     <>
       {view.name === 'list' && <ErrorToast onDismiss={inventory.clearError}>{error}</ErrorToast>}
+      {/* An error takes the same spot, and matters more. */}
+      {view.name === 'list' && !error && undoToast}
       <BatchList
         items={batches}
         query={search}
@@ -62,7 +71,7 @@ export function InventoryScreen({
         categoryLabels={categoryLabels}
         onEdit={(batch) => setView({ name: 'edit', batch })}
         onUseSome={(batch, amount) => void inventory.consume(batch, amount)}
-        onUseUp={(batch) => void inventory.removeBatch(batch)}
+        onUseUp={(batch) => void markUsedUp(batch)}
         onDelete={(batch) => void inventory.removeBatch(batch)}
       />
 

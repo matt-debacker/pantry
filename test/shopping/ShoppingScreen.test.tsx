@@ -66,6 +66,44 @@ describe('ShoppingScreen', () => {
     expect(screen.queryByRole('list', { name: 'Bought' })).not.toBeInTheDocument()
   })
 
+  it('brings cleared lines back, still bought, with Undo', async () => {
+    const { store, user } = await setup([
+      { name: 'egg', amount: 2, unit: null, recipeId: 'pancakes' },
+      { name: 'egg', amount: 1, unit: null, recipeId: null },
+      { name: 'milk', amount: null, unit: null, recipeId: null },
+    ])
+    await user.click(await screen.findByRole('checkbox', { name: /3 egg/ }))
+    await screen.findByRole('list', { name: 'Bought' })
+    await user.click(screen.getByRole('checkbox', { name: 'milk' }))
+    await screen.findByText('Everything is bought.')
+    const before = await store.listShoppingList()
+
+    await user.click(screen.getByRole('button', { name: 'Clear bought' }))
+    expect(await screen.findByText('Removed 2 bought items.')).toBeInTheDocument()
+    expect(await store.listShoppingList()).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('list', { name: 'Bought' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    const after = await store.listShoppingList()
+    expect(after).toHaveLength(before.length)
+    expect(after).toEqual(expect.arrayContaining(before))
+  })
+
+  it('brings a line back as a one-off when its recipe was deleted before Undo', async () => {
+    const { store, recipe, user } = await setup([
+      { name: 'flour', amount: null, unit: null, recipeId: 'pancakes' },
+    ])
+    await user.click(await screen.findByRole('checkbox', { name: 'flour' }))
+    await user.click(await screen.findByRole('button', { name: 'Clear bought' }))
+    const undo = await screen.findByRole('button', { name: 'Undo' })
+    await store.removeRecipe(recipe.id)
+    await user.click(undo)
+
+    expect(await screen.findByRole('list', { name: 'Bought' })).toBeInTheDocument()
+    expect(await store.listShoppingList()).toMatchObject([{ name: 'flour', recipeId: null }])
+  })
+
   const milk = { name: 'milk', amount: null, unit: null, recipeId: null }
   const box = () => screen.getByRole('checkbox', { name: 'milk' })
 

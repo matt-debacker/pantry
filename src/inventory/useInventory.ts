@@ -190,5 +190,7 @@ export function useInventory(store: InventoryStore) {
     /** "Used some": takes the amount off this batch, spilling into the product's other batches. */
     consume: (batch: StockedBatch, amount: number) => run(() => store.useSome(batch.id, amount)),
     removeBatch: (batch: StockedBatch) => run(() => store.removeBatch(batch.id)),
+    restoreBatch: ({ product: _product, ...batch }: StockedBatch) =>
+      run(() => store.restoreBatch(batch)),
   }
 }
