@@ -18,6 +18,8 @@ interface Props {
   batches: StockedBatch[]
   units: Unit[]
   matches: IngredientMatch[]
+  /** Names of what the household always has. */
+  staples: string[]
   onConfirm: (uses: CookUse[]) => void | Promise<void>
   onBack: () => void
 }
@@ -58,6 +60,7 @@ function AmountField(props: {
 /** What to tell the person about one line, or null when it needs no comment. */
 function lineNote(line: PlanLine, units: Unit[]): string | null {
   if (line.skipped) return 'Skipped: nothing is taken off.'
+  if (line.staple) return 'You always have this, so nothing is taken off.'
   switch (line.flag) {
     case 'missing':
       return 'Nothing in stock matches. Pick an item, or skip it.'
@@ -86,14 +89,22 @@ function lineNote(line: PlanLine, units: Unit[]): string | null {
  * The second step of logging a cook: each ingredient with the item it will come
  * off and how much. Nothing is subtracted until "Confirm"; lines can be changed or skipped.
  */
-export function CookConfirm({ recipe, batches, units, matches, onConfirm, onBack }: Props) {
+export function CookConfirm({
+  recipe,
+  batches,
+  units,
+  matches,
+  staples,
+  onConfirm,
+  onBack,
+}: Props) {
   const [changes, setChanges] = useState<Record<number, LineChange | undefined>>({})
   const [error, setError] = useState<string | null>(null)
   const { busy, run } = useOneAtATime()
 
   const lines = useMemo(
-    () => planCook(recipe, batches, units, matches, changes),
-    [recipe, batches, units, matches, changes],
+    () => planCook(recipe, batches, units, matches, changes, staples),
+    [recipe, batches, units, matches, changes, staples],
   )
   // Every in-stock product, once, for the pickers.
   const products = useMemo(() => {

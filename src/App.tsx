@@ -23,6 +23,7 @@ import {
 } from '@shelftotable/core/household/householdClient'
 import { supabaseAccountClient } from '@shelftotable/core/household/accountClient'
 import { DeleteAccountSection } from './household/DeleteAccountSection'
+import { StaplesSection } from './household/StaplesSection'
 import { HouseholdScreen } from './household/HouseholdScreen'
 import { supabaseHouseholdSettingsClient } from '@shelftotable/core/household/householdSettingsClient'
 import { supabaseInviteClient } from '@shelftotable/core/household/inviteClient'
@@ -423,6 +424,7 @@ export default function App({
                           onLeft={refresh}
                           onRenamed={refresh}
                         >
+                          <StaplesSection />
                           {digest && <DigestSettingsSection client={digest} />}
                         </HouseholdScreen>
                         {signOut}

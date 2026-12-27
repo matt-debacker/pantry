@@ -6,6 +6,7 @@ import {
   cleanSourceUrl,
   cleanShoppingEdit,
   cleanShoppingItem,
+  cleanStaple,
   cleanUses,
   compareCooks,
   type RecipeStore,
@@ -197,6 +198,28 @@ export class SupabaseRecipeStore implements RecipeStore {
     )
   }
 
+  async listStaples() {
+    const result = await this.client.from('staples').select('name').order('name')
+    // Before the migration is applied there is no table. Recipes work without it.
+    if (result.error?.code === 'PGRST205' || result.error?.code === '42P01') return []
+    return unwrap<{ name: string }[]>(result).map((row) => row.name)
+  }
+
+  async addStaple(name: string) {
+    unwrap(
+      await this.client
+        .from('staples')
+        .upsert(
+          { name: cleanStaple(name) },
+          { onConflict: 'household_id,name_key', ignoreDuplicates: true },
+        ),
+    )
+  }
+
+  async removeStaple(name: string) {
+    unwrap(await this.client.from('staples').delete().eq('name', name))
+  }
+
   async addToShoppingList(items: ShoppingItemInput[]) {
     if (items.length === 0) return
     const clean = items.map(cleanShoppingItem)
@@ -248,6 +271,7 @@ export class SupabaseRecipeStore implements RecipeStore {
       'recipe_ingredients',
       'cook_log',
       'ingredient_matches',
+      'staples',
       'shopping_list_items',
     ]
     for (const table of tables) {

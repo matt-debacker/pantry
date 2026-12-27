@@ -42,6 +42,8 @@ export interface StockInput {
   stocked: StockedBatch[]
   units: Unit[]
   matches: IngredientMatch[]
+  /** Names of what the household always has. */
+  staples: string[]
   today?: Date
 }
 
@@ -92,11 +94,11 @@ function expiringUsed(
 /** Checks a recipe, saved or not, against what's in stock and safe to cook. */
 export function planStock(
   recipe: Recipe,
-  { stocked, units, matches, today = new Date() }: StockInput,
+  { stocked, units, matches, staples, today = new Date() }: StockInput,
 ): StockPlan {
   // Expired meat and fish count as something to buy, never as in stock or to use up.
   const cookable = cookableStock(stocked, today)
-  const lines = planCook(recipe, cookable, units, matches, {}, today)
+  const lines = planCook(recipe, cookable, units, matches, {}, staples, today)
   return {
     lines,
     usesUp: expiringUsed(lines, cookable, units, today),
@@ -130,12 +132,13 @@ export function rankRecipes({
   stocked,
   units,
   matches,
+  staples,
   cooks,
   today = new Date(),
 }: RankingInput): RankedRecipe[] {
   return recipes
     .map((recipe): RankedRecipe => {
-      const plan = planStock(recipe, { stocked, units, matches, today })
+      const plan = planStock(recipe, { stocked, units, matches, staples, today })
       const mine = cooks.filter((c) => c.recipeId === recipe.id)
       const parts = {
         coverage: coverageOf(plan.lines),

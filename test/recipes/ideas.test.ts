@@ -16,6 +16,7 @@ const stock = {
   stocked: [batch('Spinach', '2026-12-27'), batch('Yoghurt', '2026-12-25'), batch('Rice', null)],
   units: BUILT_IN_UNITS,
   matches: [],
+  staples: [],
   today: new Date(2026, 11, 26),
 }
 

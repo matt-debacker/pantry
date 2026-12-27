@@ -1798,6 +1798,27 @@ button.line-text {
   align-self: flex-start;
 }
 
+/* Things the household always has, on the Household tab. */
+.staples ul {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.staples li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.staples li button {
+  flex: none;
+}
+
 /* Daily expiry digest, on the Household tab. */
 .digest {
   display: flex;
