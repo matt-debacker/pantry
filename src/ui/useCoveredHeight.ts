@@ -24,3 +24,19 @@ function coveredHeight() {
 export function useCoveredHeight(): number {
   return useSyncExternalStore(subscribe, coveredHeight)
 }
+
+/** Less than this is a browser's toolbar coming and going, not a keyboard. */
+const SMALLEST_KEYBOARD = 100
+
+function visibleHeightAboveKeyboard() {
+  const viewport = window.visualViewport
+  // A pinch zoom also shrinks the visual viewport, and must not move anything.
+  if (!viewport || viewport.scale > 1.01) return 0
+  const hidden = document.documentElement.clientHeight - viewport.height
+  return hidden > SMALLEST_KEYBOARD ? Math.round(viewport.height) : 0
+}
+
+/** The height left to see while the on-screen keyboard is open, or 0 while it is closed. */
+export function useHeightAboveKeyboard(): number {
+  return useSyncExternalStore(subscribe, visibleHeightAboveKeyboard)
+}

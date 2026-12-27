@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
+import { useCoveredHeight, useHeightAboveKeyboard } from './useCoveredHeight'
 
 const FOCUSABLE =
   'button, input:not([type="hidden"]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])'
@@ -41,6 +49,7 @@ function currentOpener(): HTMLElement | null {
  * A bottom sheet: a modal dialog over a dimmed screen. It keeps Tab inside and gives focus back
  * to whatever opened it. `closeOn` says what dismisses it besides its own buttons: a menu closes
  * on Escape or a tap outside; a form closes only through its buttons, so nothing typed is lost.
+ * While the on-screen keyboard is open, the sheet fits in the space above it.
  */
 export function Sheet({
   label,
@@ -97,8 +106,29 @@ export function Sheet({
     }
   }, [opener])
 
+  const covered = useCoveredHeight()
+  const visible = useHeightAboveKeyboard()
+  // Shrinking the sheet can leave the field being typed in scrolled out of it.
+  useEffect(() => {
+    const field = document.activeElement
+    if (visible && field && sheet.current?.contains(field)) {
+      field.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [visible])
+
   return (
-    <div className="sheet-backdrop" onClick={() => dismiss.current === 'any' && close.current()}>
+    <div
+      className={visible ? 'sheet-backdrop above-keyboard' : 'sheet-backdrop'}
+      style={
+        visible
+          ? ({
+              '--covered-height': `${covered}px`,
+              '--visible-height': `${visible}px`,
+            } as CSSProperties)
+          : undefined
+      }
+      onClick={() => dismiss.current === 'any' && close.current()}
+    >
       <div
         ref={sheet}
         className={className ? `sheet ${className}` : 'sheet'}

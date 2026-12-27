@@ -1694,6 +1694,26 @@ button.quiet.danger-text {
   background: var(--surface);
 }
 
+/*
+ * An iPhone keeps the page's height when the keyboard opens, so the sheet is lifted above it and
+ * held to the height that is still in view, clear of the status bar.
+ */
+.sheet-backdrop.above-keyboard {
+  padding-bottom: var(--covered-height);
+}
+
+.above-keyboard > .sheet {
+  max-height: calc(var(--visible-height) - var(--space-6) - env(safe-area-inset-top));
+  overflow-y: auto;
+  /* Keeps a field that is scrolled into view from ending up behind the pinned buttons. */
+  scroll-padding-bottom: 6rem;
+}
+
+/* The keyboard covers the home indicator, so no room is left for it. */
+.above-keyboard .sheet-footer {
+  padding-bottom: var(--space-3);
+}
+
 /* Segmented control: radio buttons drawn as one pill track. */
 .segmented {
   margin: 0;
