@@ -41,6 +41,14 @@ do $$ begin
   assert not exists (select 1 from device_tokens), 'E1 no longer does';
 end $$;
 
+-- Signing out on one phone removes that one and leaves the member's others.
+select save_device_token(repeat('cd', 32));
+select save_device_token(repeat('ef', 32));
+delete from device_tokens where token = repeat('cd', 32);
+do $$ begin
+  assert (select array_agg(token) from device_tokens) = array[repeat('ef', 32)], 'only the other phone is left';
+end $$;
+
 -- Signed-out callers can't save one.
 reset request.jwt.claim.sub;
 reset role;

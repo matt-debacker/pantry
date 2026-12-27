@@ -5,7 +5,8 @@ import { supabaseDigestClient } from '@shelftotable/core/digest/digestClient'
 /** A chainable stand-in for the query builder that resolves to `result`. */
 function query(result: { data: unknown; error: unknown }) {
   const builder: Record<string, unknown> = {}
-  for (const method of ['select', 'upsert', 'maybeSingle']) builder[method] = vi.fn(() => builder)
+  for (const method of ['select', 'upsert', 'maybeSingle', 'delete', 'eq'])
+    builder[method] = vi.fn(() => builder)
   builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve)
   return builder as Record<string, ReturnType<typeof vi.fn>>
 }
@@ -59,5 +60,14 @@ describe('supabaseDigestClient', () => {
       'abc123',
     )
     expect(rpc).toHaveBeenCalledWith('save_device_token', { token: 'abc123' })
+  })
+
+  it('removes only the given iPhone, leaving the member’s other phones', async () => {
+    const rows = query({ data: null, error: null })
+    const client = clientWith(rows)
+    await supabaseDigestClient(client).removeDeviceToken('abc123')
+    expect(client.from).toHaveBeenCalledWith('device_tokens')
+    expect(rows.delete).toHaveBeenCalled()
+    expect(rows.eq).toHaveBeenCalledWith('token', 'abc123')
   })
 })
