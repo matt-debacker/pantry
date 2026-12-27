@@ -790,7 +790,7 @@ ol.recipes {
   margin-bottom: var(--space-6);
 }
 
-.style-row {
+.tag-row {
   display: flex;
   gap: var(--space-4);
   align-items: center;
@@ -800,7 +800,7 @@ ol.recipes {
   text-align: left;
 }
 
-.style-value {
+.tag-value {
   flex: 1;
   text-align: right;
   overflow: hidden;
@@ -810,7 +810,7 @@ ol.recipes {
   white-space: nowrap;
 }
 
-.style-sheet .filters {
+.tag-sheet .filters {
   flex-wrap: wrap;
   margin-top: var(--space-1);
 }
@@ -820,7 +820,7 @@ ol.recipes {
 }
 
 /* As high as the pills beside it. */
-.style-sheet .own-tag button {
+.tag-sheet .own-tag button {
   min-height: 36px;
 }
 
@@ -831,7 +831,7 @@ ol.recipes {
   padding: 0;
 }
 
-.style-sheet .sheet-footer .primary {
+.tag-sheet .sheet-footer .primary {
   width: 100%;
 }
 

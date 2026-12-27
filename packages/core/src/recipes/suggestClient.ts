@@ -44,7 +44,7 @@ const KNOWN_ERRORS: SuggestError[] = [
 ]
 
 export interface SuggestOptions {
-  /** Built-in styles and the person's own tags. */
+  /** The person's own tags. */
   styles?: string[]
   /** Titles already suggested, oldest first. */
   avoid?: string[]

@@ -56,9 +56,9 @@ async function open({
   return { store, suggest, user }
 }
 
-/** Opens the sheet of styles from the row that says what is picked. */
-const openStyles = async (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(await screen.findByRole('button', { name: /^Style / }))
+/** Opens the sheet of tags from the row that says what is picked. */
+const openTags = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(await screen.findByRole('button', { name: /^Tags / }))
 
 const done = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole('button', { name: 'Done' }))
@@ -95,45 +95,43 @@ describe('New recipe ideas', () => {
 
   it('sends tags of your own, and remembers them until they are removed', async () => {
     const { suggest, user } = await open()
-    await openStyles(user)
+    await openTags(user)
     const box = await screen.findByRole('textbox', { name: 'Your own tag' })
     await user.type(box, ' Thai {Enter}')
     // One that is already there is picked, not added again.
-    await user.type(box, 'one pan{Enter}')
+    await user.type(box, 'Quick{Enter}')
     await user.type(box, 'thai{Enter}')
     expect(screen.getByRole('button', { name: 'Thai' })).toHaveAttribute('aria-pressed', 'true')
     await done(user)
-    expect(screen.getByRole('button', { name: 'Style Thai, One pan' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tags Thai, Quick' })).toBeInTheDocument()
     await user.click(await askButton())
     expect(suggest.suggest).toHaveBeenLastCalledWith(
-      expect.objectContaining({ styles: ['Thai', 'one_pan'] }),
+      expect.objectContaining({ styles: ['Thai', 'Quick'] }),
     )
-    expect(loadOwnTags('')).toEqual(['Thai'])
+    expect(loadOwnTags('')).toEqual(['Thai', 'Quick'])
 
-    await openStyles(user)
+    await openTags(user)
     await user.click(screen.getByRole('button', { name: 'Remove tag Thai' }))
     expect(screen.queryByRole('button', { name: 'Thai' })).not.toBeInTheDocument()
-    expect(loadOwnTags('')).toEqual([])
+    expect(loadOwnTags('')).toEqual(['Quick'])
     await done(user)
     await user.click(screen.getByRole('button', { name: 'Suggest something else' }))
-    expect(suggest.suggest).toHaveBeenLastCalledWith(
-      expect.objectContaining({ styles: ['one_pan'] }),
-    )
+    expect(suggest.suggest).toHaveBeenLastCalledWith(expect.objectContaining({ styles: ['Quick'] }))
   })
 
   it('keeps a tag that was typed but not added when the sheet is done', async () => {
     const { user } = await open()
-    await openStyles(user)
+    await openTags(user)
     await user.type(screen.getByRole('textbox', { name: 'Your own tag' }), 'Thai')
     await done(user)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Style Thai' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tags Thai' })).toBeInTheDocument()
   })
 
   it('starts with the tags saved on the device, not picked', async () => {
     const { user } = await open({ tags: ['Nut-free', ' Nut-free ', ' '] })
-    expect(await screen.findByRole('button', { name: 'Style Any' })).toBeInTheDocument()
-    await openStyles(user)
+    expect(await screen.findByRole('button', { name: 'Tags None' })).toBeInTheDocument()
+    await openTags(user)
     const tag = await screen.findByRole('button', { name: 'Nut-free' })
     expect(tag).toHaveAttribute('aria-pressed', 'false')
     await user.click(tag)
@@ -142,21 +140,21 @@ describe('New recipe ideas', () => {
 
   it('stops taking tags once there are ten', async () => {
     const { user } = await open({ tags: Array.from({ length: 12 }, (_, i) => `Tag ${i}`) })
-    await openStyles(user)
+    await openTags(user)
     expect(await screen.findAllByRole('button', { name: /^Remove tag/ })).toHaveLength(10)
     expect(screen.queryByRole('textbox', { name: 'Your own tag' })).not.toBeInTheDocument()
   })
 
-  it('sends the styles picked, and the titles to avoid when asked again', async () => {
-    const { suggest, user } = await open()
-    await openStyles(user)
+  it('sends the tags picked, and the titles to avoid when asked again', async () => {
+    const { suggest, user } = await open({ tags: ['Quick'] })
+    await openTags(user)
     await user.click(await screen.findByRole('button', { name: 'Quick' }))
     await done(user)
     await user.click(await askButton())
     expect(suggest.suggest).toHaveBeenLastCalledWith(
-      expect.objectContaining({ styles: ['quick'], avoid: [] }),
+      expect.objectContaining({ styles: ['Quick'], avoid: [] }),
     )
-    await openStyles(user)
+    await openTags(user)
     await user.click(screen.getByRole('button', { name: 'Quick' }))
     await done(user)
     suggest.suggest.mockResolvedValue(pie('Spinach soup'))

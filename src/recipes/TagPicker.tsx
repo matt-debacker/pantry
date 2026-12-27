@@ -5,45 +5,27 @@ import { Icon } from '../ui/icons'
 import { MAX_OWN_TAGS } from './ownTags'
 import type { RecipeIdeas } from './useRecipeIdeas'
 
-/** What each built-in style sends, and its label. The function's prompt explains the first three. */
-const STYLES: [string, string][] = [
-  ['quick', 'Quick'],
-  ['vegetarian', 'Vegetarian'],
-  ['one_pan', 'One pan'],
-  ['high protein', 'High protein'],
-  ['kid-friendly', 'Kid-friendly'],
-  ['soup or stew', 'Soup or stew'],
-  ['breakfast', 'Breakfast'],
-  ['Mexican', 'Mexican'],
-  ['Asian', 'Asian'],
-]
-
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
-
-const labelFor = (style: string) => STYLES.find(([known]) => known === style)?.[1] ?? style
-
-/** One row saying which styles new recipe ideas follow. It opens a sheet to change them. */
-export function StylePicker({ ideas }: { ideas: RecipeIdeas }) {
+/** One row saying which tags new recipe ideas follow. It opens a sheet to change them. */
+export function TagPicker({ ideas }: { ideas: RecipeIdeas }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <button
         type="button"
-        className="style-row"
+        className="tag-row"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <span>Style</span>{' '}
-        <span className="style-value">{ideas.styles.map(labelFor).join(', ') || 'Any'}</span>
+        <span>Tags</span> <span className="tag-value">{ideas.styles.join(', ') || 'None'}</span>
         <span aria-hidden="true">›</span>
       </button>
-      {open && <StyleSheet ideas={ideas} onClose={() => setOpen(false)} />}
+      {open && <TagSheet ideas={ideas} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-/** The built-in styles, and tags the person typed. A tap picks or unpicks one straight away. */
-function StyleSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => void }) {
+/** The tags the person typed. A tap picks or unpicks one straight away. */
+function TagSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => void }) {
   const { styles, ownTags } = ideas
   const [text, setText] = useState('')
 
@@ -51,9 +33,7 @@ function StyleSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => voi
     const tag = text.trim()
     if (!tag) return
     // Typing one that is already there picks it.
-    const known =
-      STYLES.find(([style, label]) => same(style, tag) || same(label, tag))?.[0] ??
-      ownTags.find((own) => same(own, tag))
+    const known = ownTags.find((own) => own.toLowerCase() === tag.toLowerCase())
     if (!known) ideas.addTag(tag)
     else if (!styles.includes(known)) ideas.toggleStyle(known)
     setText('')
@@ -64,26 +44,22 @@ function StyleSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => voi
     add()
   }
 
-  const pill = (style: string) => (
+  const pill = (tag: string) => (
     <button
       type="button"
-      aria-pressed={styles.includes(style)}
-      onClick={() => ideas.toggleStyle(style)}
+      aria-pressed={styles.includes(tag)}
+      onClick={() => ideas.toggleStyle(tag)}
     >
-      {labelFor(style)}
+      {tag}
     </button>
   )
 
   return (
-    <Sheet label="Style" onClose={onClose} closeOn="escape" className="form-sheet style-sheet">
-      <h2>Style</h2>
-      <p className="hint">Pick any that new ideas should follow.</p>
-      <div className="filters" role="group" aria-label="Styles">
-        {STYLES.map(([style]) => (
-          <span key={style}>{pill(style)}</span>
-        ))}
-      </div>
-      <h3 className="overline">Your tags</h3>
+    <Sheet label="Tags" onClose={onClose} closeOn="escape" className="form-sheet tag-sheet">
+      <h2>Tags</h2>
+      <p className="hint">
+        A cuisine, a diet or anything else about the dish. New ideas follow the ones you pick.
+      </p>
       {ownTags.length > 0 && (
         <div className="filters" role="group" aria-label="Your tags">
           {ownTags.map((tag) => (
@@ -105,7 +81,7 @@ function StyleSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => voi
         <form className="add-line" onSubmit={submit}>
           <input
             aria-label="Your own tag"
-            placeholder="Such as Thai or nut-free"
+            placeholder="Such as quick or Thai"
             maxLength={MAX_STYLE_LENGTH}
             value={text}
             onChange={(event) => setText(event.target.value)}

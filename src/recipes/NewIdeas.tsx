@@ -5,7 +5,7 @@ import { cookableStock } from '@shelftotable/core/recipes/stock'
 import type { SuggestError } from '@shelftotable/core/recipes/suggestClient'
 import type { ShoppingItem, ShoppingItemInput } from '@shelftotable/core/recipes/types'
 import { CookCards } from './CookCards'
-import { StylePicker } from './StylePicker'
+import { TagPicker } from './TagPicker'
 import type { RecipeIdeas } from './useRecipeIdeas'
 import { ErrorMessage } from '../ui/ErrorMessage'
 
@@ -58,7 +58,7 @@ export function NewIdeas({
       )}
       {on && (
         <>
-          <StylePicker ideas={ideas} />
+          <TagPicker ideas={ideas} />
           <button
             type="button"
             className="primary suggest"

@@ -126,12 +126,12 @@ describe('App household screen', () => {
     window.localStorage.setItem('pantry.ideaTags.h1', '["Thai"]')
     const user = userEvent.setup()
     render(<App />)
-    const openStyles = async () => {
+    const openTags = async () => {
       await user.click(await screen.findByRole('button', { name: 'Recipes' }))
       await user.click(await screen.findByRole('button', { name: 'What can I cook?' }))
-      await user.click(await screen.findByRole('button', { name: 'Style Any' }))
+      await user.click(await screen.findByRole('button', { name: 'Tags None' }))
     }
-    await openStyles()
+    await openTags()
     await user.click(screen.getByRole('button', { name: 'Thai' }))
     await user.click(screen.getByRole('button', { name: 'Done' }))
 
@@ -142,7 +142,7 @@ describe('App household screen', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await screen.findByText('The Joneses', { selector: '.household-name' })
 
-    await openStyles()
+    await openTags()
     expect(screen.queryByRole('button', { name: 'Thai' })).not.toBeInTheDocument()
     aiOn.mockResolvedValue(false)
     window.localStorage.removeItem('pantry.ideaTags.h1')
