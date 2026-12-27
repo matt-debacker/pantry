@@ -23,6 +23,7 @@ const row = {
   pack_unit: null,
   pack_contents_amount: null,
   pack_contents_unit: null,
+  last_location: 'fridge',
 }
 
 describe('SupabaseInventoryStore products', () => {
@@ -45,6 +46,7 @@ describe('SupabaseInventoryStore products', () => {
       packageSize: 1,
       packageUnit: 'L',
       pack: null,
+      lastLocation: 'fridge',
     })
     expect(builder.eq).toHaveBeenCalledWith('barcode', '7394376616228')
   })

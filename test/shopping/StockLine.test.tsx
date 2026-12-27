@@ -54,6 +54,7 @@ describe('Adding a bought line to the pantry', () => {
     expect(within(form).getByLabelText('Name')).toHaveValue('eggs')
     expect(within(form).getByLabelText('Quantity')).toHaveValue(12)
     expect(within(form).getByLabelText('Unit')).toHaveValue('count')
+    expect(within(form).getByRole('radio', { name: 'Fridge' })).toBeChecked()
     expect(within(form).getByLabelText('Expiry date')).not.toHaveValue('')
 
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
@@ -75,7 +76,7 @@ describe('Adding a bought line to the pantry', () => {
       productId: milk.id,
       quantity: 2,
       unit: 'L',
-      location: 'fridge',
+      location: 'freezer',
       expiryDate: null,
     })
     await show(store, inventory)
@@ -84,6 +85,7 @@ describe('Adding a bought line to the pantry', () => {
     expect(within(form).getByLabelText('Quantity')).toHaveValue(1)
     expect(within(form).getByLabelText('Unit')).toHaveValue('L')
     expect(within(form).getByLabelText('Category')).toHaveValue('dairy')
+    expect(within(form).getByRole('radio', { name: 'Freezer' })).toBeChecked()
     expect(within(form).getByLabelText('Expiry date')).toHaveValue(defaultExpiryDate(7))
   })
 
