@@ -7,6 +7,7 @@ const stock = (...statuses: StockStatus[]): IngredientStock[] =>
     status,
     matches: [],
     have: null,
+    expiredOn: null,
   }))
 
 describe('recipe look', () => {
