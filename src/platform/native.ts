@@ -74,5 +74,15 @@ export const nativePlatform: Platform = {
     async isEnabled() {
       return (await PushNotifications.checkPermissions()).receive === 'granted'
     },
+    onTap(handler) {
+      // The plugin keeps a tap that comes before anyone listens, such as one that starts the app.
+      const listener = PushNotifications.addListener(
+        'pushNotificationActionPerformed',
+        ({ actionId }) => {
+          if (actionId === 'tap') handler()
+        },
+      )
+      return () => void listener.then((l) => l.remove())
+    },
   },
 }

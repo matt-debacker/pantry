@@ -54,5 +54,10 @@ export interface Platform {
     register(): Promise<string>
     /** Whether notifications are already allowed on this device. */
     isEnabled(): Promise<boolean>
+    /**
+     * Calls back when a notification is tapped, including the tap that started the app.
+     * Returns a function that stops listening.
+     */
+    onTap(handler: () => void): () => void
   }
 }

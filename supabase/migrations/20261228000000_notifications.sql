@@ -15,7 +15,7 @@ create table public.notifications (
   data jsonb not null,
   created_at timestamptz not null default now(),
   read_at timestamptz,
-  unique (user_id, kind, source_key)
+  constraint notifications_one_per_source unique (user_id, kind, source_key)
 );
 
 create index notifications_user_id_created_at_idx
@@ -75,7 +75,7 @@ as $$
     select d.user_id, 'expiry_digest', d.last_sent_on::text,
            jsonb_build_object('items', d.items), at
     from digests d
-    on conflict on constraint notifications_user_id_kind_source_key_key do update
+    on conflict on constraint notifications_one_per_source do update
       set data = excluded.data
   ),
   tidied as (
