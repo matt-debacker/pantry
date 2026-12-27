@@ -16,7 +16,7 @@ export function TagPicker({ ideas }: { ideas: RecipeIdeas }) {
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <span>Tags</span> <span className="tag-value">{ideas.styles.join(', ') || 'None'}</span>
+        <span>Tags</span> <span className="tag-value">{ideas.tags.join(', ') || 'None'}</span>
         <span aria-hidden="true">›</span>
       </button>
       {open && <TagSheet ideas={ideas} onClose={() => setOpen(false)} />}
@@ -24,19 +24,17 @@ export function TagPicker({ ideas }: { ideas: RecipeIdeas }) {
   )
 }
 
-/** The tags the person typed. A tap picks or unpicks one straight away. */
+/** The tags the person typed. Every one applies until it is removed. */
 function TagSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => void }) {
-  const { styles, ownTags } = ideas
+  const { tags } = ideas
   const [text, setText] = useState('')
   const input = useRef<HTMLInputElement>(null)
 
   function add() {
     const tag = text.trim()
     if (!tag) return
-    // Typing one that is already there picks it.
-    const known = ownTags.find((own) => own.toLowerCase() === tag.toLowerCase())
-    if (!known) ideas.addTag(tag)
-    else if (!styles.includes(known)) ideas.toggleStyle(known)
+    // One that is already there isn't added again.
+    if (!tags.some((own) => own.toLowerCase() === tag.toLowerCase())) ideas.addTag(tag)
     setText('')
   }
 
@@ -47,27 +45,17 @@ function TagSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => void 
     input.current?.focus()
   }
 
-  const pill = (tag: string) => (
-    <button
-      type="button"
-      aria-pressed={styles.includes(tag)}
-      onClick={() => ideas.toggleStyle(tag)}
-    >
-      {tag}
-    </button>
-  )
-
   return (
     <Sheet label="Tags" onClose={onClose} closeOn="escape" className="form-sheet tag-sheet">
       <h2>Tags</h2>
       <p className="hint">
-        A cuisine, a diet or anything else about the dish. New ideas follow the ones you pick.
+        A cuisine, a diet or anything else about the dish. New ideas follow every tag here.
       </p>
-      {ownTags.length > 0 && (
-        <div className="filters" role="group" aria-label="Your tags">
-          {ownTags.map((tag) => (
-            <span key={tag} className="own-tag">
-              {pill(tag)}
+      {tags.length > 0 && (
+        <ul className="filters" aria-label="Your tags">
+          {tags.map((tag) => (
+            <li key={tag} className="own-tag">
+              {tag}
               <button
                 type="button"
                 className="quiet"
@@ -76,11 +64,11 @@ function TagSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => void 
               >
                 <Icon name="cross" size={16} />
               </button>
-            </span>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-      {ownTags.length < MAX_OWN_TAGS ? (
+      {tags.length < MAX_OWN_TAGS ? (
         <form className="add-line" onSubmit={submit}>
           <input
             ref={input}

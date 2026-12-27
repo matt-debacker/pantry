@@ -20,8 +20,8 @@ export function useRecipeIdeas(client: SuggestClient | undefined, householdId = 
   const [on, setOn] = useState<boolean | null>(null)
   const [saving, setSaving] = useState(false)
   const [settingError, setSettingError] = useState<string | null>(null)
-  const [styles, setStyles] = useState<string[]>([])
-  const [ownTags, setOwnTags] = useState(() => loadOwnTags(householdId))
+  /** Every one of them applies to new ideas. */
+  const [tags, setTags] = useState(() => loadOwnTags(householdId))
   /** Null until Claude has answered once. */
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null)
   const [failure, setFailure] = useState<SuggestError | null>(null)
@@ -52,7 +52,7 @@ export function useRecipeIdeas(client: SuggestClient | undefined, householdId = 
   }
 
   async function ask(stocked: StockedBatch[], units: Unit[]) {
-    const request = suggestRequest(stocked, units, { styles, avoid: titles.current })
+    const request = suggestRequest(stocked, units, { styles: tags, avoid: titles.current })
     if (!client || !request) return
     await run(async () => {
       setFailure(null)
@@ -69,7 +69,7 @@ export function useRecipeIdeas(client: SuggestClient | undefined, householdId = 
   }
 
   function changeTags(next: string[]) {
-    setOwnTags(next)
+    setTags(next)
     saveOwnTags(householdId, next)
   }
 
@@ -80,19 +80,9 @@ export function useRecipeIdeas(client: SuggestClient | undefined, householdId = 
     settingError,
     loadSetting,
     changeSetting,
-    styles,
-    toggleStyle: (style: string) =>
-      setStyles((now) => (now.includes(style) ? now.filter((s) => s !== style) : [...now, style])),
-    ownTags,
-    /** Adds a tag of the person's own, already picked. */
-    addTag: (tag: string) => {
-      changeTags([...ownTags, tag])
-      setStyles((now) => [...now, tag])
-    },
-    removeTag: (tag: string) => {
-      changeTags(ownTags.filter((own) => own !== tag))
-      setStyles((now) => now.filter((style) => style !== tag))
-    },
+    tags,
+    addTag: (tag: string) => changeTags([...tags, tag]),
+    removeTag: (tag: string) => changeTags(tags.filter((own) => own !== tag)),
     suggestions,
     failure,
     asking,

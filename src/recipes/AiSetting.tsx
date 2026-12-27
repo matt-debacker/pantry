@@ -13,7 +13,7 @@ export function AiSetting({ ideas }: { ideas: RecipeIdeas }) {
       <p className="hint">
         Claude can write new recipes that use what’s in your pantry, expiring food first, and read a
         recipe from a photo. Turning this on, for everyone in your household, sends Anthropic your
-        pantry items (names, amounts and expiry dates) and any tags picked when someone asks for
+        pantry items (names, amounts and expiry dates) and any recipe tags when someone asks for
         ideas, and the photo when someone imports one. Nobody’s name or email is sent.
       </p>
       <label className="ai-toggle">
