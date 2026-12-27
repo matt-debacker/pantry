@@ -191,3 +191,32 @@ it('shortens long lists in the reason and lists a shortfall to buy', () => {
   expect(rankReason(r)).toBe('Uses up Rice, need to buy rice, a and 2 more')
   expect(r.toBuy[0]).toMatchObject({ name: 'rice', amount: 2, unit: 'kg' })
 })
+
+describe('expired meat and fish', () => {
+  const meat = (name: string, quantity: number, expiryDate: string) => {
+    const plain = batch(name, quantity, 'g', expiryDate)
+    return { ...plain, product: { ...plain.product, category: 'meat_fish' as const } }
+  }
+  const curry = recipe('Curry', item('chicken thighs', 500, 'g'), item('rice', 100, 'g'))
+
+  it('never lifts a recipe, and is something to buy', () => {
+    const [r] = rank([curry], [rice, meat('Chicken thighs', 500, '2026-12-22')])
+    expect(r.usesUp).toEqual([])
+    expect(r.parts).toMatchObject({ coverage: 0.5, expiry: 0 })
+    expect(rankReason(r)).toBe('Need to buy chicken thighs')
+  })
+
+  it('still uses up meat on its last day, and only that part of a mix', () => {
+    const [r] = rank(
+      [curry],
+      [rice, meat('Chicken thighs', 500, '2026-12-22'), meat('Chicken thighs', 200, '2026-12-26')],
+    )
+    expect(r.usesUp).toEqual(['Chicken thighs'])
+    expect(r.toBuy).toMatchObject([{ name: 'chicken thighs', amount: 300 }])
+  })
+
+  it('leaves out a recipe that has nothing else going for it', () => {
+    const grill = recipe('Grill', item('chicken thighs', 500, 'g'))
+    expect(rank([grill], [meat('Chicken thighs', 500, '2026-12-22')])).toEqual([])
+  })
+})
