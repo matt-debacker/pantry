@@ -20,7 +20,8 @@ as $$
   ), 100);
 $$;
 
--- Uses a name that arrives after sign-up. An account that already had one keeps it.
+-- Uses a name that arrives after sign-up. An account that already had one keeps it, and so does a
+-- profile whose name isn't the one made up at sign-up.
 create or replace function public.name_profile_later()
 returns trigger
 language plpgsql
@@ -30,7 +31,8 @@ as $$
 begin
   update public.profiles
   set display_name = public.display_name_for(new.raw_user_meta_data, new.email)
-  where id = new.id;
+  where id = new.id
+    and display_name = public.display_name_for(old.raw_user_meta_data, old.email);
   return new;
 end;
 $$;
