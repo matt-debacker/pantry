@@ -70,6 +70,12 @@ const PATHS = {
     </>
   ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  bell: (
+    <>
+      <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" />
+      <path d="M10 21h4" />
+    </>
+  ),
   cross: <path d="M6 6l12 12M18 6L6 18" />,
   half: (
     <>
