@@ -167,7 +167,13 @@ The `suggest-recipes` function (`supabase/functions/suggest-recipes/`) asks Clau
    npx supabase@latest functions deploy suggest-recipes --use-api --remote=<project-ref>
    ```
 
-Then turn on **Suggest new recipes** under **AI suggestions** on the **Household** tab, open **Recipes > What can I cook?** and press **Suggest something new**. The setting is off by default and applies to the whole household. Each press is one call.
+#### Recipe import from a photo
+
+The `import-recipe-photo` function (`supabase/functions/import-recipe-photo/`) has Claude read the recipe in a photo. It uses the same key, setting, daily cap, log and optional secrets as the suggestions, so set those up first, and [photo storage](#recipe-photos) for keeping the photo. Then deploy it the same way: `npx supabase@latest functions deploy import-recipe-photo --use-api --remote=<project-ref>`. Redeploy both functions after a change to `_shared/ai.ts`, `_shared/aiHandler.ts` or `_shared/aiDeps.ts`.
+
+#### Trying it
+
+Turn on **Suggest new recipes** under **AI suggestions** on the **Household** tab, open **Recipes > What can I cook?** and press **Suggest something new**. The setting is off by default and applies to the whole household. Each press is one call.
 
 Optional secrets, each with a default: `AI_MODEL` (`claude-haiku-5-5`), `AI_EFFORT` (`low`; also `medium` or `high`) and `AI_DAILY_CAP` (`50` calls per household in 24 hours; `0` stops all calls).
 

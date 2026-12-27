@@ -11,6 +11,8 @@ export interface StructuredRequest<Schema extends z.ZodType> {
   schema: Schema
   system: string
   input: string
+  /** A JPEG to look at, as base64. */
+  photo?: string
   model: string
   effort: Effort
   /** For the whole call, retries included. */
@@ -66,6 +68,15 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** The message to Claude. A photo goes first, which is where it reads one best. */
+function userContent(input: string, photo?: string): Anthropic.MessageParam['content'] {
+  if (!photo) return input
+  return [
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: photo } },
+    { type: 'text', text: input },
+  ]
+}
+
 /** Sets up calls to Claude with this API key. `fetch` is passed in by tests. */
 export function createGenerateStructured(
   apiKey: string,
@@ -73,7 +84,7 @@ export function createGenerateStructured(
 ): GenerateStructured {
   const client = new Anthropic({ apiKey, ...options })
 
-  return async ({ schema, system, input, model, effort, timeoutMs }) => {
+  return async ({ schema, system, input, photo, model, effort, timeoutMs }) => {
     const startedAt = Date.now()
     let message: Anthropic.Message | null = null
     const stats = (): CallStats => ({
@@ -93,7 +104,7 @@ export function createGenerateStructured(
           model,
           max_tokens: MAX_TOKENS,
           system,
-          messages: [{ role: 'user', content: input }],
+          messages: [{ role: 'user', content: userContent(input, photo) }],
           output_config: { effort, format: zodOutputFormat(schema) },
         },
         { signal: AbortSignal.timeout(timeoutMs) },
