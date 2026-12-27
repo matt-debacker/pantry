@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { vi } from 'vitest'
@@ -110,5 +110,58 @@ describe('Sheet', () => {
     expect(screen.getByLabelText('Name')).toHaveFocus()
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByRole('button', { name: 'Add' })).toHaveFocus()
+  })
+})
+
+describe('Sheet with the keyboard open', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  /** A phone screen 800 pixels tall whose visible part can be changed, as a keyboard does. */
+  function fakeViewport() {
+    const viewport = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 })
+    vi.stubGlobal('visualViewport', viewport)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(800)
+    return (changes: Partial<typeof viewport>) =>
+      act(() => {
+        Object.assign(viewport, changes)
+        viewport.dispatchEvent(new Event('resize'))
+      })
+  }
+
+  function renderSheet() {
+    render(
+      <Sheet label="Add item" onClose={() => {}}>
+        <input aria-label="Name" autoFocus />
+      </Sheet>,
+    )
+    return screen.getByRole('dialog').parentElement!
+  }
+
+  it('fits above the keyboard and goes back when it closes', () => {
+    const change = fakeViewport()
+    const scrollIntoView = vi.fn()
+    const backdrop = renderSheet()
+    screen.getByLabelText('Name').scrollIntoView = scrollIntoView
+    expect(backdrop).not.toHaveClass('above-keyboard')
+
+    change({ height: 460, offsetTop: 90 })
+    expect(backdrop).toHaveClass('above-keyboard')
+    expect(backdrop.style.getPropertyValue('--visible-height')).toBe('460px')
+    expect(backdrop.style.getPropertyValue('--covered-height')).toBe('250px')
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+
+    change({ height: 800, offsetTop: 0 })
+    expect(backdrop).not.toHaveClass('above-keyboard')
+    expect(backdrop.style.getPropertyValue('--visible-height')).toBe('')
+  })
+
+  it('stays put for a browser toolbar or a pinch zoom', () => {
+    const change = fakeViewport()
+    const backdrop = renderSheet()
+
+    change({ height: 750 })
+    expect(backdrop).not.toHaveClass('above-keyboard')
+    change({ height: 400, scale: 2 })
+    expect(backdrop).not.toHaveClass('above-keyboard')
   })
 })
