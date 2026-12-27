@@ -308,21 +308,15 @@ textarea:focus {
   inset: -5.5px 0;
 }
 
-.sort {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  margin-bottom: 0.5rem;
-  color: var(--ink-muted);
+/* All four locations share the row's width; they scroll only when the text is enlarged. */
+.locations {
+  gap: 6px;
+  margin-bottom: calc(-5px - var(--space-1));
 }
 
-.sort select {
-  width: auto;
-  padding-right: 2.25rem;
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%235e665f' stroke-width='2'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.85rem center;
+.locations button {
+  flex: 1 0 auto;
+  padding: 0 var(--space-2);
 }
 
 .batch {
@@ -1521,9 +1515,79 @@ ol.recipes {
 }
 
 /* Pantry list. */
+.search-row {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.filter-button {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  border-color: var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
+.filter-button.on {
+  border: 1.5px solid var(--herb);
+  background: var(--herb-soft);
+  color: var(--herb);
+}
+
+.filter-count {
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--herb);
+  color: var(--on-color);
+  font-size: var(--text-xs);
+  line-height: 20px;
+}
+
+/* The heading's row is 44px high for its button, so the handle needs less space under it. */
+.filter-sheet .sheet-handle {
+  margin-bottom: 6px;
+}
+
+.filter-sheet .section-bar {
+  min-height: 44px;
+}
+
+/* Lines its text up with the sheet's edge. */
+.filter-sheet .section-bar .quiet {
+  margin-right: calc(-1 * var(--space-2));
+}
+
+.filter-sheet h2 {
+  margin: 0;
+}
+
+.filter-sheet fieldset {
+  min-width: 0;
+  margin: var(--space-2) 0 var(--space-5);
+  padding: 0;
+  border: 0;
+}
+
+.filter-sheet legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 500;
+}
+
+.filter-sheet .filters {
+  flex-wrap: wrap;
+  margin-bottom: -5px;
+}
+
 .search {
   position: relative;
-  margin-bottom: var(--space-3);
+  flex: 1;
+  min-width: 0;
   color: var(--ink-muted);
 }
 
@@ -1751,8 +1815,9 @@ button.quiet.danger-text {
   background: var(--surface-sunk);
 }
 
-.item-form .segmented label {
+.segmented label {
   position: relative;
+  display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: center;
@@ -1765,6 +1830,13 @@ button.quiet.danger-text {
   cursor: pointer;
 }
 
+/* Drawn 40px high, but the track's padding is part of the tap area. */
+.segmented label::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+}
+
 .segmented input {
   position: absolute;
   opacity: 0;
@@ -1773,7 +1845,7 @@ button.quiet.danger-text {
   min-height: 0;
 }
 
-.item-form .segmented label:has(input:checked) {
+.segmented label:has(input:checked) {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 3px 10px rgb(31 42 34 / 8%);

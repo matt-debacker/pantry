@@ -3,6 +3,7 @@ import { describeExpiry, expiryStatus, shortExpiry } from '@shelftotable/core/in
 import { Icon } from '../ui/icons'
 import { LOCATION_ICONS } from './locationIcons'
 import { BatchRow } from './BatchRow'
+import { FilterButton } from './FilterSheet'
 import {
   availableCategories,
   DEFAULT_FILTERS,
@@ -19,7 +20,6 @@ import {
   urgentRows,
   urgentSummary,
   type Filters,
-  type SortKey,
 } from './pantryView'
 import {
   LOCATION_LABELS,
@@ -97,14 +97,23 @@ export function BatchList({
 
   return (
     <section aria-label="Inventory">
-      <div className="search">
-        <Icon name="search" size={20} />
-        <input
-          type="search"
-          placeholder="Search items"
-          aria-label="Search items"
-          value={query}
-          onChange={(e) => onQuery(e.target.value)}
+      <div className="search-row">
+        <div className="search">
+          <Icon name="search" size={20} />
+          <input
+            type="search"
+            placeholder="Search items"
+            aria-label="Search items"
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+          />
+        </div>
+        <FilterButton
+          categories={categories}
+          labelOf={labelOf}
+          category={category}
+          sort={filters.sort}
+          onChange={update}
         />
       </div>
 
@@ -157,7 +166,7 @@ export function BatchList({
         </section>
       )}
 
-      <div className="filters" role="group" aria-label="Filter by location">
+      <div className="filters locations" role="group" aria-label="Filter by location">
         {(['all', ...LOCATIONS] as const).map((l) => (
           <button
             key={l}
@@ -169,29 +178,6 @@ export function BatchList({
           </button>
         ))}
       </div>
-
-      {categories.length > 1 && (
-        <div className="filters chips" role="group" aria-label="Filter by category">
-          {['all', ...categories].map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-pressed={category === c}
-              onClick={() => update({ category: c })}
-            >
-              {c === 'all' ? 'All' : labelOf(c)}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <label className="sort">
-        Sort by
-        <select value={filters.sort} onChange={(e) => update({ sort: e.target.value as SortKey })}>
-          <option value="expiry">Soonest expiry</option>
-          <option value="name">Name</option>
-        </select>
-      </label>
 
       {sections.length === 0 ? (
         <div className="empty">
