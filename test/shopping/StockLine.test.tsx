@@ -157,6 +157,23 @@ describe('Adding a bought line to the pantry', () => {
     expect(await inventory.listBatches()).toHaveLength(1)
   })
 
+  it('stays open with the error beside the buttons when the add fails', async () => {
+    const { store, inventory, user } = await setup({
+      name: 'jam',
+      amount: null,
+      unit: null,
+      recipeId: null,
+    })
+    inventory.addBatch = () => Promise.reject(new Error('Network down'))
+    await show(store, inventory)
+    await user.click(await screen.findByRole('button', { name: 'Add jam to pantry' }))
+    const form = within(screen.getByRole('form', { name: 'Add item' }))
+    await user.click(form.getByRole('button', { name: 'Add item' }))
+    const alert = await form.findByRole('alert')
+    expect(alert).toHaveTextContent('Network down')
+    expect(alert.parentElement).toBe(form.getByRole('button', { name: 'Add item' }).parentElement)
+  })
+
   it('adds the item once when tapped twice during a slow save', async () => {
     const { store, inventory, user } = await setup({
       name: 'jam',

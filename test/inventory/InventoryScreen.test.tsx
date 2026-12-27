@@ -818,11 +818,33 @@ describe('InventoryScreen', () => {
     const save = await form.findByRole('button', { name: 'Save changes' })
     expect(calls).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('alert')).toHaveTextContent('Network down')
+    // Pinned with the buttons, so it's in view however far the sheet is scrolled.
+    expect(screen.getByRole('alert').parentElement).toBe(save.parentElement)
     expect(form.getByLabelText('Quantity')).toHaveValue(3)
 
     await user.click(save)
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect((await store.listBatches())[0].quantity).toBe(3)
+  })
+
+  it('shows a failed add beside the buttons, but not an older error from the list', async () => {
+    const { store, user } = await setup([milk])
+    store.useSome = () => Promise.reject(new Error('Offline'))
+    store.addBatch = () => Promise.reject(new Error('Network down'))
+    const batch = await openBatch(user, 'Milk, 1 L')
+    await user.click(within(batch).getByRole('button', { name: 'Used some' }))
+    await user.type(within(batch).getByLabelText('Amount used (L)'), '0.5')
+    await user.click(within(batch).getByRole('button', { name: 'Save' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+
+    await user.click(screen.getByRole('button', { name: 'Open add form' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    const form = within(screen.getByRole('form', { name: 'Add item' }))
+    await user.type(form.getByLabelText('Name'), 'Milk')
+    await user.click(form.getByRole('button', { name: 'Add item' }))
+    const alert = await form.findByRole('alert')
+    expect(alert).toHaveTextContent('Network down')
+    expect(alert.parentElement).toBe(form.getByRole('button', { name: 'Add item' }).parentElement)
   })
 
   it('deletes an item after confirming', async () => {

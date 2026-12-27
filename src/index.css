@@ -2092,6 +2092,14 @@ button.quiet.danger-text {
   background: var(--surface);
 }
 
+/* An error takes its own line above the buttons. */
+.sheet-footer .error {
+  flex: 1 0 100%;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /*
  * An iPhone keeps the page's height when the keyboard opens, so the sheet is lifted above it and
  * held to the height that is still in view, clear of the status bar.
@@ -2105,6 +2113,11 @@ button.quiet.danger-text {
   overflow-y: auto;
   /* Keeps a field that is scrolled into view from ending up behind the pinned buttons. */
   scroll-padding-bottom: 6rem;
+}
+
+/* An error makes the pinned part taller. */
+.above-keyboard > .sheet:has(.sheet-footer .error) {
+  scroll-padding-bottom: 11rem;
 }
 
 /* The keyboard covers the home indicator, so no room is left for it. */
