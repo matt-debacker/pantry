@@ -42,6 +42,8 @@ export interface StockInput {
   stocked: StockedBatch[]
   units: Unit[]
   matches: IngredientMatch[]
+  /** Names of what the household always has. */
+  staples: string[]
   today?: Date
 }
 
@@ -92,9 +94,9 @@ function expiringUsed(
 /** Checks a recipe, saved or not, against what's in stock. */
 export function planStock(
   recipe: Recipe,
-  { stocked, units, matches, today = new Date() }: StockInput,
+  { stocked, units, matches, staples, today = new Date() }: StockInput,
 ): StockPlan {
-  const lines = planCook(recipe, stocked, units, matches)
+  const lines = planCook(recipe, stocked, units, matches, {}, staples)
   return {
     lines,
     usesUp: expiringUsed(lines, stocked, units, today),
@@ -128,12 +130,13 @@ export function rankRecipes({
   stocked,
   units,
   matches,
+  staples,
   cooks,
   today = new Date(),
 }: RankingInput): RankedRecipe[] {
   return recipes
     .map((recipe): RankedRecipe => {
-      const plan = planStock(recipe, { stocked, units, matches, today })
+      const plan = planStock(recipe, { stocked, units, matches, staples, today })
       const mine = cooks.filter((c) => c.recipeId === recipe.id)
       const parts = {
         coverage: coverageOf(plan.lines),

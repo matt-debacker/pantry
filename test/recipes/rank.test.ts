@@ -55,8 +55,12 @@ const cook = (recipeId: string, cookedOn: string, rating: number | null = null):
   cookedBy: null,
   createdAt: '',
 })
-const rank = (recipes: Recipe[], stocked: StockedBatch[], cooks: Cook[] = []) =>
-  rankRecipes({ recipes, stocked, units: BUILT_IN_UNITS, matches: [], cooks, today })
+const rank = (
+  recipes: Recipe[],
+  stocked: StockedBatch[],
+  cooks: Cook[] = [],
+  staples: string[] = [],
+) => rankRecipes({ recipes, stocked, units: BUILT_IN_UNITS, matches: [], staples, cooks, today })
 const titles = (ranked: ReturnType<typeof rank>) => ranked.map((r) => r.recipe.title)
 
 const rice = batch('Rice', 1, 'kg')
@@ -76,12 +80,22 @@ describe('coverage', () => {
     expect(rankReason(r)).toBe('Everything is in stock, but check the amounts')
   })
 
+  it('counts what the household always has as in stock', () => {
+    const salted = recipe('Salted rice', item('rice', 100, 'g'), item('salt', 1, 'tsp'))
+    expect(rank([salted], [rice])[0].toBuy).toMatchObject([{ name: 'salt' }])
+    const [r] = rank([salted], [rice], [], ['Salt'])
+    expect(r.parts.coverage).toBe(1)
+    expect(r.toBuy).toEqual([])
+    expect(rankReason(r)).toBe('Everything is in stock')
+  })
+
   it('uses remembered matches', () => {
     const [r] = rankRecipes({
       recipes: [recipe('Bread', item('plain flour', 100, 'g'))],
       stocked: [batch('White baking mix', 1, 'kg')],
       units: BUILT_IN_UNITS,
       matches: [{ ingredientKey: 'plain flour', productId: 'White baking mix', updatedAt: '' }],
+      staples: [],
       cooks: [],
       today,
     })

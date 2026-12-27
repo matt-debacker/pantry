@@ -4,7 +4,17 @@ import { SupabaseRecipeStore } from '@shelftotable/core/recipes/supabaseStore'
 /** A chainable stand-in for the query builder that resolves to `result`. */
 function query(result: { data: unknown; error: unknown }) {
   const builder: Record<string, unknown> = {}
-  for (const method of ['select', 'eq', 'in', 'insert', 'update', 'delete', 'order', 'single']) {
+  for (const method of [
+    'select',
+    'eq',
+    'in',
+    'insert',
+    'update',
+    'upsert',
+    'delete',
+    'order',
+    'single',
+  ]) {
     builder[method] = vi.fn(() => builder)
   }
   builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve)
@@ -258,11 +268,13 @@ describe('SupabaseRecipeStore', () => {
       'recipe_ingredients',
       'cook_log',
       'ingredient_matches',
+      'staples',
       'shopping_list_items',
       'recipes',
       'recipe_ingredients',
       'cook_log',
       'ingredient_matches',
+      'staples',
       'shopping_list_items',
     ])
     stop()
@@ -281,6 +293,29 @@ describe('SupabaseRecipeStore', () => {
       { ingredientKey: 'flour', productId: 'p1', updatedAt: '2026-12-01T00:00:00Z' },
     ])
     expect(from).toHaveBeenCalledWith('ingredient_matches')
+  })
+
+  it('lists staples, or none before their migration is applied', async () => {
+    const results = [
+      { data: [{ name: 'Salt' }], error: null },
+      { data: null, error: { code: 'PGRST205', message: 'no table' } },
+      { data: null, error: { code: '42501', message: 'permission denied' } },
+    ]
+    const from = vi.fn(() => query(results.shift()!))
+    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+    expect(await store.listStaples()).toEqual(['Salt'])
+    expect(await store.listStaples()).toEqual([])
+    await expect(store.listStaples()).rejects.toThrow('permission denied')
+  })
+
+  it('adds a staple once, whatever its case', async () => {
+    const table = query({ data: null, error: null })
+    const store = new SupabaseRecipeStore({ from: () => table } as unknown as SupabaseClient)
+    await store.addStaple(' Salt ')
+    expect(table.upsert).toHaveBeenCalledWith(
+      { name: 'Salt' },
+      { onConflict: 'household_id,name_key', ignoreDuplicates: true },
+    )
   })
 
   it('cooks through cook_recipe with normalized uses and returns the cook id', async () => {

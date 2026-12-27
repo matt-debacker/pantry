@@ -87,7 +87,7 @@ export function ShoppingScreen({
 
   async function addFromRecipe(recipe: Recipe) {
     setSheet(null)
-    const stock = checkRecipe(recipe, stocked.batches, units, recipes.matches)
+    const stock = checkRecipe(recipe, stocked.batches, units, recipes.matches, recipes.staples)
     const missing = missingItems(recipe, stock)
     if (missing.length === 0) {
       return setStatus(

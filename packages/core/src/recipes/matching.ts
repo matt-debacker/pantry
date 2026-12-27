@@ -4,6 +4,7 @@ import { unitFactor } from '../inventory/reference'
 import type { StockedBatch, Unit } from '../inventory/types'
 import {
   batchesNamed,
+  isStaple,
   isWater,
   missingItems,
   similarBatches,
@@ -66,6 +67,8 @@ export interface PlanLine {
   have: number | null
   /** An in-stock item that may do when nothing matches, such as Tomatoes for beefsteak tomatoes. */
   similar: string | null
+  /** Something the household always has, so nothing is subtracted (unless the person picks a product). */
+  staple: boolean
   skipped: boolean
 }
 
@@ -140,7 +143,8 @@ function nameCandidates(name: string, inStock: StockedBatch[]): Candidate[] {
  * Each ingredient gets the household's remembered product if it's still in
  * stock, otherwise the closest name match. `changes` (by ingredient index) holds
  * the person's swaps, skips and overrides. Lines are planned in order against
- * what earlier lines leave, so flour listed twice needs both amounts.
+ * what earlier lines leave, so flour listed twice needs both amounts. `staples` names what the
+ * household always has, which counts as in stock and isn't taken off.
  */
 export function planCook(
   recipe: Recipe,
@@ -148,6 +152,7 @@ export function planCook(
   units: Unit[],
   remembered: Map<string, string> | IngredientMatch[],
   changes: Record<number, LineChange | undefined> = {},
+  staples: string[] = [],
 ): PlanLine[] {
   const memory = Array.isArray(remembered)
     ? new Map(remembered.map((m) => [m.ingredientKey, m.productId]))
@@ -160,8 +165,12 @@ export function planCook(
     const key = ingredientKey(ingredient.name)
     // Water comes from the tap, so it needs no product unless the person picks one.
     const water = isWater(ingredient.name)
-    const byName = water ? [] : nameCandidates(ingredient.name, inStock)
-    const memorized = inStock.find((b) => b.productId === memory.get(key))?.product
+    const always = isStaple(ingredient.name, staples)
+    const byName = water || always ? [] : nameCandidates(ingredient.name, inStock)
+    // One remembered from before it was a staple would still be taken off.
+    const memorized = always
+      ? undefined
+      : inStock.find((b) => b.productId === memory.get(key))?.product
     const candidates = memorized
       ? [
           { productId: memorized.id, name: memorized.name },
@@ -171,6 +180,7 @@ export function planCook(
     const source = memorized ? 'remembered' : byName.length > 0 ? 'name' : 'none'
     const suggested = candidates[0]?.productId ?? null
     const productId = change.productId ?? suggested
+    const staple = always && productId === null
     const ambiguous = source === 'name' && byName.length > 1 && change.productId === undefined
 
     const skipped = change.skip === true
@@ -179,12 +189,12 @@ export function planCook(
       ? { flag: null, amount: null, unit: null, have: null }
       : evaluateLine(ingredient, productId, available, units, change.override)
     const similar =
-      result.flag === 'missing' && productId === null && !water
+      result.flag === 'missing' && productId === null && !water && !staple
         ? (similarBatches(ingredient.name, available)[0]?.product.name ?? null)
         : null
     let flag = result.flag ?? (ambiguous && !skipped ? 'check' : null)
     if (similar) flag = 'similar'
-    else if (water && productId === null) flag = null
+    else if (staple || (water && productId === null)) flag = null
 
     // Set aside what this line takes, so later lines see the rest.
     if (result.amount !== null && result.unit !== null) {
@@ -203,6 +213,7 @@ export function planCook(
       ...result,
       flag,
       similar,
+      staple,
       skipped,
     }
   })
@@ -238,6 +249,7 @@ const FLAG_STATUS: Record<LineFlag, StockStatus> = {
 function lineStock(line: PlanLine): IngredientStock {
   const { ingredient, flag, similar, productId, candidates } = line
   if (isWater(ingredient.name)) return { ingredient, status: 'enough', matches: [], have: null }
+  if (line.staple) return { ingredient, status: 'enough', matches: [], have: null, staple: true }
   let status = flag ? FLAG_STATUS[flag] : 'enough'
   // In stock, but the recipe doesn't say how much it needs.
   if (status === 'enough' && line.amount === null) status = 'unknown'
@@ -260,8 +272,9 @@ export function checkRecipe(
   stocked: StockedBatch[],
   units: Unit[],
   remembered: IngredientMatch[],
+  staples: string[],
 ): IngredientStock[] {
-  return planCook(recipe, stocked, units, remembered).map(lineStock)
+  return planCook(recipe, stocked, units, remembered, {}, staples).map(lineStock)
 }
 
 /** What a plan leaves to buy: missing ingredients in full, and the shortfall of short ones. */

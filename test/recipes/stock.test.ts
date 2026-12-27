@@ -4,6 +4,7 @@ import { checkRecipe as check, planCook } from '@shelftotable/core/recipes/match
 import { planStock } from '@shelftotable/core/recipes/rank'
 import {
   batchesNamed,
+  isStaple,
   isWater,
   similarBatches,
   missingItems,
@@ -145,12 +146,30 @@ it.each([
   expect(isWater(name)).toBe(expected)
 })
 
+it.each([
+  ['salt', 'Salt', true],
+  ['fine sea salt', 'Salt', true],
+  ['salt', 'Kosher salt', true],
+  ['celery salt', 'Salt', false],
+  ['freshly ground black pepper', 'Pepper', true],
+  ['red bell pepper', 'Pepper', false],
+  ['extra-virgin olive oil', 'Olive oil', true],
+  ['sesame oil', 'Olive oil', false],
+  ['large eggs', 'Egg', true],
+  ['butter', 'Peanut butter', false],
+  ['peanut butter', 'Butter', false],
+  ['соль', 'Соль', true],
+  ['соль', 'сахар', false],
+])('isStaple(%s) with %s on the list: %s', (ingredient, staple, expected) => {
+  expect(isStaple(ingredient, ['Rice', staple])).toBe(expected)
+})
+
 const checkRecipe = (
   r: Recipe,
   stocked: StockedBatch[],
   units: Unit[],
   matches: IngredientMatch[] = [],
-) => check(r, stocked, units, matches)
+) => check(r, stocked, units, matches, [])
 
 describe('checkRecipe', () => {
   it('does not offer something similar that an earlier line used up', () => {
@@ -289,7 +308,7 @@ describe('checkRecipe', () => {
     ])('agrees with "What can I cook?" on what to buy: %s', (_, stocked, names) => {
       const toBuy = missingItems(bread, checkRecipe(bread, stocked, units, matches))
       expect(toBuy.map((i) => i.name)).toEqual(names)
-      expect(planStock(bread, { stocked, units, matches }).toBuy).toEqual(toBuy)
+      expect(planStock(bread, { stocked, units, matches, staples: [] }).toBuy).toEqual(toBuy)
     })
   })
 })

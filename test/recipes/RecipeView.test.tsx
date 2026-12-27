@@ -33,6 +33,7 @@ async function setup(
   shown: Recipe = recipe,
   added: number | null = 1,
   inStock = 'Flour',
+  staples: string[] = [],
 ) {
   window.localStorage.clear()
   const inventory = new LocalInventoryStore(window.localStorage, 'view-test')
@@ -48,6 +49,7 @@ async function setup(
     onBack: vi.fn(),
     onEdit: vi.fn(),
     matches: [],
+    staples,
     onCook: vi.fn(async (_input: CookInput, _uses: CookUse[]) => true),
     onRemoveCook: vi.fn(),
     onAddToList: vi.fn(async () => added),
@@ -235,6 +237,20 @@ describe('RecipeView', () => {
     await user.click(await screen.findByRole('button', { name: 'Add missing to shopping list' }))
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeEnabled()
+  })
+
+  it('doesn’t buy or take off what the household always has', async () => {
+    const { props, user } = await setup([], recipe, 1, 'Flour', ['Eggs'])
+    expect(await screen.findByText('Always have')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText('You always have this, so nothing is taken off.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
+    expect(props.onCook).toHaveBeenCalledWith(expect.anything(), [
+      expect.objectContaining({ ingredientKey: 'flour' }),
+    ])
   })
 
   it('disables the button when nothing is missing', async () => {

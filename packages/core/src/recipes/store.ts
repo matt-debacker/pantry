@@ -42,6 +42,11 @@ export interface RecipeStore {
    * cook's id. All or nothing.
    */
   cookRecipe(input: CookInput, uses: CookUse[]): Promise<string>
+  /** Names of things the household always has, such as salt, by name. */
+  listStaples(): Promise<string[]>
+  /** Adds a name to them; one already there, in any case, is left as it is. */
+  addStaple(name: string): Promise<void>
+  removeStaple(name: string): Promise<void>
   /** The shopping list, oldest first. */
   listShoppingList(): Promise<ShoppingItem[]>
   addToShoppingList(items: ShoppingItemInput[]): Promise<void>
@@ -145,6 +150,14 @@ export function cleanShoppingItem(item: ShoppingItemInput): ShoppingItemInput {
   if (!name) throw new Error('Enter what to buy')
   checkAmount(name, item.amount, item.unit)
   return { ...item, name }
+}
+
+/** Checks the name of something the household always has the way the database does, and trims it. */
+export function cleanStaple(name: string): string {
+  const clean = name.replace(/\s+/g, ' ').trim()
+  if (!clean) throw new Error('Enter something you always have')
+  if (clean.length > 100) throw new Error('Keep the name to 100 characters')
+  return clean
 }
 
 /** Checks an edit to a shopping list line the way the database does, and trims its name. */
@@ -279,6 +292,24 @@ export class LocalRecipeStore extends LocalStore implements RecipeStore {
     this.write('ingredientMatches', [...matches.values()])
     this.write('cooks', [...this.read<Cook>('cooks'), cook])
     return cook.id
+  }
+
+  async listStaples() {
+    return this.read<string>('staples').sort((a, b) => a.localeCompare(b))
+  }
+
+  async addStaple(name: string) {
+    const clean = cleanStaple(name)
+    const staples = this.read<string>('staples')
+    if (staples.some((s) => s.toLowerCase() === clean.toLowerCase())) return
+    this.write('staples', [...staples, clean])
+  }
+
+  async removeStaple(name: string) {
+    this.write(
+      'staples',
+      this.read<string>('staples').filter((s) => s !== name),
+    )
   }
 
   async addToShoppingList(items: ShoppingItemInput[]) {

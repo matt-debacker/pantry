@@ -38,6 +38,8 @@ interface Props {
   onEdit: () => void
   /** Remembered ingredient-to-product matches. */
   matches: IngredientMatch[]
+  /** Names of what the household always has. */
+  staples: string[]
   /** Logs the cook and takes the confirmed amounts off the inventory. */
   onCook: (input: CookInput, uses: CookUse[]) => Promise<boolean>
   onRemoveCook: (id: string) => void
@@ -60,8 +62,8 @@ const STATUS_TEXT: Record<Exclude<StockStatus, 'similar'>, string> = {
   missing: 'Missing',
 }
 
-const statusText = ({ status, matches }: IngredientStock) =>
-  status === 'similar' ? `${matches[0]} may work` : STATUS_TEXT[status]
+const statusText = ({ status, matches, staple }: IngredientStock) =>
+  staple ? 'Always have' : status === 'similar' ? `${matches[0]} may work` : STATUS_TEXT[status]
 
 function ingredientText(i: Ingredient, units: Unit[]) {
   const amount =
@@ -70,7 +72,7 @@ function ingredientText(i: Ingredient, units: Unit[]) {
 }
 
 export function RecipeView(props: Props) {
-  const { recipe, cooks, units, matches, batches, stockLoading: loading } = props
+  const { recipe, cooks, units, matches, staples, batches, stockLoading: loading } = props
   const [logging, setLogging] = useState(false)
   // The date, rating and notes from step one, while step two (confirm) is showing.
   const [draft, setDraft] = useState<CookInput | null>(null)
@@ -78,8 +80,8 @@ export function RecipeView(props: Props) {
   const [status, setStatus] = useState<string | null>(null)
 
   const stock = useMemo(
-    () => checkRecipe(recipe, batches, units, matches),
-    [recipe, batches, units, matches],
+    () => checkRecipe(recipe, batches, units, matches, staples),
+    [recipe, batches, units, matches, staples],
   )
   const toBuy = useMemo(() => missingItems(recipe, stock), [recipe, stock])
   const summary = loading ? null : stockSummary(stock)
@@ -218,6 +220,7 @@ export function RecipeView(props: Props) {
               batches={batches}
               units={units}
               matches={matches}
+              staples={staples}
               onBack={() => setDraft(null)}
               onConfirm={async (uses) => {
                 if (await props.onCook(draft, uses)) {

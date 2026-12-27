@@ -256,3 +256,22 @@ describe('planCook changes', () => {
     expect(evaluateLine(item('flour', 2, 'kg'), null, stock, units).flag).toBe('missing')
   })
 })
+
+describe('planCook with staples', () => {
+  const salted = recipe(item('sea salt', 5, 'g'))
+  const stock = [batch('Salt', 1, 'kg')]
+  const remembered = [{ ingredientKey: 'sea salt', productId: 'Salt', updatedAt: '' }]
+
+  it('takes nothing off, even when it is in stock and was remembered', () => {
+    const lines = planCook(salted, stock, units, remembered, {}, ['Salt'])
+    expect(lines[0]).toMatchObject({ staple: true, productId: null, flag: null, amount: null })
+    expect(cookUses(lines)).toEqual([])
+  })
+
+  it('takes it off when the person picks an item, or once it is off the list', () => {
+    const pick = { 0: { productId: 'Salt' } }
+    const [picked] = planCook(salted, stock, units, [], pick, ['Salt'])
+    expect(picked).toMatchObject({ staple: false, productId: 'Salt', amount: 5 })
+    expect(planCook(salted, stock, units, remembered)[0]).toMatchObject({ amount: 5 })
+  })
+})

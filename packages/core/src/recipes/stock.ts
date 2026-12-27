@@ -20,6 +20,8 @@ export interface IngredientStock {
   matches: string[]
   /** How much is in stock in the ingredient's unit, when it could be added up. */
   have: number | null
+  /** On the household's list of things it always has, so its amount isn't tracked. */
+  staple?: boolean
 }
 
 /** Lower case, single spaces, and a simple plural trimmed ("Eggs" → "egg"). */
@@ -95,6 +97,39 @@ const WATER_WORDS = new Set(
 export function isWater(ingredientName: string): boolean {
   const all = words(takeModifiers(ingredientName).rest)
   return all.includes('water') && all.every((w) => WATER_WORDS.has(w))
+}
+
+/** Words that name a kind of a staple which any other kind will do for: kosher salt is salt. */
+const STAPLE_KINDS: Record<string, string[]> = {
+  salt: 'sea kosher table fine coarse flaky iodized'.split(' '),
+  pepper: 'black ground cracked'.split(' '),
+  oil: 'extra virgin'.split(' '),
+  flour: 'all purpose plain'.split(' '),
+  sugar: 'white granulated'.split(' '),
+}
+
+/** The words that must agree for an ingredient to be a staple, in one order. */
+function stapleWords(name: string): string {
+  const core = coreWords(name)
+  const kinds = STAPLE_KINDS[core[core.length - 1]] ?? []
+  return core
+    .filter((w) => !kinds.includes(w))
+    .sort()
+    .join(' ')
+}
+
+/**
+ * Whether an ingredient is on the household's list of things it always has. Stricter than matching
+ * stock, as nobody is asked to check it: "salt" covers "kosher salt" but not "celery salt", and
+ * "peanut butter" doesn't cover "butter".
+ */
+export function isStaple(ingredientName: string, staples: string[]): boolean {
+  const wanted = stapleWords(ingredientName)
+  // Names without Latin letters have no words, so they have to be the same.
+  const same = ingredientName.trim().toLowerCase()
+  return staples.some((name) =>
+    wanted ? stapleWords(name) === wanted : name.trim().toLowerCase() === same,
+  )
 }
 
 /** Things where the word before says what it is: butter won't do for peanut butter. */

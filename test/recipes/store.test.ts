@@ -23,6 +23,19 @@ function freshStore() {
   return new LocalRecipeStore(window.localStorage, 'recipe-test')
 }
 
+describe('staples', () => {
+  it('keeps each name once, in order, until it is taken off', async () => {
+    const store = freshStore()
+    await store.addStaple(' Salt ')
+    await store.addStaple('Olive  oil')
+    await store.addStaple('salt')
+    expect(await store.listStaples()).toEqual(['Olive oil', 'Salt'])
+    await store.removeStaple('Salt')
+    expect(await store.listStaples()).toEqual(['Olive oil'])
+    await expect(store.addStaple(' ')).rejects.toThrow('Enter something you always have')
+  })
+})
+
 describe('cleanRecipe', () => {
   it('trims everything and drops blank steps and ingredients', () => {
     expect(cleanRecipe(pancakes)).toEqual({

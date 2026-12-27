@@ -88,6 +88,7 @@ export function RecipesScreen({
           onBack={toList}
           onEdit={() => setView({ name: 'edit', recipe })}
           matches={recipes.matches}
+          staples={recipes.staples}
           onCook={recipes.cookRecipe}
           onRemoveCook={(id) => void recipes.removeCook(id)}
           onAddToList={recipes.addToShoppingList}
@@ -153,7 +154,12 @@ export function RecipesScreen({
     if (stocked.error) {
       return <ErrorMessage>{stocked.error}</ErrorMessage>
     }
-    const stock = { stocked: stocked.batches, units, matches: recipes.matches }
+    const stock = {
+      stocked: stocked.batches,
+      units,
+      matches: recipes.matches,
+      staples: recipes.staples,
+    }
     return (
       <>
         <NewIdeas
@@ -198,7 +204,9 @@ export function RecipesScreen({
           {recipes.recipes.map((recipe) => {
             const summary = stocked.loading
               ? null
-              : stockSummary(checkRecipe(recipe, stocked.batches, units, recipes.matches))
+              : stockSummary(
+                  checkRecipe(recipe, stocked.batches, units, recipes.matches, recipes.staples),
+                )
             return (
               <li key={recipe.id}>
                 <button

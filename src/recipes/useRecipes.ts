@@ -22,10 +22,19 @@ interface State {
   recipes: Recipe[]
   cooks: Cook[]
   matches: IngredientMatch[]
+  /** Names of what the household always has, such as salt. */
+  staples: string[]
   shoppingList: ShoppingItem[]
 }
 
-const EMPTY: State = { reference: null, recipes: [], cooks: [], matches: [], shoppingList: [] }
+const EMPTY: State = {
+  reference: null,
+  recipes: [],
+  cooks: [],
+  matches: [],
+  staples: [],
+  shoppingList: [],
+}
 
 /**
  * Loads the household's recipes, cook log and shopping list, and changes them. HouseholdData calls
@@ -33,18 +42,19 @@ const EMPTY: State = { reference: null, recipes: [], cooks: [], matches: [], sho
  */
 export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
   const load = useCallback(async (): Promise<State> => {
-    const [reference, saved, cooks, matches, shoppingList] = await Promise.all([
+    const [reference, saved, cooks, matches, staples, shoppingList] = await Promise.all([
       inventory.loadReference(),
       store.listRecipes(),
       store.listCooks(),
       store.listMatches(),
+      store.listStaples(),
       store.listShoppingList(),
     ])
     const recipes = saved.map((recipe) => ({
       ...recipe,
       ingredients: splitCombined(recipe.ingredients, reference.units),
     }))
-    return { reference, recipes, cooks, matches, shoppingList }
+    return { reference, recipes, cooks, matches, staples, shoppingList }
   }, [store, inventory])
   const { data: state, run, ...status } = useStoreData(store, load, EMPTY)
 
@@ -80,6 +90,8 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
     logCook: (input: CookInput) => run(() => store.logCook(input)),
     /** Cooks a recipe: logs it, remembers the matches and subtracts the uses from stock. */
     cookRecipe: (input: CookInput, uses: CookUse[]) => run(() => store.cookRecipe(input, uses)),
+    addStaple: (name: string) => run(() => store.addStaple(name)),
+    removeStaple: (name: string) => run(() => store.removeStaple(name)),
     /**
      * Adds the items not already on the list to buy for the same recipe. Returns how many were
      * added, or null when it failed.
