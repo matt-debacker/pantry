@@ -19,6 +19,7 @@ import { HouseholdScreen } from './household/HouseholdScreen'
 import { supabaseHouseholdSettingsClient } from '@shelftotable/core/household/householdSettingsClient'
 import { supabaseInviteClient } from '@shelftotable/core/household/inviteClient'
 import { DigestSettingsSection } from './digest/DigestSettingsSection'
+import { registerPhoneIfDigestIsOn } from './digest/registerPhone'
 import { supabaseDigestClient } from '@shelftotable/core/digest/digestClient'
 import { JoinInviteScreen } from './household/JoinInviteScreen'
 import {
@@ -231,6 +232,10 @@ export default function App({
   const settings = useMemo(() => (supabase ? supabaseHouseholdSettingsClient(supabase) : null), [])
   const account = useMemo(() => (supabase ? supabaseAccountClient(supabase) : null), [])
   const digest = useMemo(() => (supabase ? supabaseDigestClient(supabase) : null), [])
+  useEffect(() => {
+    // The digest's settings say what went wrong, so a failure needn't interrupt here.
+    if (digest && userId) void registerPhoneIfDigestIsOn(digest).catch(() => {})
+  }, [digest, userId])
   const invites = useMemo(
     () => (supabase && userId ? supabaseInviteClient(supabase) : null),
     [userId],

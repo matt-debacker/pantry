@@ -19,6 +19,12 @@ vi.mock('../src/lib/supabase', () => ({
   },
 }))
 
+const registerPhoneIfDigestIsOn = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('../src/digest/registerPhone', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/digest/registerPhone')>()),
+  registerPhoneIfDigestIsOn,
+}))
+
 vi.mock('@shelftotable/core/inventory/supabaseStore', async () => {
   const { LocalInventoryStore } = await import('@shelftotable/core/inventory/store')
   return { SupabaseInventoryStore: LocalInventoryStore }
@@ -93,6 +99,16 @@ describe('App household screen', () => {
     await user.click(screen.getByRole('button', { name: 'Leave household' }))
     expect(leave).toHaveBeenCalledWith('h1')
     expect(await screen.findByLabelText('Household name')).toBeInTheDocument()
+  })
+
+  it('registers the phone for the digest once signed in, and carries on if that fails', async () => {
+    registerPhoneIfDigestIsOn.mockClear().mockRejectedValueOnce(new Error('Blocked'))
+    render(<App />)
+    expect(
+      await screen.findByText('The Smiths', { selector: '.household-name' }),
+    ).toBeInTheDocument()
+    expect(registerPhoneIfDigestIsOn).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('keeps the account and Sign out on the Household tab', async () => {

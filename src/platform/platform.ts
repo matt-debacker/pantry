@@ -50,9 +50,7 @@ export interface Platform {
   onOpenUrl(handler: (address: string) => void): () => void
   /** Notifications through the phone's own push service. Absent on the web, which uses web push. */
   nativePush?: {
-    /** Asks to show notifications and returns this device's push token. Call it from a tap. */
+    /** Asks to show notifications, if the phone hasn't asked yet, and returns its push token. */
     register(): Promise<string>
-    /** Whether notifications are already allowed on this device. */
-    isEnabled(): Promise<boolean>
   }
 }

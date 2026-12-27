@@ -1,6 +1,5 @@
 import { vi } from 'vitest'
 import {
-  isThisBrowserSubscribed,
   NotificationsBlockedError,
   pushSupport,
   subscribeThisBrowser,
@@ -125,19 +124,5 @@ describe('subscribeThisBrowser', () => {
   it('explains when notifications are blocked', async () => {
     stubBrowser({ permission: 'denied' })
     await expect(subscribeThisBrowser(KEY)).rejects.toBeInstanceOf(NotificationsBlockedError)
-  })
-})
-
-describe('isThisBrowserSubscribed', () => {
-  it('needs both permission and a subscription', async () => {
-    stubBrowser({ existing: {} as PushSubscription })
-    expect(await isThisBrowserSubscribed()).toBe(true)
-    stubBrowser()
-    expect(await isThisBrowserSubscribed()).toBe(false)
-    stubBrowser({ permission: 'default', existing: {} as PushSubscription })
-    expect(await isThisBrowserSubscribed()).toBe(false)
-    Reflect.deleteProperty(navigator, 'serviceWorker')
-    vi.unstubAllGlobals()
-    expect(await isThisBrowserSubscribed()).toBe(false)
   })
 })
