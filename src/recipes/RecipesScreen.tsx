@@ -112,9 +112,9 @@ export function RecipesScreen({
       <ImportLinkForm
         recipes={recipes.recipes}
         importRecipe={importRecipe && ((url) => importRecipe(url, units))}
-        onImported={(imported) => setView({ name: 'add', imported })}
+        onImported={(imported) => openForm({ name: 'add', imported })}
         onOpen={(id) => setView({ name: 'show', id })}
-        onAddByHand={() => setView({ name: 'add' })}
+        onAddByHand={() => openForm({ name: 'add' })}
         onCancel={toList}
       />
     )
