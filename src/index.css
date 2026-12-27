@@ -2187,6 +2187,11 @@ button.quiet.danger-text {
   margin-bottom: var(--space-4);
 }
 
+/* Lets a tap on it reach the form, which keeps the keyboard open. */
+.add-line button:disabled {
+  pointer-events: none;
+}
+
 .shopping-lines {
   margin: 0;
   padding: 0;

@@ -1,5 +1,6 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { MAX_STYLE_LENGTH } from '@shelftotable/core/recipes/suggestClient'
+import { AddLine } from '../ui/AddLine'
 import { Sheet } from '../ui/Sheet'
 import { Icon } from '../ui/icons'
 import { MAX_OWN_TAGS } from './ownTags'
@@ -28,7 +29,6 @@ export function TagPicker({ ideas }: { ideas: RecipeIdeas }) {
 function TagSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => void }) {
   const { tags } = ideas
   const [text, setText] = useState('')
-  const input = useRef<HTMLInputElement>(null)
 
   function add() {
     const tag = text.trim()
@@ -36,13 +36,6 @@ function TagSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => void 
     // One that is already there isn't added again.
     if (!tags.some((own) => own.toLowerCase() === tag.toLowerCase())) ideas.addTag(tag)
     setText('')
-  }
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    add()
-    // Ready for the next tag, with the keyboard still open.
-    input.current?.focus()
   }
 
   return (
@@ -69,24 +62,14 @@ function TagSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => void 
         </ul>
       )}
       {tags.length < MAX_OWN_TAGS ? (
-        <form className="add-line" onSubmit={submit}>
-          <input
-            ref={input}
-            aria-label="Your own tag"
-            placeholder="Such as quick or Thai"
-            maxLength={MAX_STYLE_LENGTH}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
-          <button
-            type="submit"
-            disabled={!text.trim()}
-            // A tap would take focus from the input, which closes the keyboard.
-            onMouseDown={(event) => event.preventDefault()}
-          >
-            Add
-          </button>
-        </form>
+        <AddLine
+          label="Your own tag"
+          placeholder="Such as quick or Thai"
+          maxLength={MAX_STYLE_LENGTH}
+          value={text}
+          onChange={setText}
+          onAdd={add}
+        />
       ) : (
         <p className="hint">Remove one of your tags to add another.</p>
       )}

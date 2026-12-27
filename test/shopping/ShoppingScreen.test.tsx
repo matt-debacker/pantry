@@ -37,6 +37,30 @@ describe('ShoppingScreen', () => {
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
   })
 
+  it('keeps the input focused after adding, so the keyboard stays open', async () => {
+    const { user } = await setup()
+    const field = await screen.findByLabelText('Item to buy')
+    await user.type(field, 'bread')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(field).toHaveFocus()
+    await screen.findByRole('checkbox', { name: 'bread' })
+    await user.type(field, 'milk{Enter}')
+    await screen.findByRole('checkbox', { name: 'milk' })
+    expect(field).toHaveFocus()
+  })
+
+  it('keeps the next item, typed while the last one is saving', async () => {
+    const { store, user } = await setup()
+    const field = await screen.findByLabelText('Item to buy')
+    const save = holdNextCall(store, 'addToShoppingList')
+    await user.type(field, 'bread{Enter}')
+    await user.clear(field)
+    await user.type(field, 'milk')
+    await act(async () => save.release())
+    await screen.findByRole('checkbox', { name: 'bread' })
+    expect(field).toHaveValue('milk')
+  })
+
   it('says so when a one-off is already on the list', async () => {
     const { store, user } = await setup([
       { name: 'bread', amount: null, unit: null, recipeId: null },
