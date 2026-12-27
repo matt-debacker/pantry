@@ -10,6 +10,7 @@ import type {
   Member,
 } from '@shelftotable/core/household/householdSettingsClient'
 import { ErrorMessage } from '../ui/ErrorMessage'
+import { useAttempt } from '../ui/useAttempt'
 import { errorText } from '../lib/errorText'
 
 const inviteLink = (code: string) => platform.inviteLink(code)
@@ -39,10 +40,9 @@ export function HouseholdScreen({
   const [draftName, setDraftName] = useState<string | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [invites, setInvites] = useState<Invite[]>([])
-  const [error, setError] = useState<string | null>(null)
+  const { busy, error, setError, attempt } = useAttempt()
   const [link, setLink] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
   // Until members load, we can't tell whether leaving would delete the household.
   const [loaded, setLoaded] = useState(false)
 
@@ -69,7 +69,7 @@ export function HouseholdScreen({
     return () => {
       active = false
     }
-  }, [client, household.id, reload])
+  }, [client, household.id, reload, setError])
 
   useEffect(() => {
     const stopLive = client.subscribe(household.id, load)
@@ -79,20 +79,6 @@ export function HouseholdScreen({
       stopFocus()
     }
   }, [client, household.id, load])
-
-  async function run(action: () => Promise<unknown>, fallback: string) {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      return true
-    } catch (err) {
-      setError(errorText(err, fallback))
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
 
   // Called straight from a tap: some browsers (iOS Safari) refuse the share sheet
   // after a network wait, so creating a link and sharing it are separate taps.
@@ -120,7 +106,7 @@ export function HouseholdScreen({
   }
 
   async function createInvite() {
-    await run(async () => {
+    await attempt(async () => {
       const invite = await client.createInvite(household.id)
       setLink(inviteLink(invite.code))
       setNotice(null)
@@ -130,7 +116,7 @@ export function HouseholdScreen({
 
   async function cancelInvite(id: string) {
     if (!window.confirm('Cancel this invite? Its link will stop working.')) return
-    if (await run(() => client.cancelInvite(id), 'Could not cancel the invite')) load()
+    if (await attempt(() => client.cancelInvite(id), 'Could not cancel the invite')) load()
   }
 
   async function leave() {
@@ -138,7 +124,7 @@ export function HouseholdScreen({
     // Busy while counting, so a double tap can't start two confirms.
     let latest: Member[] = []
     if (
-      !(await run(
+      !(await attempt(
         async () => (latest = await client.members(household.id)),
         'Could not check the members',
       ))
@@ -149,7 +135,7 @@ export function HouseholdScreen({
         ? 'You are the only member, so leaving deletes this household and all its items. Leave?'
         : 'Leave this household? You will need a new invite to come back.'
     if (!window.confirm(warning)) return
-    if (await run(() => client.leave(household.id), 'Could not leave the household')) onLeft()
+    if (await attempt(() => client.leave(household.id), 'Could not leave the household')) onLeft()
   }
 
   async function saveName(event: FormEvent) {
@@ -157,7 +143,7 @@ export function HouseholdScreen({
     const name = (draftName ?? '').trim()
     if (!name) return setError('Enter a name for your household')
     if (name.length > 100) return setError('Keep the name to 100 characters or fewer')
-    if (await run(() => client.rename(household.id, name), 'Could not rename the household')) {
+    if (await attempt(() => client.rename(household.id, name), 'Could not rename the household')) {
       setDraftName(null)
       onRenamed()
     }

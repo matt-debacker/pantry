@@ -31,7 +31,6 @@ export interface RecipeStore {
   removeRecipe(id: string): Promise<void>
   /** Every logged cook, newest first. */
   listCooks(): Promise<Cook[]>
-  logCook(input: CookInput): Promise<Cook>
   removeCook(id: string): Promise<void>
   /** Remembered ingredient-to-product matches. */
   listMatches(): Promise<IngredientMatch[]>
@@ -204,21 +203,6 @@ export class LocalRecipeStore extends LocalStore implements RecipeStore {
 
   async listCooks() {
     return this.read<Cook>('cooks').sort(compareCooks)
-  }
-
-  async logCook(input: CookInput) {
-    const clean = cleanCook(input)
-    if (!this.read<Recipe>('recipes').some((r) => r.id === clean.recipeId)) {
-      throw new Error('Recipe not found')
-    }
-    const cook: Cook = {
-      ...clean,
-      id: crypto.randomUUID(),
-      cookedBy: null,
-      createdAt: new Date().toISOString(),
-    }
-    this.write('cooks', [...this.read<Cook>('cooks'), cook])
-    return cook
   }
 
   async removeCook(id: string) {
