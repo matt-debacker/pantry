@@ -74,7 +74,9 @@ describe('ScannerScreen', () => {
         loadDetector={async () => ({ detect: async () => [] })}
       />,
     )
-    expect(await screen.findByText(/Camera access is blocked/)).toHaveAttribute('role', 'alert')
+    expect(
+      await screen.findByText(/Turn it on in Settings > Privacy & Security > Camera/),
+    ).toHaveAttribute('role', 'alert')
 
     const user = userEvent.setup()
     await user.type(screen.getByLabelText('Type the barcode'), '3017624010702')
