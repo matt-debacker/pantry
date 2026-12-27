@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { guessCategoryFromName } from '@shelftotable/core/inventory/guessCategory'
 import { PackField, type PackDraft } from './PackField'
@@ -16,6 +16,7 @@ import {
 import { findProduct, type ScanDetails, type StockForm } from './useInventory'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { UnitSelect } from '../ui/UnitSelect'
+import { useOneAtATime } from '../ui/useOneAtATime'
 
 /** What a scan filled in. Every field can still be changed before saving. */
 export interface ScanPrefill extends ScanDetails {
@@ -48,8 +49,8 @@ interface Props {
   scan?: ScanPrefill
   /** A bought shopping list line, for a new batch: its name, and amount when it has one. */
   fromList?: ListPrefill
-  /** Shown under the heading, such as a button to scan instead. */
-  action?: ReactNode
+  /** Shows a button under the heading to fill the form from a scan instead. */
+  onScanInstead?: () => void
   onSubmit: (form: StockForm) => void | Promise<void>
   onCancel: () => void
 }
@@ -61,7 +62,7 @@ export function BatchForm({
   initial,
   scan,
   fromList,
-  action,
+  onScanInstead,
   onSubmit,
   onCancel,
 }: Props) {
@@ -111,6 +112,7 @@ export function BatchForm({
     initial ? (initial.expiryDate ?? '') : null,
   )
   const [error, setError] = useState<string | null>(null)
+  const { busy: saving, run } = useOneAtATime()
   /** Set when saving without a category; shown at the field, since the form's end is off screen. */
   const [categoryMissing, setCategoryMissing] = useState(false)
   const categorySelect = useRef<HTMLSelectElement>(null)
@@ -185,28 +187,30 @@ export function BatchForm({
     if (checkPack && unitFactor(pack.unit, pack.contentsUnit, reference.units) !== null)
       return setError('Those units already convert, so the package size isn’t needed.')
     setError(null)
-    await onSubmit({
-      name: name.trim(),
-      category,
-      quantity: amount,
-      unit,
-      location,
-      expiryDate: expiryDate || null,
-      // Shared products are read-only, so their pack is left alone.
-      ...(!shared && {
-        pack: pack.amount
-          ? { unit: pack.unit, amount: packAmount, contentsUnit: pack.contentsUnit }
-          : null,
+    await run(async () =>
+      onSubmit({
+        name: name.trim(),
+        category,
+        quantity: amount,
+        unit,
+        location,
+        expiryDate: expiryDate || null,
+        // Shared products are read-only, so their pack is left alone.
+        ...(!shared && {
+          pack: pack.amount
+            ? { unit: pack.unit, amount: packAmount, contentsUnit: pack.contentsUnit }
+            : null,
+        }),
+        ...(scan && {
+          scan: {
+            barcode: scan.barcode,
+            brand: scan.brand,
+            packageSize: scan.packageSize,
+            packageUnit: scan.packageUnit,
+          },
+        }),
       }),
-      ...(scan && {
-        scan: {
-          barcode: scan.barcode,
-          brand: scan.brand,
-          packageSize: scan.packageSize,
-          packageUnit: scan.packageUnit,
-        },
-      }),
-    })
+    )
   }
 
   const packageText = (size: number, code: string | null) => {
@@ -220,7 +224,11 @@ export function BatchForm({
     <form className="item-form" onSubmit={submit} aria-label={heading} noValidate>
       <h2>{heading}</h2>
       {scan && <p className="hint">{scan.note}</p>}
-      {action}
+      {onScanInstead && (
+        <button type="button" className="scan-instead" disabled={saving} onClick={onScanInstead}>
+          Scan barcode instead
+        </button>
+      )}
 
       <label>
         Name
@@ -357,10 +365,11 @@ export function BatchForm({
       <ErrorMessage>{error}</ErrorMessage>
 
       <div className="actions sheet-footer">
-        <button type="submit" className="primary">
-          {initial ? 'Save changes' : 'Add item'}
+        <button type="submit" className="primary" disabled={saving}>
+          {saving ? 'Saving…' : initial ? 'Save changes' : 'Add item'}
         </button>
-        <button type="button" onClick={onCancel}>
+        {/* Leaving can't stop a save under way, so an item "cancelled" and added again would double. */}
+        <button type="button" disabled={saving} onClick={onCancel}>
           Cancel
         </button>
       </div>

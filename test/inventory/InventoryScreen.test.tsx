@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
+import { holdNextCall } from '../holdCall'
 import { ScreenWithAdd } from './ScreenWithAdd'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import type { StockForm } from '../../src/inventory/useInventory'
@@ -668,6 +669,48 @@ describe('InventoryScreen', () => {
     expect((await store.listBatches())[0].location).toBe('pantry')
     // The batch moved to a new product; the old one is kept for other batches and history.
     expect((await store.listProducts()).map((p) => p.name)).toEqual(['Milk', 'Oat milk'])
+  })
+
+  it('adds an item once when Add item is tapped twice during a slow save', async () => {
+    const { store, user } = await setup([milk])
+    const { release } = holdNextCall(store, 'addBatch')
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
+    const form = within(screen.getByRole('form', { name: 'Add item' }))
+    await user.type(form.getByLabelText('Name'), 'Milk')
+    await user.dblClick(form.getByRole('button', { name: 'Add item' }))
+
+    const saving = form.getByRole('button', { name: 'Saving…' })
+    expect(saving).toBeDisabled()
+    expect(form.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await user.click(saving)
+    // Return in a field sends the form too.
+    await user.type(form.getByLabelText('Name'), '{Enter}')
+
+    release()
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await names(store)).toEqual(['Milk', 'Milk'])
+  })
+
+  it('saves an edit once, and can try again with what was typed when it fails', async () => {
+    const { store, user } = await setup([milk])
+    const { calls, fail } = holdNextCall(store, 'updateBatch')
+    const batch = await openBatch(user, 'Milk, 1 L')
+    await user.click(within(batch).getByRole('button', { name: 'Edit' }))
+    const form = within(screen.getByRole('form', { name: 'Edit Milk' }))
+    await user.clear(form.getByLabelText('Quantity'))
+    await user.type(form.getByLabelText('Quantity'), '3')
+    await user.dblClick(form.getByRole('button', { name: 'Save changes' }))
+    expect(form.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+
+    fail(new Error('Network down'))
+    const save = await form.findByRole('button', { name: 'Save changes' })
+    expect(calls).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('Network down')
+    expect(form.getByLabelText('Quantity')).toHaveValue(3)
+
+    await user.click(save)
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect((await store.listBatches())[0].quantity).toBe(3)
   })
 
   it('deletes an item after confirming', async () => {
