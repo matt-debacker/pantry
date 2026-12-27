@@ -35,6 +35,7 @@ import type { Unit } from '@shelftotable/core/inventory/types'
 import { importRecipeFromLink } from '@shelftotable/core/recipes/importClient'
 import { supabaseSuggestClient } from '@shelftotable/core/recipes/suggestClient'
 import { useRecipeIdeas } from './recipes/useRecipeIdeas'
+import type { UnsavedRecipe } from './recipes/RecipeForm'
 import { RecipesScreen } from './recipes/RecipesScreen'
 import { LocalRecipeStore, type RecipeStore } from '@shelftotable/core/recipes/store'
 import { SupabaseRecipeStore } from '@shelftotable/core/recipes/supabaseStore'
@@ -61,6 +62,9 @@ function MainScreens({
   // The latest Add pick, until the person moves to another tab (so it doesn't reopen on return).
   const [request, setRequest] = useState<AddRequest | null>(null)
   const picks = useRef(0)
+  // While there is one, the Recipes tab stays open behind the others, so the form is still there
+  // on return.
+  const [unsaved, setUnsaved] = useState<UnsavedRecipe | null>(null)
   const suggest = useMemo(
     () => (client && householdId ? supabaseSuggestClient(client, householdId) : undefined),
     [householdId],
@@ -77,6 +81,14 @@ function MainScreens({
   const pick = (action: AddAction, home: Tab) => {
     setAdding(false)
     goTo(home)
+    // Another form would take the place of the recipe being written. New recipe goes back to a
+    // half-filled new one, so it has nothing to ask.
+    const replaces = action === 'importRecipe' || (action === 'recipe' && unsaved !== 'new')
+    const question =
+      unsaved === 'imported'
+        ? 'Discard the imported recipe? It isn’t saved yet.'
+        : 'Discard the recipe changes you haven’t saved?'
+    if (unsaved && replaces && !window.confirm(question)) return
     setRequest({ action, id: ++picks.current })
   }
   const select = (next: Tab) => {
@@ -91,8 +103,15 @@ function MainScreens({
         {subtitle}
       </header>
       {shown === 'pantry' && <InventoryScreen request={request} />}
-      {shown === 'recipes' && (
-        <RecipesScreen request={request} importRecipe={importRecipe} ideas={ideas} />
+      {(shown === 'recipes' || unsaved) && (
+        <div hidden={shown !== 'recipes'}>
+          <RecipesScreen
+            request={request}
+            importRecipe={importRecipe}
+            ideas={ideas}
+            onUnsaved={setUnsaved}
+          />
+        </div>
       )}
       {shown === 'shopping' && <ShoppingScreen request={request} />}
       {shown === 'household' && household}

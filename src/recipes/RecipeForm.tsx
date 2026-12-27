@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import { amountToSave } from '@shelftotable/core/recipes/format'
 import { UnitSelect } from '../ui/UnitSelect'
@@ -14,6 +14,12 @@ interface IngredientDraft {
   note: string
 }
 
+/**
+ * What would be lost by closing the form: typing in a blank new recipe ('new') or in one that
+ * started filled in ('changed'), or a recipe read from a link that isn't saved yet ('imported').
+ */
+export type UnsavedRecipe = 'new' | 'changed' | 'imported'
+
 interface Props {
   units: Unit[]
   /** The recipe being edited; leave out to add a new one. */
@@ -25,6 +31,8 @@ interface Props {
   onSubmit: (input: RecipeInput) => void | Promise<void>
   onCancel: () => void
   onDelete?: () => void
+  /** Told when there starts or stops being something to lose; null when there's nothing. */
+  onUnsaved?: (unsaved: UnsavedRecipe | null) => void
 }
 
 let nextKey = 0
@@ -36,6 +44,20 @@ const draft = (i?: RecipeInput['ingredients'][number]): IngredientDraft => ({
   note: i?.note ?? '',
 })
 
+/** An untouched row, which isn't saved. */
+const isBlank = (row: IngredientDraft) =>
+  !row.name.trim() && !row.amount.trim() && !row.unit && !row.note.trim()
+
+/** The form's contents as text, to tell whether anything was changed. */
+const contents = (title: string, ingredients: IngredientDraft[], steps: string) =>
+  JSON.stringify([
+    title,
+    ingredients
+      .filter((row) => !isBlank(row))
+      .map(({ amount, unit, name, note }) => [amount, unit, name, note]),
+    steps,
+  ])
+
 export function RecipeForm({
   units,
   initial,
@@ -44,6 +66,7 @@ export function RecipeForm({
   onSubmit,
   onCancel,
   onDelete,
+  onUnsaved,
 }: Props) {
   const start = initial ?? imported ?? idea
   const [title, setTitle] = useState(start?.title ?? '')
@@ -54,6 +77,14 @@ export function RecipeForm({
   const [error, setError] = useState<string | null>(null)
   const { busy: saving, run } = useOneAtATime()
 
+  const now = contents(title, ingredients, steps)
+  const [before] = useState(now)
+  const unsaved = now !== before ? (start ? 'changed' : 'new') : imported ? 'imported' : null
+  useEffect(() => {
+    onUnsaved?.(unsaved)
+    return () => onUnsaved?.(null)
+  }, [onUnsaved, unsaved])
+
   const change = (key: number, patch: Partial<IngredientDraft>) =>
     setIngredients((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)))
 
@@ -61,11 +92,9 @@ export function RecipeForm({
     event.preventDefault()
     if (!title.trim()) return setError('Enter a title.')
     // A row with only an amount, unit or note is missing its name, not empty.
-    const blank = (row: IngredientDraft) =>
-      !row.name.trim() && !row.amount.trim() && !row.unit && !row.note.trim()
-    const unnamed = ingredients.findIndex((row) => !blank(row) && !row.name.trim())
+    const unnamed = ingredients.findIndex((row) => !isBlank(row) && !row.name.trim())
     if (unnamed !== -1) return setError(`Enter a name for ingredient ${unnamed + 1}, or remove it.`)
-    const filled = ingredients.filter((row) => !blank(row))
+    const filled = ingredients.filter((row) => !isBlank(row))
     for (const row of filled) {
       if (Number.isNaN(amountToSave(row.amount)))
         return setError(`Enter an amount above 0 for ${row.name.trim()}, or leave it empty.`)
