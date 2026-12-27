@@ -85,8 +85,9 @@ function ingredientText(i: Ingredient, units: Unit[]) {
 export function RecipeView(props: Props) {
   const { recipe, cooks, units, matches, staples, shoppingList, batches } = props
   const loading = props.stockLoading
-  const [logging, setLogging] = useState(false)
-  // The date, rating and notes from step one, while step two (confirm) is showing.
+  // The open step of logging a cook: the form, then confirming the ingredients.
+  const [logging, setLogging] = useState<'form' | 'confirm' | null>(null)
+  // The date, rating and notes from the form, kept so that Back shows them again.
   const [draft, setDraft] = useState<CookInput | null>(null)
   const [cookStatus, setCookStatus] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
@@ -198,7 +199,7 @@ export function RecipeView(props: Props) {
           onClick={() => {
             setCookStatus(null)
             setDraft(null)
-            setLogging(true)
+            setLogging('form')
           }}
         >
           Mark as cooked
@@ -211,23 +212,23 @@ export function RecipeView(props: Props) {
         <Sheet
           label="Log a cook"
           onClose={() => {
-            setLogging(false)
+            setLogging(null)
             setDraft(null)
           }}
           closeOn="buttons"
           className="form-sheet"
         >
-          {draft ? (
+          {logging === 'confirm' && draft ? (
             <CookConfirm
               recipe={recipe}
               batches={batches}
               units={units}
               matches={matches}
               staples={staples}
-              onBack={() => setDraft(null)}
+              onBack={() => setLogging('form')}
               onConfirm={async (uses) => {
                 if (await props.onCook(draft, uses)) {
-                  setLogging(false)
+                  setLogging(null)
                   setDraft(null)
                   setCookStatus('Cook logged and ingredients taken off.')
                 } else {
@@ -236,7 +237,15 @@ export function RecipeView(props: Props) {
               }}
             />
           ) : (
-            <CookForm recipeId={recipe.id} onNext={setDraft} onCancel={() => setLogging(false)} />
+            <CookForm
+              recipeId={recipe.id}
+              initial={draft}
+              onNext={(input) => {
+                setDraft(input)
+                setLogging('confirm')
+              }}
+              onCancel={() => setLogging(null)}
+            />
           )}
         </Sheet>
       )}

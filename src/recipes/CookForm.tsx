@@ -5,15 +5,17 @@ import { ErrorMessage } from '../ui/ErrorMessage'
 
 interface Props {
   recipeId: string
+  /** What was entered before, when coming back from the next step. */
+  initial: CookInput | null
   onNext: (input: CookInput) => void
   onCancel: () => void
 }
 
 /** First step of logging a cook: the date (today by default), an optional 1 to 5 rating and notes. */
-export function CookForm({ recipeId, onNext, onCancel }: Props) {
-  const [cookedOn, setCookedOn] = useState(() => toISODate(new Date()))
-  const [rating, setRating] = useState<number | null>(null)
-  const [notes, setNotes] = useState('')
+export function CookForm({ recipeId, initial, onNext, onCancel }: Props) {
+  const [cookedOn, setCookedOn] = useState(() => initial?.cookedOn ?? toISODate(new Date()))
+  const [rating, setRating] = useState<number | null>(initial?.rating ?? null)
+  const [notes, setNotes] = useState(initial?.notes ?? '')
   const [error, setError] = useState<string | null>(null)
   function submit(event: FormEvent) {
     event.preventDefault()

@@ -200,6 +200,46 @@ describe('RecipeView', () => {
     expect(props.onCook).toHaveBeenCalledWith(expect.anything(), [])
   })
 
+  it('keeps the date, rating and notes when going back and forward again', async () => {
+    const { props, user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
+    await user.clear(screen.getByLabelText('Date cooked'))
+    await user.type(screen.getByLabelText('Date cooked'), '2026-12-08')
+    await user.click(screen.getByRole('button', { name: '4 stars' }))
+    await user.type(screen.getByLabelText('Notes'), 'Great')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(screen.getByLabelText('Date cooked')).toHaveValue('2026-12-08')
+    expect(screen.getByRole('button', { name: '4 stars' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Notes')).toHaveValue('Great')
+
+    await user.type(screen.getByLabelText('Notes'), ' with rice')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
+    expect(props.onCook).toHaveBeenCalledWith(
+      { recipeId: 'r1', cookedOn: '2026-12-08', rating: 4, notes: 'Great with rice' },
+      expect.any(Array),
+    )
+
+    // The next cook starts empty.
+    await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
+    expect(screen.getByLabelText('Date cooked')).not.toHaveValue('2026-12-08')
+    expect(screen.getByRole('button', { name: '4 stars' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByLabelText('Notes')).toHaveValue('')
+  })
+
+  it('starts empty again after going back and cancelling', async () => {
+    const { user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
+    await user.type(screen.getByLabelText('Notes'), 'Great')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
+    expect(screen.getByLabelText('Notes')).toHaveValue('')
+  })
+
   it('logs a cook once when Confirm is tapped twice, and clears a rating tapped twice', async () => {
     const { props, user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
