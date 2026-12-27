@@ -25,13 +25,15 @@ export async function registerPhone(client: DigestClient): Promise<void> {
 }
 
 /**
- * The digest is switched on per account, so a new phone, or one that changed hands, can find it
- * already on. Run at sign-in, this gets the digest there without anyone opening its settings.
+ * Run at sign-in, this gets notifications to a new phone, or one that changed hands, without anyone
+ * opening a setting: when the phone already allows them, or the account's digest is on. Otherwise
+ * iOS would ask out of nowhere, so the Notifications screen offers it instead.
  */
-export async function registerPhoneIfDigestIsOn(client: DigestClient): Promise<void> {
+export async function registerPhoneIfWanted(client: DigestClient): Promise<void> {
   if (!platform.nativePush) return
-  const settings = await client.settings()
-  if (settings?.enabled) await registerPhone(client)
+  const wanted =
+    (await platform.nativePush.permission()) === 'granted' || (await client.settings())?.enabled
+  if (wanted) await registerPhone(client)
 }
 
 /**

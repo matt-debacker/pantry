@@ -48,6 +48,8 @@ export interface Platform {
   nativePush?: {
     /** Asks to show notifications, if the phone hasn't asked yet, and returns its push token. */
     register(): Promise<string>
+    /** Whether this phone may show notifications; `prompt` when iOS hasn't asked yet. */
+    permission(): Promise<'granted' | 'denied' | 'prompt'>
     /** Stops notifications on this phone until it registers again. Works offline. */
     unregister(): Promise<void>
     /**

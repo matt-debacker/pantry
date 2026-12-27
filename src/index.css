@@ -1169,6 +1169,11 @@ ol.recipes {
   line-height: 20px;
 }
 
+/* Opened from the header, but above any form already open. */
+.sheet-backdrop:has(> .notifications-sheet) {
+  z-index: 21;
+}
+
 .sheet.notifications-sheet {
   height: 100dvh;
   padding-top: calc(var(--space-6) + env(safe-area-inset-top));
@@ -1206,6 +1211,22 @@ ol.recipes {
 .notifications summary {
   padding: var(--space-3) var(--space-4);
   cursor: pointer;
+}
+
+.notification-notice {
+  padding: var(--space-3) var(--space-4);
+}
+
+.notification-notice .meta {
+  display: block;
+}
+
+.push-offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  margin-bottom: var(--space-3);
 }
 
 .notification-title {

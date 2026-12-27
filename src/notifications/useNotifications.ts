@@ -19,6 +19,15 @@ export function useNotifications(client: NotificationsClient | undefined) {
   const [isOpen, setIsOpen] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
+  // Someone else signed in: nothing of the last person's may show.
+  const [loadedFor, setLoadedFor] = useState(client)
+  if (loadedFor !== client) {
+    setLoadedFor(client)
+    setNotifications(null)
+    setError(null)
+    setIsOpen(false)
+  }
+
   const reload = useCallback(() => {
     setError(null)
     setAttempt((n) => n + 1)
@@ -56,6 +65,18 @@ export function useNotifications(client: NotificationsClient | undefined) {
     )
   }, [client, isOpen, notifications])
 
+  const decline = useCallback(
+    async (id: string) => {
+      try {
+        await client?.remove(id)
+        setNotifications((list) => list && list.filter((n) => n.id !== id))
+      } catch (err) {
+        setError(errorText(err, 'Could not decline the invite'))
+      }
+    },
+    [client],
+  )
+
   return {
     notifications,
     unreadCount: (notifications ?? []).filter((n) => !n.read).length,
@@ -64,5 +85,6 @@ export function useNotifications(client: NotificationsClient | undefined) {
     open,
     close,
     reload,
+    decline,
   }
 }

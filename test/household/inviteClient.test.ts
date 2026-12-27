@@ -11,7 +11,9 @@ function rpcResult(result: { data: unknown; error: unknown }) {
 
 const clientWith = (result: { data: unknown; error: unknown }) => {
   const rpc = vi.fn(() => rpcResult(result))
-  return { rpc, client: { rpc } as unknown as SupabaseClient }
+  // Telling the others is best effort, so joining works even when it fails.
+  const invoke = vi.fn(async () => Promise.reject(new Error('Offline')))
+  return { rpc, invoke, client: { rpc, functions: { invoke } } as unknown as SupabaseClient }
 }
 
 describe('supabaseInviteClient', () => {
@@ -45,7 +47,7 @@ describe('supabaseInviteClient', () => {
   })
 
   it('joins through the accept_invite function and returns the household', async () => {
-    const { rpc, client } = clientWith({
+    const { rpc, invoke, client } = clientWith({
       data: { id: 'h2', name: 'The Joneses', created_by: 'u2' },
       error: null,
     })
@@ -54,6 +56,7 @@ describe('supabaseInviteClient', () => {
       name: 'The Joneses',
     })
     expect(rpc).toHaveBeenCalledWith('accept_invite', { invite_code: 'abc' })
+    expect(invoke).toHaveBeenCalledWith('send-notifications')
   })
 
   it('throws the database error as an Error', async () => {

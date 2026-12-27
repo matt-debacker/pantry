@@ -33,6 +33,7 @@ vi.mock('@capacitor/browser', () => ({ Browser: { close: mocks.close, open: mock
 vi.mock('@capacitor/push-notifications', () => ({
   PushNotifications: {
     requestPermissions: async () => ({ receive: mocks.push.permission }),
+    checkPermissions: async () => ({ receive: mocks.push.permission }),
     addListener: async (name: string, cb: (event: never) => void) => {
       mocks.push.handlers[name] = cb
       return { remove: async () => {} }
@@ -119,6 +120,15 @@ describe('nativePlatform', () => {
     vi.useRealTimers()
     mocks.push.answers = true
     expect(await nativePlatform.nativePush?.register()).toBe('device-token')
+  })
+
+  it('says whether the phone allows notifications, or hasn’t asked', async () => {
+    mocks.push.permission = 'denied'
+    expect(await nativePlatform.nativePush?.permission()).toBe('denied')
+    mocks.push.permission = 'prompt-with-rationale'
+    expect(await nativePlatform.nativePush?.permission()).toBe('prompt')
+    mocks.push.permission = 'granted'
+    expect(await nativePlatform.nativePush?.permission()).toBe('granted')
   })
 
   it('hands on tapped notifications, but not dismissed ones', () => {

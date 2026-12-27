@@ -113,7 +113,7 @@ Members turn the digest on under **Household > Daily expiry digest**, which asks
 The `send-notifications` function (`supabase/functions/send-notifications/`) pushes household invites to the person invited, and tells a household when someone joins. The app calls it right after either. It uses the same secrets as the daily digest, so set that up first.
 
 1. **Run the migration** `supabase/migrations/20261229000000_invite_notifications.sql`, the same way as the other migrations.
-2. **Deploy it** with the CLI. In Terminal, in the repo folder, run `npx supabase@latest functions deploy send-notifications --use-api --remote=<project-ref>`.
+2. **Deploy it** with the CLI. In Terminal, in the repo folder, run `npx supabase@latest functions deploy send-notifications --use-api --remote=<project-ref>`. Leave **Verify JWT** on.
 
 ### Account deletion
 
