@@ -100,7 +100,7 @@ describe('HouseholdScreen', () => {
     expect(screen.queryByRole('button', { name: /remove/i })).not.toBeInTheDocument()
   })
 
-  it('invites someone by email and offers the link too', async () => {
+  it('invites someone by email and offers the code too', async () => {
     const pending = { ...invite, invitedEmail: 'fay@example.com' }
     const invites = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([pending])
     const { client, user } = setup(fakeClient({ invites }))
@@ -108,7 +108,7 @@ describe('HouseholdScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Invite' }))
     expect(client.inviteByEmail).toHaveBeenCalledWith('h1', 'fay@example.com')
     expect(await screen.findByRole('status')).toHaveTextContent('Invited fay@example.com')
-    expect(screen.getByText(link)).toBeInTheDocument()
+    expect(screen.getByText('abc')).toBeInTheDocument()
     expect(screen.getByLabelText('Invite by email')).toHaveValue('')
     // The pending invite says who it is for.
     expect(await screen.findByText('fay@example.com')).toBeInTheDocument()
@@ -137,15 +137,15 @@ describe('HouseholdScreen', () => {
     const share = vi.fn(async () => {})
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })
     const { client, user } = setup()
-    await user.click(screen.getByRole('button', { name: 'Create invite link' }))
+    await user.click(screen.getByRole('button', { name: 'Create invite code' }))
     expect(client.createInvite).toHaveBeenCalledWith('h1')
     expect(share).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Share link' }))
+    await user.click(screen.getByRole('button', { name: 'Share' }))
     expect(share).toHaveBeenCalledWith(
       expect.objectContaining({ url: link, text: expect.stringContaining('Invite code: abc') }),
     )
-    expect(screen.getByText(link)).toBeInTheDocument()
-    expect(screen.queryByText('Link copied')).not.toBeInTheDocument()
+    expect(screen.getByText('abc')).toBeInTheDocument()
+    expect(screen.queryByText('Code copied')).not.toBeInTheDocument()
   })
 
   it('does nothing more when the person closes the share sheet', async () => {
@@ -155,29 +155,50 @@ describe('HouseholdScreen', () => {
     Object.defineProperty(navigator, 'share', { value: share, configurable: true })
     const { user } = setup()
     const writeText = vi.spyOn(navigator.clipboard, 'writeText')
-    await user.click(screen.getByRole('button', { name: 'Create invite link' }))
-    await user.click(screen.getByRole('button', { name: 'Share link' }))
+    await user.click(screen.getByRole('button', { name: 'Create invite code' }))
+    await user.click(screen.getByRole('button', { name: 'Share' }))
     expect(writeText).not.toHaveBeenCalled()
   })
 
-  it('copies the link when the share sheet is not available', async () => {
+  it('copies the code when the share sheet is not available', async () => {
     const { user } = setup()
     const writeText = vi.spyOn(navigator.clipboard, 'writeText')
-    await user.click(screen.getByRole('button', { name: 'Create invite link' }))
-    await user.click(screen.getByRole('button', { name: 'Share link' }))
-    expect(writeText).toHaveBeenCalledWith(link)
-    expect(await screen.findByText('Link copied')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Create invite code' }))
+    await user.click(screen.getByRole('button', { name: 'Share' }))
+    expect(writeText).toHaveBeenCalledWith('abc')
+    expect(await screen.findByText('Code copied')).toBeInTheDocument()
   })
 
-  it('hides a shown link once its invite is cancelled', async () => {
+  it('copies the code from the panel and says where to enter it', async () => {
+    const { user } = setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+    await user.click(screen.getByRole('button', { name: 'Create invite code' }))
+    expect(screen.getByText(/under “Have an invite\?”/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Copy code' }))
+    expect(writeText).toHaveBeenCalledWith('abc')
+    expect(await screen.findByText('Code copied')).toBeInTheDocument()
+  })
+
+  it('points to the code above when copying fails', async () => {
+    const { user } = setup()
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'))
+    await user.click(screen.getByRole('button', { name: 'Create invite code' }))
+    await user.click(screen.getByRole('button', { name: 'Copy code' }))
+    const status = await screen.findByRole('status')
+    expect(status).toHaveTextContent('Press and hold it above')
+    const code = screen.getByText('abc')
+    expect(code.compareDocumentPosition(status)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('hides a shown code once its invite is cancelled', async () => {
     const invites = vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([invite])
     invites.mockResolvedValue([])
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { user } = setup(fakeClient({ invites }))
-    await user.click(screen.getByRole('button', { name: 'Create invite link' }))
-    expect(await screen.findByText(link)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Create invite code' }))
+    expect(await screen.findByText('abc')).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Cancel invite' }))
-    await vi.waitFor(() => expect(screen.queryByText(link)).not.toBeInTheDocument())
+    await vi.waitFor(() => expect(screen.queryByText('abc')).not.toBeInTheDocument())
   })
 
   it('cancels a pending invite after confirming', async () => {
