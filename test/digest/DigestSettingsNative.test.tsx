@@ -68,6 +68,9 @@ describe('DigestSettingsSection in the iOS app', () => {
     fireEvent(document, new Event('visibilitychange'))
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     expect(client.saveDeviceToken).toHaveBeenCalledWith('device-token')
+    // Nothing left to fix, so coming back again doesn't bother Apple.
+    fireEvent(document, new Event('visibilitychange'))
+    expect(push.register).toHaveBeenCalledTimes(2)
   })
 
   it('keeps saying notifications are blocked when something else also fails', async () => {

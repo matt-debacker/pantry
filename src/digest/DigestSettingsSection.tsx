@@ -53,15 +53,19 @@ export function DigestSettingsSection({
   useEffect(() => {
     if (!enabled) return
     let active = true
+    let failed = false
+    const settle = (message: string | null) => {
+      failed = message !== null
+      if (active) setPhoneError(message)
+    }
     const register = () =>
       void registerPhone(client).then(
-        () => active && setPhoneError(null),
-        (err: unknown) =>
-          active && setPhoneError(errorText(err, 'Could not set up notifications on this phone')),
+        () => settle(null),
+        (err: unknown) => settle(errorText(err, 'Could not set up notifications on this phone')),
       )
     // Someone may come back from allowing notifications in the phone's Settings.
     const registerOnReturn = () => {
-      if (document.visibilityState === 'visible') register()
+      if (failed && document.visibilityState === 'visible') register()
     }
     register()
     document.addEventListener('visibilitychange', registerOnReturn)
