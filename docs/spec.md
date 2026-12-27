@@ -39,7 +39,7 @@ Six features ship in v1, listed in build order.
 
 ### Inventory rules
 
-- **Expiry date entry:** barcodes carry no expiry date, so adding an item opens a date picker pre-filled with a default shelf life for its category (for example, dairy 7 days). One tap accepts it.
+- **Expiry date entry:** barcodes carry no expiry date, so adding an item opens a date picker pre-filled with a default shelf life for its category (for example, dairy 7 days). A new item's category is guessed from its name; when the name doesn't settle it, the person picks one before a date is suggested.
 - **Batches:** the same product bought on different days is stored as separate batches, each with its own quantity and expiry. Alerts and recipe use draw from the soonest-expiring batch first.
 - **Quick use:** every item has "Used some" (enter an amount) and "Used it up" actions, so food eaten outside a logged recipe still comes off the inventory.
 - **Ingredient matching:** when a recipe is marked cooked, the app matches each ingredient to an inventory item ("2 cups flour" to "All-purpose flour, 5 lb"), converts units, and shows a confirm screen before subtracting. Confirmed matches are remembered for next time.

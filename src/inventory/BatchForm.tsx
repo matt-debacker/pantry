@@ -1,5 +1,6 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
+import { guessCategoryFromName } from '@shelftotable/core/inventory/guessCategory'
 import { PackField, type PackDraft } from './PackField'
 import { LOCATION_ICONS } from './locationIcons'
 import { Icon } from '../ui/icons'
@@ -19,7 +20,7 @@ import { UnitSelect } from '../ui/UnitSelect'
 /** What a scan filled in. Every field can still be changed before saving. */
 export interface ScanPrefill extends ScanDetails {
   name: string
-  /** Null when the barcode wasn't found, so the form's default applies. */
+  /** Null when the barcode doesn't settle it, so the form guesses from the name or asks. */
   category: string | null
   /** Says where the details came from, or that the code wasn't found. */
   note: string
@@ -64,19 +65,10 @@ export function BatchForm({
   onSubmit,
   onCancel,
 }: Props) {
-  const fallbackCategory =
-    reference.categories.find((c) => c.code === 'other')?.code ?? reference.categories[0].code
-  const shelfLife = (code: string) =>
-    reference.categories.find((c) => c.code === code)?.shelfLifeDays ?? 30
   const inventoryUnits = reference.units.filter((u) => u.forInventory)
 
   // A scan's name wins over the list's; a barcode nobody knows yet keeps the list's name.
   const startName = initial?.name ?? (scan?.name || fromList?.name || '')
-  const startCategory =
-    initial?.category ??
-    scan?.category ??
-    findProduct(products, startName)?.category ??
-    fallbackCategory
   const [name, setName] = useState(startName)
   const defaultUnit = 'count'
   /** The code, if it's a unit the picker offers. */
@@ -113,13 +105,15 @@ export function BatchForm({
   // A unit a scan or the list already settled counts as picked, so fixing the name keeps it.
   const [unitTouched, setUnitTouched] = useState(Boolean(initial || scannedUnit || listUnit))
   const [location, setLocation] = useState<Location>(initial?.location ?? 'pantry')
-  const [category, setCategory] = useState(startCategory)
-  const [expiryDate, setExpiryDate] = useState(
-    initial ? (initial.expiryDate ?? '') : defaultExpiryDate(shelfLife(startCategory)),
+  /** What the person chose themselves; null until then, so the suggestions below apply. */
+  const [pickedCategory, setPickedCategory] = useState<string | null>(null)
+  const [pickedDate, setPickedDate] = useState<string | null>(
+    initial ? (initial.expiryDate ?? '') : null,
   )
-  // New batches follow the category's shelf life until the user picks a date themselves.
-  const [dateTouched, setDateTouched] = useState(Boolean(initial))
   const [error, setError] = useState<string | null>(null)
+  /** Set when saving without a category; shown at the field, since the form's end is off screen. */
+  const [categoryMissing, setCategoryMissing] = useState(false)
+  const categorySelect = useRef<HTMLSelectElement>(null)
 
   const draftOf = (pack: PackContents | null | undefined): PackDraft =>
     pack
@@ -133,10 +127,18 @@ export function BatchForm({
   const known = findProduct(products, name)
   const shared = known !== undefined && known.householdId === null
 
-  function applyCategory(next: string) {
-    setCategory(next)
-    if (!dateTouched) setExpiryDate(defaultExpiryDate(shelfLife(next)))
-  }
+  // A shared product's category is read-only. Empty when nothing settles it, so the person has
+  // to choose: a wrong guess would suggest a date that hides spoiled food.
+  const suggestedCategory =
+    known?.category ??
+    initial?.category ??
+    scan?.category ??
+    guessCategoryFromName(name, reference.categories) ??
+    ''
+  const category = shared ? known.category : (pickedCategory ?? suggestedCategory)
+  const chosenCategory = reference.categories.find((c) => c.code === category)
+  const suggestedDate = chosenCategory ? defaultExpiryDate(chosenCategory.shelfLifeDays) : ''
+  const expiryDate = pickedDate ?? suggestedDate
 
   /** The unit a name suggests without a typed pack: its last unit, its pack unit, or the default. */
   const unitForName = (productName: string) =>
@@ -149,7 +151,6 @@ export function BatchForm({
   function changeName(next: string) {
     setName(next)
     const match = findProduct(products, next)
-    if (match) applyCategory(match.category)
     // Untouched, the unit follows the name. A pack the user already filled in
     // keeps the batch in packs; otherwise the product's last unit, its pack unit
     // (a box of tea is stocked in boxes), or the default again.
@@ -167,6 +168,12 @@ export function BatchForm({
     event.preventDefault()
     const amount = Number(quantity)
     if (!name.trim()) return setError('Enter a name.')
+    if (!category) {
+      setError(null)
+      setCategoryMissing(true)
+      categorySelect.current?.focus()
+      return
+    }
     if (!Number.isFinite(amount) || amount <= 0) return setError('Enter a quantity above 0.')
     const packAmount = Number(pack.amount)
     // Shared products' packs can't be edited here, so there's nothing to check.
@@ -208,7 +215,6 @@ export function BatchForm({
   }
 
   const heading = initial ? `Edit ${initial.name}` : 'Add item'
-  const categoryLabel = reference.categories.find((c) => c.code === category)?.label ?? category
 
   return (
     <form className="item-form" onSubmit={submit} aria-label={heading} noValidate>
@@ -282,10 +288,17 @@ export function BatchForm({
         <label>
           Category
           <select
+            ref={categorySelect}
             value={category}
-            onChange={(e) => applyCategory(e.target.value)}
+            onChange={(e) => setPickedCategory(e.target.value)}
             disabled={shared}
+            required
           >
+            {!category && (
+              <option value="" disabled>
+                Choose a category
+              </option>
+            )}
             {reference.categories.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.label}
@@ -294,6 +307,8 @@ export function BatchForm({
           </select>
         </label>
       </div>
+
+      <ErrorMessage>{categoryMissing && !category && 'Choose a category.'}</ErrorMessage>
 
       <fieldset className="segmented">
         <legend>Location</legend>
@@ -329,18 +344,13 @@ export function BatchForm({
 
       <label>
         Expiry date
-        <input
-          type="date"
-          value={expiryDate}
-          onChange={(e) => {
-            setDateTouched(true)
-            setExpiryDate(e.target.value)
-          }}
-        />
+        <input type="date" value={expiryDate} onChange={(e) => setPickedDate(e.target.value)} />
       </label>
-      {!initial && !dateTouched && (
+      {pickedDate === null && (
         <p className="hint">
-          Suggested from the usual shelf life for {categoryLabel.toLowerCase()}.
+          {chosenCategory
+            ? `Suggested from the usual shelf life for ${chosenCategory.label.toLowerCase()}.`
+            : 'Choose a category to get a suggested date.'}
         </p>
       )}
 

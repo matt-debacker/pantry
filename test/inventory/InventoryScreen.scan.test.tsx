@@ -82,6 +82,10 @@ describe('InventoryScreen scanning', () => {
     expect(within(pack).getByLabelText('holds')).toHaveValue(20)
     expect(within(pack).getByLabelText('of')).toHaveValue('bags')
     expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
+    // Neither the label nor the name settles the category, so nothing is suggested until it's chosen.
+    expect(within(form).getByLabelText('Category')).toHaveValue('')
+    expect(within(form).getByLabelText('Expiry date')).toHaveValue('')
+    await user.selectOptions(within(form).getByLabelText('Category'), 'beverages')
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
 
     await screen.findByRole('heading', { name: 'English breakfast' })
@@ -90,6 +94,14 @@ describe('InventoryScreen scanning', () => {
       amount: 20,
       contentsUnit: 'bags',
     })
+  })
+
+  it('guesses the category from the name when Open Food Facts has none that fits', async () => {
+    offRespond({ status: 1, product: { product_name: 'Chicken breast' } })
+    const { user } = await setup()
+    const form = await scan(user, '5000208075542')
+    expect(within(form).getByLabelText('Category')).toHaveValue('meat_fish')
+    expect(within(form).getByLabelText('Expiry date')).toHaveValue(defaultExpiryDate(3))
   })
 
   it('keeps the category when Open Food Facts has no name for the code', async () => {

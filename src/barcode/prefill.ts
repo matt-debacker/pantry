@@ -24,6 +24,8 @@ export function toPrefill(result: BarcodeResult): ScanPrefill {
       return {
         ...blank,
         ...result.suggestion,
+        // "Other" here means Open Food Facts' categories didn't match ours, so nobody chose it.
+        category: result.suggestion.category === 'other' ? null : result.suggestion.category,
         note: result.suggestion.name
           ? 'Filled in from Open Food Facts. Check the details.'
           : 'Open Food Facts knows this barcode but not its name. Enter a name and it’s saved for next time.',
