@@ -10,7 +10,7 @@ export interface CookCard {
   title: string
   description?: string
   plan: StockPlan
-  meta: string
+  meta?: string
 }
 
 interface Props {
@@ -53,7 +53,7 @@ export function CookCards({ cards, shoppingList, onOpen, onAddToList }: Props) {
                   <span className={`stock-line tone-${attention ? 'warn' : 'good'}`}>
                     {rankReason(plan)}
                   </span>
-                  <span className="meta">{meta}</span>
+                  {meta && <span className="meta">{meta}</span>}
                 </span>
               </button>
               {plan.toBuy.length > 0 && (

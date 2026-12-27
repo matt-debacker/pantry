@@ -84,7 +84,7 @@ export function NewIdeas({
                 title: idea.recipe.title,
                 description: idea.description,
                 plan: idea,
-                meta: `${idea.bigShop ? 'A big shop. ' : ''}Tap to read, edit and save`,
+                meta: idea.bigShop ? 'A big shop' : undefined,
               }))}
               shoppingList={shoppingList}
               onOpen={(id) => {
