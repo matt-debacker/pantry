@@ -43,6 +43,16 @@ export const suggestRequestSchema = z.strictObject({
 
 export type SuggestRequest = z.infer<typeof suggestRequestSchema>
 
+/** An ingredient the way Claude writes one. */
+export const ingredientSchema = z.object({
+  name: name.describe('The ingredient alone, such as "onion"'),
+  amount: z.number().nullable().describe('Null when there is no set amount'),
+  unit: z.string().max(40).nullable().describe('One of the units given, or null'),
+  note: z.string().max(200).nullable().describe('Preparation, such as "chopped"'),
+})
+
+export type WrittenIngredient = z.infer<typeof ingredientSchema>
+
 /**
  * Claude's reply: new recipes. It isn't asked what is in stock or what to buy; the app works
  * that out itself, so a wrong claim about the pantry can't reach the person.
@@ -57,17 +67,7 @@ export const suggestionsSchema = z.object({
           .min(1)
           .max(400)
           .describe('One sentence on what the dish is like. Nothing about the pantry or expiry'),
-        ingredients: z
-          .array(
-            z.object({
-              name: name.describe('The ingredient alone, such as "onion"'),
-              amount: z.number().nullable().describe('Null when there is no set amount'),
-              unit: z.string().max(40).nullable().describe('One of the units given, or null'),
-              note: z.string().max(200).nullable().describe('Preparation, such as "chopped"'),
-            }),
-          )
-          .min(1)
-          .max(40),
+        ingredients: z.array(ingredientSchema).min(1).max(40),
         steps: z.array(z.string().min(1).max(1000)).min(1).max(20),
       }),
     )
@@ -77,6 +77,8 @@ export const suggestionsSchema = z.object({
 export type Suggestions = z.infer<typeof suggestionsSchema>
 export type SuggestedRecipe = Suggestions['recipes'][number]
 
-/** Why there are no suggestions, for the app to show the right note. */
-export type SuggestError =
+/** Why Claude couldn't be asked, for the app to show the right note. */
+export type AiError =
   'signed_out' | 'invalid_request' | 'no_household' | 'ai_off' | 'daily_cap' | 'unavailable'
+
+export type SuggestError = AiError

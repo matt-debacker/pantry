@@ -25,12 +25,13 @@ const apiError = (status: number) =>
   )
 
 /** Calls the wrapper with the real SDK over a stand-in network. */
-async function generate(respond: typeof fetch, timeoutMs = 5000) {
+async function generate(respond: typeof fetch, timeoutMs = 5000, photo?: string) {
   const fetchFn = vi.fn(respond)
   const result = await createGenerateStructured('key', { fetch: fetchFn })({
     schema,
     system: 'Be brief.',
     input: 'What now?',
+    photo,
     model: 'claude-haiku-5-5',
     effort: 'low',
     timeoutMs,
@@ -68,6 +69,15 @@ describe('createGenerateStructured', () => {
     expect(sent.output_config.format.schema.required).toEqual(['dish'])
     // Haiku 5.5 rejects non-default sampling settings.
     expect(sent).not.toHaveProperty('temperature')
+  })
+
+  it('puts a photo before the text', async () => {
+    const { fetchFn } = await generate(async () => message('{"dish":"Dal"}'), 5000, '/9j/4AAQ')
+    const sent = JSON.parse(String(fetchFn.mock.calls[0][1]?.body))
+    expect(sent.messages[0].content).toEqual([
+      { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: '/9j/4AAQ' } },
+      { type: 'text', text: 'What now?' },
+    ])
   })
 
   it.each([

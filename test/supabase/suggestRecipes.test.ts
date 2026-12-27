@@ -6,7 +6,8 @@ import type {
   StructuredRequest,
 } from '../../supabase/functions/_shared/ai'
 import type { SuggestRequest, Suggestions } from '../../supabase/functions/_shared/suggestions'
-import { handleSuggest, type Deps } from '../../supabase/functions/suggest-recipes/handler'
+import type { Deps } from '../../supabase/functions/_shared/aiHandler'
+import { handleSuggest } from '../../supabase/functions/suggest-recipes/handler'
 import type { z } from 'zod'
 
 const body: SuggestRequest = {
