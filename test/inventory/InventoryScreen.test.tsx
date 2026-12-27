@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { ScreenWithAdd } from './ScreenWithAdd'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import type { StockForm } from '../../src/inventory/useInventory'
@@ -82,6 +83,84 @@ describe('InventoryScreen', () => {
       quantity: 500,
       unit: 'g',
       location: 'fridge',
+    })
+  })
+
+  describe('suggested category and expiry date', () => {
+    async function openForm(seed: ItemInput[] = []) {
+      const { store, user } = await setup(seed)
+      await user.click(await screen.findByRole('button', { name: 'Open add form' }))
+      const form = within(screen.getByRole('form', { name: 'Add item' }))
+      return {
+        store,
+        user,
+        form,
+        name: form.getByLabelText('Name'),
+        category: form.getByLabelText('Category'),
+        expiry: form.getByLabelText('Expiry date'),
+      }
+    }
+
+    it('come from the name of a new item', async () => {
+      const { user, name, category, expiry } = await openForm()
+      await user.type(name, 'Chicken breast')
+      expect(category).toHaveValue('meat_fish')
+      expect(expiry).toHaveValue(defaultExpiryDate(3))
+    })
+
+    it('wait for the person to choose when the name settles nothing', async () => {
+      const { store, user, form, name, category, expiry } = await openForm()
+      await user.type(name, 'Lasagne')
+      expect(category).toHaveValue('')
+      expect(expiry).toHaveValue('')
+      expect(form.getByText('Choose a category to get a suggested date.')).toBeInTheDocument()
+
+      await user.click(form.getByRole('button', { name: 'Add item' }))
+      expect(form.getByRole('alert')).toHaveTextContent('Choose a category.')
+      expect(category).toHaveFocus()
+      expect(await store.listBatches()).toHaveLength(0)
+
+      await user.selectOptions(category, 'other')
+      expect(form.queryByRole('alert')).not.toBeInTheDocument()
+      expect(expiry).toHaveValue(defaultExpiryDate(30))
+    })
+
+    it('never replace a category or date the person set', async () => {
+      const { user, name, category, expiry } = await openForm([rice])
+      await user.selectOptions(category, 'frozen')
+      await user.type(name, 'Chicken breast')
+      expect(category).toHaveValue('frozen')
+      await user.clear(expiry)
+      await user.type(expiry, '2031-05-01')
+      await user.clear(name)
+      await user.type(name, 'Rice')
+      expect(category).toHaveValue('frozen')
+      expect(expiry).toHaveValue('2031-05-01')
+    })
+
+    it('stay as saved when editing an item, even one saved as Other', async () => {
+      const { user } = await setup([
+        { ...rice, name: 'Chicken breast', category: 'other', expiryDate: null },
+      ])
+      const batch = await openBatch(user, 'Chicken breast, 2 kg')
+      await user.click(within(batch).getByRole('button', { name: /^Edit/ }))
+      const form = within(screen.getByRole('form', { name: 'Edit Chicken breast' }))
+      expect(form.getByLabelText('Category')).toHaveValue('other')
+      expect(form.getByLabelText('Expiry date')).toHaveValue('')
+    })
+
+    it('follow the item a batch is renamed to, so that item keeps its category', async () => {
+      const { store, user } = await setup([rice, milk])
+      const batch = await openBatch(user, 'Rice, 2 kg')
+      await user.click(within(batch).getByRole('button', { name: /^Edit/ }))
+      const form = within(screen.getByRole('form', { name: 'Edit Rice' }))
+      await user.clear(form.getByLabelText('Name'))
+      await user.type(form.getByLabelText('Name'), 'Milk')
+      expect(form.getByLabelText('Category')).toHaveValue('dairy')
+      await user.click(form.getByRole('button', { name: 'Save changes' }))
+      await screen.findAllByText('2 batches')
+      const products = await store.listProducts()
+      expect(products.find((p) => p.name === 'Milk')?.category).toBe('dairy')
     })
   })
 
@@ -292,8 +371,12 @@ describe('InventoryScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('holds'), '0')
+    await user.selectOptions(within(form).getByLabelText('Category'), 'snacks')
     await user.type(within(form).getByLabelText('Name'), 'Coffee')
     expect(within(form).getByLabelText('holds')).toHaveValue(10)
+    // Its category is read-only too, even after picking another one.
+    expect(within(form).getByLabelText('Category')).toHaveValue('beverages')
+    expect(within(form).getByLabelText('Category')).toBeDisabled()
     expect(within(form).getByLabelText('holds')).toBeDisabled()
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     expect(await screen.findByText(/^Coffee$/)).toBeInTheDocument()
