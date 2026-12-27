@@ -171,6 +171,20 @@ describe('An unsaved recipe', () => {
     expect(await screen.findByLabelText('Recipe link')).toBeInTheDocument()
   })
 
+  it.each(['New recipe', 'Import from link'])(
+    'asks before %s takes the place of an untouched imported recipe',
+    async (pick) => {
+      const { user, add } = await open()
+      await add('Import from link')
+      await user.type(await screen.findByLabelText('Recipe link'), 'https://food.example/p')
+      await user.click(screen.getByRole('button', { name: 'Get recipe' }))
+      expect(await title()).toHaveValue('Pancakes')
+      await add(pick)
+      expect(confirm).toHaveBeenCalledOnce()
+      expect(await title()).toHaveValue('Pancakes')
+    },
+  )
+
   it('is saved once when the tab is left while saving', async () => {
     const { user, recipeStore, add } = await open()
     let finish = () => {}

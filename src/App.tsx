@@ -83,10 +83,12 @@ function MainScreens({
     goTo(home)
     // Another form would take the place of the recipe being written. New recipe goes back to a
     // half-filled new one, so it has nothing to ask.
-    const replaces =
-      (action === 'recipe' && unsaved === 'changed') ||
-      (action === 'importRecipe' && (unsaved === 'changed' || unsaved === 'new'))
-    if (replaces && !window.confirm('Discard the recipe changes you haven’t saved?')) return
+    const replaces = action === 'importRecipe' || (action === 'recipe' && unsaved !== 'new')
+    const question =
+      unsaved === 'imported'
+        ? 'Discard the imported recipe? It isn’t saved yet.'
+        : 'Discard the recipe changes you haven’t saved?'
+    if (unsaved && replaces && !window.confirm(question)) return
     setRequest({ action, id: ++picks.current })
   }
   const select = (next: Tab) => {
