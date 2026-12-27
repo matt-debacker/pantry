@@ -44,6 +44,12 @@ describe('supabaseAuthClient', () => {
     })
   })
 
+  it('signs out this device only', async () => {
+    const { client, auth } = fakeClient()
+    await supabaseAuthClient(client).signOut()
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+  })
+
   it('throws Supabase errors so the screen can show them', async () => {
     const { client } = fakeClient(new Error('Email rate limit exceeded'))
     await expect(supabaseAuthClient(client).sendEmailLink('sam@example.com')).rejects.toThrow(
