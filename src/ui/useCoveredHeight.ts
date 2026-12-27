@@ -1,0 +1,26 @@
+import { useSyncExternalStore } from 'react'
+
+function subscribe(onChange: () => void) {
+  const viewport = window.visualViewport
+  viewport?.addEventListener('resize', onChange)
+  viewport?.addEventListener('scroll', onChange)
+  return () => {
+    viewport?.removeEventListener('resize', onChange)
+    viewport?.removeEventListener('scroll', onChange)
+  }
+}
+
+function coveredHeight() {
+  const viewport = window.visualViewport
+  if (!viewport) return 0
+  const visibleBottom = viewport.offsetTop + viewport.height
+  return Math.max(0, Math.round(document.documentElement.clientHeight - visibleBottom))
+}
+
+/**
+ * How many pixels at the bottom of the page the on-screen keyboard covers. An iPhone keeps the
+ * page's height when the keyboard opens, so anything fixed to the bottom ends up behind it.
+ */
+export function useCoveredHeight(): number {
+  return useSyncExternalStore(subscribe, coveredHeight)
+}

@@ -32,6 +32,9 @@ type Item = StockedBatch
 
 interface Props {
   items: Item[]
+  /** The search text. */
+  query: string
+  onQuery: (query: string) => void
   units: Unit[]
   /** Category code to label, in the seeded order. */
   categoryLabels: Record<string, string>
@@ -43,6 +46,8 @@ interface Props {
 
 export function BatchList({
   items,
+  query,
+  onQuery,
   units,
   categoryLabels,
   onEdit,
@@ -50,7 +55,6 @@ export function BatchList({
   onUseUp,
   onDelete,
 }: Props) {
-  const [query, setQuery] = useState('')
   const [filters, setFilters] = useState<Filters>(loadFilters)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [soonOpen, setSoonOpen] = useState(loadUseSoonOpen)
@@ -100,7 +104,7 @@ export function BatchList({
           placeholder="Search items"
           aria-label="Search items"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => onQuery(e.target.value)}
         />
       </div>
 
@@ -132,7 +136,7 @@ export function BatchList({
                     type="button"
                     onClick={() => {
                       // Show the product even when a filter or search would hide it.
-                      setQuery('')
+                      onQuery('')
                       setFilters((prev) => ({ ...prev, location: 'all', category: 'all' }))
                       setExpanded(row.productId)
                       setScrollTick((t) => t + 1)
@@ -200,7 +204,7 @@ export function BatchList({
             <button
               type="button"
               onClick={() => {
-                setQuery('')
+                onQuery('')
                 setFilters({ ...DEFAULT_FILTERS, sort: filters.sort })
               }}
             >

@@ -15,6 +15,10 @@ export interface AuthClient {
   signInWithGoogle(): Promise<void>
   /** Signs in through Apple's own sheet. Does nothing when the person closes it. iOS app only. */
   signInWithApple?(): Promise<void>
+  /**
+   * Signs out this device only. The saved sign-in is removed even when this throws, which means the
+   * server wasn't told. That can take about 25 seconds offline, so don't make anyone wait for it.
+   */
   signOut(): Promise<void>
 }
 
@@ -66,7 +70,7 @@ export function supabaseAuthClient(client: SupabaseClient): AuthClient {
       if (openElsewhere && result.data?.url) await openElsewhere(result.data.url)
     },
     async signOut() {
-      check(await client.auth.signOut())
+      check(await client.auth.signOut({ scope: 'local' }))
     },
   }
 }

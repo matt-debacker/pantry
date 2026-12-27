@@ -4,8 +4,8 @@ import {
   handleDigest,
   type Deps,
   type DueDigest,
-  type PushTarget,
 } from '../../supabase/functions/expiry-digest/handler'
+import type { PushTarget } from '../../supabase/functions/_shared/push'
 import { digestMessage } from '../../supabase/functions/expiry-digest/message'
 
 describe('digestMessage', () => {
@@ -25,7 +25,11 @@ describe('digestMessage', () => {
         ],
         '2030-01-10',
       ),
-    ).toEqual({ title: '3 items expire soon', body: 'Tap to see the list.' })
+    ).toEqual({
+      title: '3 items expire soon',
+      body: 'Tap to see the list.',
+      topic: 'expiry-digest',
+    })
   })
 
   it('counts expired items apart, and leaves out a count that is zero', () => {

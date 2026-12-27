@@ -161,21 +161,6 @@ export class SupabaseRecipeStore implements RecipeStore {
     return unwrap<CookRow[]>(result).map(toCook).sort(compareCooks)
   }
 
-  async logCook(input: CookInput) {
-    const clean = cleanCook(input)
-    const result = await this.client
-      .from('cook_log')
-      .insert({
-        recipe_id: clean.recipeId,
-        cooked_on: clean.cookedOn,
-        rating: clean.rating,
-        notes: clean.notes,
-      })
-      .select(COOK_COLUMNS)
-      .single()
-    return toCook(unwrap<CookRow>(result))
-  }
-
   async removeCook(id: string) {
     unwrap(await this.client.from('cook_log').delete().eq('id', id))
   }

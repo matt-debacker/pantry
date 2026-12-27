@@ -1,4 +1,5 @@
-import { digestMessage, type DigestItem, type DigestMessage } from './message.ts'
+import type { PushResult, PushSender, PushTarget } from '../_shared/push.ts'
+import { digestMessage, type DigestItem } from './message.ts'
 
 /** One member's digest, as claim_due_digests returns it. */
 export interface DueDigest {
@@ -8,26 +9,9 @@ export interface DueDigest {
   items: DigestItem[]
 }
 
-/** An iPhone signed up for the digest. */
-export interface PushTarget {
-  /** The app's push token on that phone. */
-  token: string
-  user_id: string
-}
-
-/**
- * `gone`: the phone no longer takes notifications from the app.
- * `failed`: worth another try (Apple down, rate limited, network).
- * `rejected`: Apple refused this message, so trying again won't help.
- */
-export type PushResult = 'sent' | 'gone' | 'failed' | 'rejected'
-
-export interface Deps {
+export interface Deps extends PushSender {
   /** Marks due members as done for today and returns those with something to report. */
   claimDueDigests: () => Promise<DueDigest[]>
-  pushTargets: (userIds: string[]) => Promise<PushTarget[]>
-  sendPush: (target: PushTarget, message: DigestMessage) => Promise<PushResult>
-  removePushTargets: (tokens: string[]) => Promise<void>
   /** Hands a member's claim back so the next hourly run tries again. */
   releaseDigest: (digest: DueDigest) => Promise<void>
 }
@@ -88,7 +72,9 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
     .filter(({ results }) => results.some(({ result }) => result === 'failed'))
     .filter(({ results }) => !results.some(({ result }) => result === 'sent'))
     .map(({ digest }) => digest)
-  const gone = results.filter(({ result }) => result === 'gone').map(({ target }) => target.token)
+  const gone = results
+    .filter(({ result }) => result === 'gone')
+    .map(({ target }) => target.token)
 
   // Cleanup and retries are independent: one failing doesn't stop the other,
   // and the run still reports the failure.

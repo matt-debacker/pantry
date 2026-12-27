@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { AddRequest } from '../nav/AddSheet'
 import { useHouseholdData } from '../household/useHouseholdData'
 import { cookSummary } from '@shelftotable/core/recipes/format'
@@ -17,6 +17,7 @@ import type { Cook, Recipe, RecipeInput } from '@shelftotable/core/recipes/types
 import type { RecipeIdeas } from './useRecipeIdeas'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 import { ErrorMessage } from '../ui/ErrorMessage'
+import { ErrorToast } from '../ui/ErrorToast'
 
 type View =
   | { name: 'list' }
@@ -30,6 +31,8 @@ export function RecipesScreen({
   importRecipe,
   ideas,
   onUnsaved,
+  onRecipeOpen,
+  listTaps,
 }: {
   /** A pick from the Add sheet: open the new recipe form or the link import. */
   request?: AddRequest | null
@@ -39,6 +42,10 @@ export function RecipesScreen({
   ideas: RecipeIdeas
   /** Told whether the open form holds a recipe that would be lost by closing this screen. */
   onUnsaved?: (unsaved: UnsavedRecipe | null) => void
+  /** Told whether a saved recipe is open, to read or edit. */
+  onRecipeOpen?: (open: boolean) => void
+  /** Goes up each time the person asks for the full list, which closes a recipe being read. */
+  listTaps?: number
 }) {
   const { recipes, inventory: stocked } = useHouseholdData()
   const [view, setView] = useState<View>(() => viewFor(request) ?? { name: 'list' })
@@ -55,6 +62,21 @@ export function RecipesScreen({
     if (next && (view.name !== next.name || replacesDraft)) setView(next)
   }
   const toList = () => setView({ name: 'list' })
+  // The form shows its own failed save, not one from the screen before it.
+  const openForm = (form: View) => {
+    recipes.clearError()
+    setView(form)
+  }
+  const [handledTaps, setHandledTaps] = useState(listTaps)
+  if (listTaps !== handledTaps) {
+    setHandledTaps(listTaps)
+    if (view.name === 'show') toList()
+  }
+  const recipeOpen = view.name === 'show' || view.name === 'edit'
+  useEffect(() => {
+    onRecipeOpen?.(recipeOpen)
+    return () => onRecipeOpen?.(false)
+  }, [onRecipeOpen, recipeOpen])
 
   // Each recipe's cooks, newest first (listCooks is already in that order).
   const cooksByRecipe = useMemo(() => {
@@ -65,11 +87,16 @@ export function RecipesScreen({
     return map
   }, [recipes.cooks])
 
-  const error = <ErrorMessage>{recipes.error}</ErrorMessage>
-
   if (recipes.loading || !recipes.reference) {
-    return <LoadingOrRetry loading={recipes.loading} error={error} onRetry={recipes.retry} />
+    return (
+      <LoadingOrRetry
+        loading={recipes.loading}
+        error={<ErrorMessage>{recipes.error}</ErrorMessage>}
+        onRetry={recipes.retry}
+      />
+    )
   }
+  const errorToast = <ErrorToast onDismiss={recipes.clearError}>{recipes.error}</ErrorToast>
   const { units } = recipes.reference
 
   // A recipe deleted on another phone drops back to the list.
@@ -77,7 +104,7 @@ export function RecipesScreen({
   if (recipe) {
     return (
       <>
-        {error}
+        {errorToast}
         <RecipeView
           key={recipe.id}
           recipe={recipe}
@@ -86,7 +113,7 @@ export function RecipesScreen({
           batches={stocked.batches}
           stockLoading={stocked.loading}
           onBack={toList}
-          onEdit={() => setView({ name: 'edit', recipe })}
+          onEdit={() => openForm({ name: 'edit', recipe })}
           matches={recipes.matches}
           onCook={recipes.cookRecipe}
           onRemoveCook={(id) => void recipes.removeCook(id)}
@@ -101,9 +128,9 @@ export function RecipesScreen({
       <ImportLinkForm
         recipes={recipes.recipes}
         importRecipe={importRecipe && ((url) => importRecipe(url, units))}
-        onImported={(imported) => setView({ name: 'add', imported })}
+        onImported={(imported) => openForm({ name: 'add', imported })}
         onOpen={(id) => setView({ name: 'show', id })}
-        onAddByHand={() => setView({ name: 'add' })}
+        onAddByHand={() => openForm({ name: 'add' })}
         onCancel={toList}
       />
     )
@@ -114,33 +141,31 @@ export function RecipesScreen({
     const imported = view.name === 'add' ? view.imported : undefined
     const idea = view.name === 'add' ? view.idea : undefined
     return (
-      <>
-        {error}
-        <RecipeForm
-          key={editing?.id ?? imported?.sourceUrl ?? idea?.id ?? 'new'}
-          units={units}
-          initial={editing}
-          imported={imported}
-          idea={idea?.recipe}
-          onUnsaved={onUnsaved}
-          onSubmit={async (input) => {
-            const saved = await recipes.saveRecipe(editing?.id ?? null, input, idea?.toBuy)
-            if (saved && idea) ideas.remove(idea.id)
-            if (saved) setView({ name: 'show', id: saved.id })
-          }}
-          onCancel={() => {
-            recipes.clearError()
-            setView(editing ? { name: 'show', id: editing.id } : { name: 'list' })
-          }}
-          onDelete={
-            editing &&
-            (async () => {
-              if (!window.confirm(`Delete ${editing.title} and its cook log?`)) return
-              if (await recipes.removeRecipe(editing.id)) toList()
-            })
-          }
-        />
-      </>
+      <RecipeForm
+        key={editing?.id ?? imported?.sourceUrl ?? idea?.id ?? 'new'}
+        units={units}
+        initial={editing}
+        imported={imported}
+        idea={idea?.recipe}
+        onUnsaved={onUnsaved}
+        saveError={recipes.error}
+        onSubmit={async (input) => {
+          const saved = await recipes.saveRecipe(editing?.id ?? null, input, idea?.toBuy)
+          if (saved && idea) ideas.remove(idea.id)
+          if (saved) setView({ name: 'show', id: saved.id })
+        }}
+        onCancel={() => {
+          recipes.clearError()
+          setView(editing ? { name: 'show', id: editing.id } : { name: 'list' })
+        }}
+        onDelete={
+          editing &&
+          (async () => {
+            if (!window.confirm(`Delete ${editing.title} and its cook log?`)) return
+            if (await recipes.removeRecipe(editing.id)) toList()
+          })
+        }
+      />
     )
   }
 
@@ -160,7 +185,7 @@ export function RecipesScreen({
           ideas={ideas}
           stock={stock}
           shoppingList={recipes.shoppingList}
-          onOpen={(idea) => setView({ name: 'add', idea })}
+          onOpen={(idea) => openForm({ name: 'add', idea })}
           onAddToList={recipes.addToShoppingList}
         />
         {ideas.on !== null && <h3>From your recipes</h3>}
@@ -177,7 +202,7 @@ export function RecipesScreen({
 
   return (
     <>
-      {error}
+      {errorToast}
       {canSuggest && (
         <div className="toolbar" role="group" aria-label="Show">
           <button type="button" aria-pressed={!suggesting} onClick={() => setSuggesting(false)}>

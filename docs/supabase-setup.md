@@ -69,13 +69,7 @@ References: [Passwordless email sign-in](https://supabase.com/docs/guides/auth/p
 
 Recipe import from a link runs in the `import-recipe` Edge Function (`supabase/functions/import-recipe/`), because the browser can't fetch other sites' pages. It needs no secrets: `SUPABASE_URL` and `SUPABASE_ANON_KEY` are provided by Supabase.
 
-To deploy it without the Supabase CLI:
-
-1. In the Supabase dashboard, open **Edge Functions > Deploy a new function > Via Editor**.
-2. Name it `import-recipe`.
-3. Add the three files from `supabase/functions/import-recipe/` (`index.ts`, `handler.ts`, `extract.ts`) with the same names, then **Deploy function**.
-
-With the CLI it is `supabase functions deploy import-recipe`. Redeploy after any change to those files.
+This function shares files with others through `_shared/`, so deploy it with the CLI. In Terminal, in the repo folder, run `npx supabase@latest login`, then `npx supabase@latest functions deploy import-recipe --use-api --remote=<project-ref>`. Redeploy after any change to its files or `_shared/http.ts`.
 
 ### Daily expiry digest
 
@@ -113,6 +107,13 @@ The digest reaches iPhones through Apple's push service.
 Without the APNs secrets the function sends no notifications and leaves iPhone tokens alone.
 
 Members turn the digest on under **Household > Daily expiry digest**, which asks the phone for permission and saves the hour in their own time zone. In a browser the setting can be changed, but no notifications arrive there.
+
+### Invite notifications
+
+The `send-notifications` function (`supabase/functions/send-notifications/`) pushes household invites to the person invited, and tells a household when someone joins. The app calls it right after either. It uses the same secrets as the daily digest, so set that up first.
+
+1. **Run the migration** `supabase/migrations/20261229000000_invite_notifications.sql`, the same way as the other migrations.
+2. **Deploy it** with the CLI. In Terminal, in the repo folder, run `npx supabase@latest functions deploy send-notifications --use-api --remote=<project-ref>`.
 
 ### Account deletion
 
