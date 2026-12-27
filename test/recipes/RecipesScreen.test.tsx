@@ -124,14 +124,14 @@ describe('RecipesScreen', () => {
     expect(await screen.findByText(/No recipes yet/)).toBeInTheDocument()
   })
 
-  it('floats a failed "Add missing to shopping list" over the recipe until it is dismissed', async () => {
+  it('floats a failed "Add missing to list" over the recipe until it is dismissed', async () => {
     const { store, user } = setup()
     await user.click(await screen.findByRole('button', { name: 'New recipe' }))
     await user.type(screen.getByLabelText('Title'), 'Stew')
     await user.type(screen.getByLabelText('Ingredient 1'), 'carrots')
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
     vi.spyOn(store, 'addToShoppingList').mockRejectedValueOnce(new Error('Offline'))
-    await user.click(await screen.findByRole('button', { name: 'Add missing to shopping list' }))
+    await user.click(await screen.findByRole('button', { name: 'Add missing to list' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Offline')
     expect(alert.parentElement).toHaveClass('toast')
@@ -140,7 +140,7 @@ describe('RecipesScreen', () => {
 
     // An error left on the recipe doesn't follow into its form, where it would look like a failed save.
     vi.spyOn(store, 'addToShoppingList').mockRejectedValueOnce(new Error('Offline'))
-    await user.click(screen.getByRole('button', { name: 'Add missing to shopping list' }))
+    await user.click(screen.getByRole('button', { name: 'Add missing to list' }))
     await screen.findByRole('alert')
     await user.click(screen.getByRole('button', { name: 'Edit recipe' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -297,7 +297,7 @@ describe('RecipesScreen', () => {
 
     await userEvent.click(card)
     expect(await screen.findByText('In stock')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add missing to list' })).toBeDisabled()
   })
 
   it('shows what is left in stock right after cooking', async () => {

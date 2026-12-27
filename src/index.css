@@ -348,6 +348,18 @@ textarea:focus {
   margin-top: 0.6rem;
 }
 
+/* Always side by side; with enlarged text the words wrap inside the buttons. */
+.recipe-actions {
+  flex-wrap: nowrap;
+  align-items: stretch;
+  margin-top: var(--space-4);
+}
+
+.recipe-actions button {
+  flex: 1 1 0;
+  padding: 0 var(--space-3);
+}
+
 .inline-form label {
   flex: 1 1 10rem;
 }
@@ -806,23 +818,52 @@ ol.recipes {
 
 .tag-sheet .filters {
   flex-wrap: wrap;
-  margin-top: var(--space-1);
+  gap: var(--space-3) var(--space-2);
+  overflow: visible;
 }
 
+.tag-sheet .hint {
+  margin-bottom: var(--space-4);
+}
+
+/* One pill holding the tag and its X. */
 .own-tag {
   display: inline-flex;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
 }
 
-/* As high as the pills beside it. */
+.own-tag:has([aria-pressed='true']) {
+  border-color: var(--herb);
+  background: var(--herb-soft);
+}
+
 .tag-sheet .own-tag button {
-  min-height: 36px;
+  min-height: 34px;
+  border: 0;
+  background: none;
 }
 
-.own-tag .quiet {
+.tag-sheet .own-tag [aria-pressed] {
+  padding-right: var(--space-1);
+}
+
+.tag-sheet .own-tag .quiet {
   display: grid;
   place-items: center;
-  min-width: 44px;
+  width: 34px;
   padding: 0;
+  color: inherit;
+}
+
+.tag-sheet .own-tag:has([aria-pressed='true']) .quiet {
+  color: var(--herb);
+}
+
+/* Drawn small, but 44px to tap. */
+.tag-sheet .own-tag .quiet::after {
+  inset: -5.5px;
 }
 
 .tag-sheet .sheet-footer .primary {

@@ -4,7 +4,7 @@ import { formatAmount } from '@shelftotable/core/inventory/reference'
 import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
 import { Icon, type IconName } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
-import { addedText } from '@shelftotable/core/shopping/lines'
+import { addedText, notYetListed } from '@shelftotable/core/shopping/lines'
 import { CookConfirm } from './CookConfirm'
 import { CookForm } from './CookForm'
 import { cookSummary, formatDate } from '@shelftotable/core/recipes/format'
@@ -23,6 +23,7 @@ import type {
   Ingredient,
   IngredientMatch,
   Recipe,
+  ShoppingItem,
   ShoppingItemInput,
 } from '@shelftotable/core/recipes/types'
 import { useOneAtATime } from '../ui/useOneAtATime'
@@ -41,6 +42,7 @@ interface Props {
   matches: IngredientMatch[]
   /** Names of what the household always has. */
   staples: string[]
+  shoppingList: ShoppingItem[]
   /** Logs the cook and takes the confirmed amounts off the inventory. */
   onCook: (input: CookInput, uses: CookUse[]) => Promise<boolean>
   onRemoveCook: (id: string) => void
@@ -78,7 +80,8 @@ function ingredientText(i: Ingredient, units: Unit[]) {
 }
 
 export function RecipeView(props: Props) {
-  const { recipe, cooks, units, matches, staples, batches, stockLoading: loading } = props
+  const { recipe, cooks, units, matches, staples, shoppingList, batches } = props
+  const loading = props.stockLoading
   const [logging, setLogging] = useState(false)
   // The date, rating and notes from step one, while step two (confirm) is showing.
   const [draft, setDraft] = useState<CookInput | null>(null)
@@ -92,15 +95,12 @@ export function RecipeView(props: Props) {
   const toBuy = useMemo(() => missingItems(recipe, stock), [recipe, stock])
   const summary = loading ? null : stockSummary(stock)
 
-  // What was last added, so the same items can't be added twice by a double tap
-  // or a second press. A change in stock (or the recipe) allows adding again.
-  const toBuyKey = JSON.stringify(toBuy)
-  const [addedKey, setAddedKey] = useState<string | null>(null)
   const { busy, run } = useOneAtATime()
 
-  // Ingredients put on the list although something similar is in stock. Adding reloads the
-  // recipes, so they are remembered by name and not by object.
-  const [addedAnyway, setAddedAnyway] = useState<ReadonlySet<string>>(new Set())
+  // Read from the list itself, so it still holds after leaving the recipe and coming back.
+  const isListed = (items: ShoppingItemInput[]) =>
+    items.length > 0 && notYetListed(items, shoppingList).length === 0
+  const missingListed = isListed(toBuy)
 
   /** Adds the items unless an add is already running; resolves to how many, or null. */
   async function addItems(items: ShoppingItemInput[]) {
@@ -109,14 +109,8 @@ export function RecipeView(props: Props) {
   async function addMissing() {
     const added = await addItems(toBuy)
     if (added === null) return
-    setAddedKey(toBuyKey)
     setStatus(addedText(added))
   }
-  async function addAnyway(ingredient: Ingredient) {
-    if ((await addItems([wholeIngredient(recipe, ingredient)])) === null) return
-    setAddedAnyway((names) => new Set(names).add(ingredient.name))
-  }
-  const alreadyAdded = addedKey === toBuyKey
   const original = webLink(recipe.sourceUrl)
 
   return (
@@ -175,23 +169,25 @@ export function RecipeView(props: Props) {
                   type="button"
                   className="quiet"
                   aria-label={`Add ${s.ingredient.name} to shopping list`}
-                  disabled={busy || addedAnyway.has(s.ingredient.name)}
-                  onClick={() => void addAnyway(s.ingredient)}
+                  disabled={busy || isListed([wholeIngredient(recipe, s.ingredient)])}
+                  onClick={() => void addItems([wholeIngredient(recipe, s.ingredient)])}
                 >
-                  {addedAnyway.has(s.ingredient.name) ? 'On the list' : 'Add to list'}
+                  {isListed([wholeIngredient(recipe, s.ingredient)])
+                    ? 'On the list'
+                    : 'Add to list'}
                 </button>
               )}
             </li>
           ))}
         </ul>
       )}
-      <div className="actions">
+      <div className="actions recipe-actions">
         <button
           type="button"
-          disabled={loading || busy || alreadyAdded || toBuy.length === 0}
+          disabled={loading || busy || missingListed || toBuy.length === 0}
           onClick={addMissing}
         >
-          {alreadyAdded ? 'Added to shopping list' : 'Add missing to shopping list'}
+          {missingListed ? 'On the shopping list' : 'Add missing to list'}
         </button>
         <button
           type="button"
@@ -207,7 +203,7 @@ export function RecipeView(props: Props) {
           Mark as cooked
         </button>
       </div>
-      {status && alreadyAdded && <p role="status">{status}</p>}
+      {status && missingListed && <p role="status">{status}</p>}
       {cookStatus && !logging && <p role="status">{cookStatus}</p>}
 
       {logging && (

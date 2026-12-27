@@ -1,10 +1,18 @@
-import { render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
 import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import { RecipeView } from '../../src/recipes/RecipeView'
-import type { Cook, CookInput, CookUse, Recipe } from '@shelftotable/core/recipes/types'
+import type {
+  Cook,
+  CookInput,
+  CookUse,
+  Recipe,
+  ShoppingItem,
+  ShoppingItemInput,
+} from '@shelftotable/core/recipes/types'
 
 const recipe: Recipe = {
   id: 'r1',
@@ -29,6 +37,14 @@ const cook: Cook = {
   createdAt: '2026-12-01T12:00:00Z',
 }
 
+const listItem = (input: ShoppingItemInput, bought = false): ShoppingItem => ({
+  ...input,
+  id: `item-${input.name}`,
+  checkedAt: bought ? '2026-12-01T12:00:00Z' : null,
+  createdAt: '',
+  addedBy: null,
+})
+
 async function setup(
   cooks: Cook[] = [],
   shown: Recipe = recipe,
@@ -37,6 +53,7 @@ async function setup(
   /** Days until it expires, which makes it meat; left out for dry goods without a date. */
   meatDays?: number,
   staples: string[] = [],
+  shoppingList: ShoppingItem[] = [],
 ) {
   window.localStorage.clear()
   const inventory = new LocalInventoryStore(window.localStorage, 'view-test')
@@ -59,20 +76,31 @@ async function setup(
     staples,
     onCook: vi.fn(async (_input: CookInput, _uses: CookUse[]) => true),
     onRemoveCook: vi.fn(),
-    onAddToList: vi.fn(async () => added),
+    onAddToList: vi.fn(async (_items: ShoppingItemInput[]) => added),
   }
   const product = { ...flour, pack: null }
   const batches = (await inventory.listBatches()).map((b) => ({ ...b, product }))
-  render(
-    <RecipeView
-      recipe={shown}
-      cooks={cooks}
-      units={BUILT_IN_UNITS}
-      batches={batches}
-      stockLoading={false}
-      {...props}
-    />,
-  )
+  /** The recipe with a shopping list that keeps what is added to it. */
+  function WithList() {
+    const [list, setList] = useState(shoppingList)
+    return (
+      <RecipeView
+        recipe={shown}
+        cooks={cooks}
+        units={BUILT_IN_UNITS}
+        batches={batches}
+        stockLoading={false}
+        {...props}
+        shoppingList={list}
+        onAddToList={async (items) => {
+          const count = await props.onAddToList(items)
+          if (count !== null) setList((now) => [...now, ...items.map((item) => listItem(item))])
+          return count
+        }}
+      />
+    )
+  }
+  render(<WithList />)
   return { props, user: userEvent.setup() }
 }
 
@@ -81,7 +109,7 @@ describe('RecipeView', () => {
     const brownSugar = { name: 'brown sugar', amount: 1, unit: 'cups', note: null }
     const { props, user } = await setup([], { ...recipe, ingredients: [brownSugar] }, 1, 'Sugar')
     expect(await screen.findByText('Sugar may work')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add missing to list' })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'Add brown sugar to shopping list' }))
     expect(props.onAddToList).toHaveBeenCalledWith([
@@ -102,7 +130,7 @@ describe('RecipeView', () => {
     const { props, user } = await setup([], shown, 1, 'Chicken thighs', -4)
     expect(await screen.findByText('Expired 4 days ago')).toBeInTheDocument()
     expect(screen.queryByText('In stock')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Add missing to list' })).toBeEnabled()
 
     await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
     await user.click(screen.getByRole('button', { name: 'Next' }))
@@ -120,13 +148,13 @@ describe('RecipeView', () => {
     const eggs = screen.getByText('2 eggs').closest('li')!
     expect(within(eggs).getByText('Missing')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Add missing to shopping list' }))
+    await user.click(screen.getByRole('button', { name: 'Add missing to list' }))
     expect(props.onAddToList).toHaveBeenCalledWith([
       { name: 'eggs', amount: 2, unit: null, recipeId: 'r1' },
     ])
     expect(screen.getByRole('status')).toHaveTextContent('Added 1 item to the shopping list.')
     // Added once: the button can't add the same items again.
-    expect(screen.getByRole('button', { name: 'Added to shopping list' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'On the shopping list' })).toBeDisabled()
     expect(props.onAddToList).toHaveBeenCalledTimes(1)
   })
 
@@ -244,7 +272,7 @@ describe('RecipeView', () => {
     const { props, user } = await setup([], short)
     const row = (await screen.findByText('8 cups flour')).closest('li')!
     expect(await within(row).findByText('Not enough')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Add missing to shopping list' }))
+    await user.click(screen.getByRole('button', { name: 'Add missing to list' }))
     expect(props.onAddToList).toHaveBeenCalledWith([
       { name: 'flour', amount: 3, unit: 'cups', recipeId: 'r1' },
     ])
@@ -252,21 +280,30 @@ describe('RecipeView', () => {
 
   it('says so when the missing items are already on the list', async () => {
     const { user } = await setup([], recipe, 0)
-    await user.click(await screen.findByRole('button', { name: 'Add missing to shopping list' }))
+    await user.click(await screen.findByRole('button', { name: 'Add missing to list' }))
     expect(screen.getByRole('status')).toHaveTextContent('already on the shopping list')
+  })
+
+  it('knows what is already on the list when it opens, unless it was bought', async () => {
+    const eggs = { name: 'eggs', amount: 2, unit: null, recipeId: 'r1' }
+    await setup([], recipe, 1, 'Flour', undefined, [], [listItem(eggs)])
+    expect(await screen.findByRole('button', { name: 'On the shopping list' })).toBeDisabled()
+    cleanup()
+    await setup([], recipe, 1, 'Flour', undefined, [], [listItem(eggs, true)])
+    expect(await screen.findByRole('button', { name: 'Add missing to list' })).toBeEnabled()
   })
 
   it('shows no message and allows another try when adding fails', async () => {
     const { user } = await setup([], recipe, null)
-    await user.click(await screen.findByRole('button', { name: 'Add missing to shopping list' }))
+    await user.click(await screen.findByRole('button', { name: 'Add missing to list' }))
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Add missing to list' })).toBeEnabled()
   })
 
   it('doesn’t buy or take off what the household always has', async () => {
     const { props, user } = await setup([], recipe, 1, 'Flour', undefined, ['Eggs'])
     expect(await screen.findByText('Always have')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add missing to list' })).toBeDisabled()
 
     await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
     await user.click(screen.getByRole('button', { name: 'Next' }))
@@ -281,7 +318,7 @@ describe('RecipeView', () => {
     const stocked = { ...recipe, ingredients: [recipe.ingredients[0]] }
     await setup([], stocked)
     await screen.findByText('In stock')
-    expect(screen.getByRole('button', { name: 'Add missing to shopping list' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add missing to list' })).toBeDisabled()
   })
 
   it('links to the original page, but only for http(s) addresses', async () => {
