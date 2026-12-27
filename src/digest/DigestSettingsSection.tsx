@@ -155,7 +155,8 @@ export function DigestSettingsSection({
           </select>
         </label>
       )}
-      <ErrorMessage>{error ?? phoneError}</ErrorMessage>
+      <ErrorMessage>{phoneError}</ErrorMessage>
+      <ErrorMessage>{error}</ErrorMessage>
       {status && <p role="status">{status}</p>}
     </section>
   )

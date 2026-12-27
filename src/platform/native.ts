@@ -14,6 +14,40 @@ let last = { address: '', at: 0 }
 
 const publicUrl = (import.meta.env.VITE_PUBLIC_URL ?? '').replace(/\/+$/, '')
 
+const APPLE_WAIT_MS = 15_000
+
+let registering: Promise<string> | null = null
+
+/** Asks to show notifications if needed, then gets this phone's push token from Apple. */
+async function registerForPush(): Promise<string> {
+  const permission = await PushNotifications.requestPermissions()
+  if (permission.receive !== 'granted') {
+    throw new Error(
+      'Notifications are blocked for Shelf To Table. Allow them in your iPhone’s Settings, under Notifications, then try again.',
+    )
+  }
+  return new Promise<string>((resolve, reject) => {
+    const listeners = [
+      PushNotifications.addListener('registration', ({ value }) => done(() => resolve(value))),
+      PushNotifications.addListener('registrationError', ({ error }) =>
+        done(() => reject(new Error(error || 'Could not turn on notifications'))),
+      ),
+    ]
+    // Without an answer, such as offline, later tries would otherwise wait on this one for good.
+    const timer = setTimeout(
+      () =>
+        done(() => reject(new Error('Apple’s notification service did not answer. Try again.'))),
+      APPLE_WAIT_MS,
+    )
+    const done = (finish: () => void) => {
+      clearTimeout(timer)
+      for (const listener of listeners) void listener.then((l) => l.remove())
+      finish()
+    }
+    void PushNotifications.register()
+  })
+}
+
 /**
  * The iOS app. The web view's own address is `capacitor://localhost`, so links that leave the
  * app are built differently: sign-in comes back through the app's address scheme, and invites
@@ -50,26 +84,12 @@ export const nativePlatform: Platform = {
     return () => void listener.then((l) => l.remove())
   },
   nativePush: {
-    async register() {
-      const permission = await PushNotifications.requestPermissions()
-      if (permission.receive !== 'granted') {
-        throw new Error(
-          'Notifications are blocked for Shelf To Table. Allow them in your iPhone’s Settings, under Notifications, then try again.',
-        )
-      }
-      return new Promise<string>((resolve, reject) => {
-        const listeners = [
-          PushNotifications.addListener('registration', ({ value }) => done(() => resolve(value))),
-          PushNotifications.addListener('registrationError', ({ error }) =>
-            done(() => reject(new Error(error || 'Could not turn on notifications'))),
-          ),
-        ]
-        const done = (finish: () => void) => {
-          for (const listener of listeners) void listener.then((l) => l.remove())
-          finish()
-        }
-        void PushNotifications.register()
+    register() {
+      // Sign-in and the digest's settings can both ask at once; they share one answer.
+      registering ??= registerForPush().finally(() => {
+        registering = null
       })
+      return registering
     },
   },
 }

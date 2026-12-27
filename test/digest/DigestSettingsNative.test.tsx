@@ -69,6 +69,17 @@ describe('DigestSettingsSection in the iOS app', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
     expect(client.saveDeviceToken).toHaveBeenCalledWith('device-token')
   })
+
+  it('keeps saying notifications are blocked when something else also fails', async () => {
+    push.register.mockRejectedValueOnce(blocked)
+    const client = fakeClient(on)
+    vi.mocked(client.save).mockRejectedValue(new Error('Network down'))
+    render(<DigestSettingsSection client={client} support="ready" />)
+    await screen.findByText(/blocked/)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Time' }), '18')
+    expect(await screen.findByText(/Network down/)).toBeInTheDocument()
+    expect(screen.getByText(/blocked/)).toBeInTheDocument()
+  })
 })
 
 describe('registerPhoneIfDigestIsOn', () => {

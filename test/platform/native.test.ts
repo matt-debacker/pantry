@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
     open: vi.fn(async (_options: { url: string }) => {}),
     push: {
       permission: 'granted',
+      answers: true,
       handlers: {} as Record<string, (event: never) => void>,
     },
   }
@@ -35,7 +36,9 @@ vi.mock('@capacitor/push-notifications', () => ({
       mocks.push.handlers[name] = cb
       return { remove: async () => {} }
     },
-    register: async () => mocks.push.handlers.registration?.({ value: 'device-token' } as never),
+    register: async () => {
+      if (mocks.push.answers) mocks.push.handlers.registration?.({ value: 'device-token' } as never)
+    },
   },
 }))
 
@@ -89,6 +92,25 @@ describe('nativePlatform', () => {
 
   it('registers for push and returns the device token', async () => {
     mocks.push.permission = 'granted'
+    expect(await nativePlatform.nativePush?.register()).toBe('device-token')
+  })
+
+  it('shares one registration between callers that ask at the same time', async () => {
+    mocks.push.permission = 'granted'
+    const first = nativePlatform.nativePush?.register()
+    expect(nativePlatform.nativePush?.register()).toBe(first)
+    expect(await first).toBe('device-token')
+  })
+
+  it('gives up when Apple does not answer, so a later try can work', async () => {
+    mocks.push.permission = 'granted'
+    mocks.push.answers = false
+    vi.useFakeTimers()
+    const attempt = expect(nativePlatform.nativePush?.register()).rejects.toThrow(/did not answer/)
+    await vi.advanceTimersByTimeAsync(15_000)
+    await attempt
+    vi.useRealTimers()
+    mocks.push.answers = true
     expect(await nativePlatform.nativePush?.register()).toBe('device-token')
   })
 

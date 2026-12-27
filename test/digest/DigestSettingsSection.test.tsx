@@ -54,6 +54,14 @@ describe('DigestSettingsSection', () => {
     expect(browser.subscribeThisBrowser).not.toHaveBeenCalled()
   })
 
+  it('leaves a browser alone when the digest is already on, with no button to add it', async () => {
+    const { client } = setup(fakeClient({ enabled: true, sendHour: 7, timeZone: zone }))
+    expect(await screen.findByRole('checkbox', { name: 'Send me a daily digest' })).toBeChecked()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(browser.subscribeThisBrowser).not.toHaveBeenCalled()
+    expect(client.saveDeviceToken).not.toHaveBeenCalled()
+  })
+
   it('keeps the digest off and explains when notifications are blocked', async () => {
     browser.subscribeThisBrowser.mockRejectedValue(new NotificationsBlockedError())
     const { client, user } = setup()
