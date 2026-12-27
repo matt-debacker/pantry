@@ -145,13 +145,17 @@ export class SupabaseRecipeStore implements RecipeStore {
     if (id === null && (sourceUrl || photoPath)) {
       // The recipe is already saved; losing its link or photo isn't worth failing the save
       // (and a retry would save it twice).
-      const linked = await this.client
-        .from('recipes')
-        .update({
-          ...(sourceUrl && { source_url: sourceUrl }),
-          ...(photoPath && { photo_path: photoPath }),
-        })
-        .eq('id', savedId)
+      const link = () =>
+        this.client
+          .from('recipes')
+          .update({
+            ...(sourceUrl && { source_url: sourceUrl }),
+            ...(photoPath && { photo_path: photoPath }),
+          })
+          .eq('id', savedId)
+      let linked = await link()
+      // A photo no recipe points at gets deleted, so it is worth a second try.
+      if (linked.error && photoPath) linked = await link()
       if (linked.error) console.warn('Could not save where the recipe came from', linked.error)
     }
     const result = await this.client

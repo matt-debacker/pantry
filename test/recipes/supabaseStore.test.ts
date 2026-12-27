@@ -78,7 +78,7 @@ describe('SupabaseRecipeStore', () => {
       ingredients: [],
       photo: 'data:image/jpeg;base64,/9j/4AAQ',
     }
-    const setup = (uploadError: unknown = null) => {
+    const setup = (uploadError: unknown = null, from?: ReturnType<typeof vi.fn>) => {
       const rpc = vi.fn(async (name: string) => ({
         data: name === 'current_household_id' ? 'h1' : 'r1',
         error: null,
@@ -91,7 +91,7 @@ describe('SupabaseRecipeStore', () => {
       const bucket = vi.fn(() => ({ upload }))
       const store = new SupabaseRecipeStore({
         rpc,
-        from: vi.fn(() => row),
+        from: from ?? vi.fn(() => row),
         storage: { from: bucket },
       } as unknown as SupabaseClient)
       return { store, rpc, upload, bucket, row }
@@ -113,6 +113,21 @@ describe('SupabaseRecipeStore', () => {
       const { store, rpc } = setup({ message: 'offline' })
       await expect(store.saveRecipe(null, input)).rejects.toThrow('Couldn’t save the photo')
       expect(rpc).not.toHaveBeenCalledWith('save_recipe', expect.anything())
+    })
+
+    it('tries once more to point the recipe at its photo, or the photo would be deleted', async () => {
+      const failed = query({ data: null, error: { message: 'timeout' } })
+      const done = query({ data: null, error: null })
+      const read = query({ data: { ...recipeRow, photo_path: 'h1/p.jpg' }, error: null })
+      const from = vi
+        .fn()
+        .mockReturnValueOnce(failed)
+        .mockReturnValueOnce(done)
+        .mockReturnValueOnce(read)
+      const { store } = setup(null, from)
+      await store.saveRecipe(null, input)
+      expect(failed.update).toHaveBeenCalledOnce()
+      expect(done.update).toHaveBeenCalledWith({ photo_path: expect.stringMatching(/^h1\//) })
     })
   })
 
