@@ -69,8 +69,9 @@ body {
 .app {
   max-width: 40rem;
   margin: 0 auto;
-  /* Room for the bottom tab bar (about 72px tall) plus a gap. */
-  padding: var(--space-6) var(--space-5) calc(var(--tab-bar-space) + env(safe-area-inset-bottom));
+  /* Clear of the status bar at the top, and of the tab bar (about 72px tall) plus a gap below. */
+  padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-5)
+    calc(var(--tab-bar-space) + env(safe-area-inset-bottom));
 }
 
 h1,
@@ -619,6 +620,7 @@ button.leave {
 .sheet.scanner-sheet {
   max-width: none;
   height: 100dvh;
+  padding-top: calc(10px + env(safe-area-inset-top));
   overflow-y: auto;
   border-radius: 0;
   background: var(--ink);
@@ -1451,7 +1453,7 @@ button.quiet.danger-text {
 
 /* A long form in a sheet scrolls, with its buttons pinned to the bottom. */
 .form-sheet {
-  max-height: calc(100dvh - var(--space-6));
+  max-height: calc(100dvh - var(--space-6) - env(safe-area-inset-top));
   overflow-y: auto;
   padding-bottom: 0;
 }
