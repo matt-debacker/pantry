@@ -126,14 +126,12 @@ describe('App household screen', () => {
     window.localStorage.setItem('pantry.ideaTags.h1', '["Thai"]')
     const user = userEvent.setup()
     render(<App />)
-    const openTags = async () => {
+    const showsTags = async (tags: string) => {
       await user.click(await screen.findByRole('button', { name: 'Recipes' }))
       await user.click(await screen.findByRole('tab', { name: 'What can I cook?' }))
-      await user.click(await screen.findByRole('button', { name: 'Tags None' }))
+      expect(await screen.findByRole('button', { name: `Tags ${tags}` })).toBeInTheDocument()
     }
-    await openTags()
-    await user.click(screen.getByRole('button', { name: 'Thai' }))
-    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await showsTags('Thai')
 
     // Renaming reads the household again, which now answers with another one.
     await user.click(screen.getByRole('button', { name: 'Household' }))
@@ -142,8 +140,7 @@ describe('App household screen', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await screen.findByText('The Joneses', { selector: '.household-name' })
 
-    await openTags()
-    expect(screen.queryByRole('button', { name: 'Thai' })).not.toBeInTheDocument()
+    await showsTags('None')
     aiOn.mockResolvedValue(false)
     window.localStorage.removeItem('pantry.ideaTags.h1')
   })

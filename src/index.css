@@ -867,36 +867,25 @@ div.household-bar {
 /* One pill holding the tag and its X. */
 .own-tag {
   display: inline-flex;
-  border: 1.5px solid transparent;
+  align-items: center;
+  padding-left: var(--space-3);
+  border: 1.5px solid var(--herb);
   border-radius: var(--radius-pill);
-  background: var(--surface-sunk);
-}
-
-.own-tag:has([aria-pressed='true']) {
-  border-color: var(--herb);
   background: var(--herb-soft);
-}
-
-.tag-sheet .own-tag button {
-  min-height: 34px;
-  border: 0;
-  background: none;
-}
-
-.tag-sheet .own-tag [aria-pressed] {
-  padding-right: var(--space-1);
+  color: var(--herb);
+  font-size: var(--text-md);
+  font-weight: 600;
 }
 
 .tag-sheet .own-tag .quiet {
   display: grid;
   place-items: center;
   width: 34px;
+  min-height: 34px;
   padding: 0;
+  border: 0;
+  background: none;
   color: inherit;
-}
-
-.tag-sheet .own-tag:has([aria-pressed='true']) .quiet {
-  color: var(--herb);
 }
 
 /* Drawn small, but 44px to tap. */
