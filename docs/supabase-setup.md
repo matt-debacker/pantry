@@ -173,7 +173,7 @@ The `import-recipe-photo` function (`supabase/functions/import-recipe-photo/`) h
 
 #### Trying it
 
-Turn on **Suggest new recipes** under **AI suggestions** on the **Household** tab, open **Recipes > What can I cook?** and press **Suggest something new**. The setting is off by default and applies to the whole household. Each press is one call.
+Turn on **Use AI for recipes** under **AI for recipes** on the **Household** tab, open **Recipes > What can I cook?** and press **Suggest something new**, or tap **+** and **Import from photo**. The setting is off by default and applies to the whole household. Each press or photo is one call.
 
 Optional secrets, each with a default: `AI_MODEL` (`claude-haiku-5-5`), `AI_EFFORT` (`low`; also `medium` or `high`) and `AI_DAILY_CAP` (`50` calls per household in 24 hours; `0` stops all calls).
 

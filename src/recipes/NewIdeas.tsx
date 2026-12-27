@@ -11,7 +11,7 @@ import { ErrorMessage } from '../ui/ErrorMessage'
 
 const failureText = (failure: SuggestError) =>
   failure === 'daily_cap'
-    ? 'You’ve used all your new recipe ideas for now. Try again tomorrow.'
+    ? 'Your household has used all its AI requests for now. Try again tomorrow.'
     : failure === 'signed_out'
       ? 'Sign in again to get new recipe ideas.'
       : 'Couldn’t get new ideas right now. Try again in a moment.'
@@ -48,8 +48,8 @@ export function NewIdeas({
       {!on && (
         <>
           <p className="hint">
-            Claude can write new recipes that use what’s in your pantry. Turn on AI suggestions in
-            the Household tab first.
+            Claude can write new recipes that use what’s in your pantry. Turn on AI in the Household
+            tab first.
           </p>
           <button type="button" onClick={onOpenSetting}>
             Go to Household
