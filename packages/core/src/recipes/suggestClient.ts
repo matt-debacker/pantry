@@ -3,9 +3,10 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   MAX_AVOID,
   MAX_PANTRY_ITEMS,
+  MAX_STYLE_LENGTH,
+  MAX_STYLES,
   MAX_UNITS,
   suggestionsSchema,
-  type Style,
   type SuggestedRecipe,
   type SuggestError,
   type SuggestRequest,
@@ -17,7 +18,8 @@ import { functionErrorCode } from '../lib/functionError'
 import { unwrap } from '../lib/supabaseError'
 import { cookableStock } from './stock'
 
-export type { Style, SuggestedRecipe, SuggestError, SuggestRequest, Suggestions }
+export { MAX_STYLE_LENGTH }
+export type { SuggestedRecipe, SuggestError, SuggestRequest, Suggestions }
 
 export type SuggestResult = Suggestions | { error: SuggestError }
 
@@ -42,7 +44,8 @@ const KNOWN_ERRORS: SuggestError[] = [
 ]
 
 export interface SuggestOptions {
-  styles?: Style[]
+  /** Built-in styles and the person's own tags. */
+  styles?: string[]
   /** Titles already suggested, oldest first. */
   avoid?: string[]
   today?: Date
@@ -72,7 +75,7 @@ export function suggestRequest(
         expiryDate,
       })),
     units: units.slice(0, MAX_UNITS).map((unit) => unit.code),
-    styles,
+    styles: styles.slice(0, MAX_STYLES),
     avoid: avoid.slice(-MAX_AVOID),
   }
 }

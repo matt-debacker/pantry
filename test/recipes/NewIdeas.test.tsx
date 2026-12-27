@@ -4,6 +4,7 @@ import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import { LocalRecipeStore } from '@shelftotable/core/recipes/store'
 import type { SuggestClient, SuggestResult } from '@shelftotable/core/recipes/suggestClient'
+import { loadOwnTags, saveOwnTags } from '../../src/recipes/ownTags'
 import { ScreenWithAdd } from './ScreenWithAdd'
 
 const pie = (title = 'Spinach pie'): SuggestResult => ({
@@ -25,8 +26,10 @@ async function open({
   on = true,
   answer = pie(),
   stocked = true,
-}: { on?: boolean | Error; answer?: SuggestResult; stocked?: boolean } = {}) {
+  tags = [],
+}: { on?: boolean | Error; answer?: SuggestResult; stocked?: boolean; tags?: string[] } = {}) {
   window.localStorage.clear()
+  saveOwnTags('', tags)
   const store = new LocalRecipeStore(window.localStorage, 'test')
   const inventory = new LocalInventoryStore(window.localStorage, 'test')
   if (stocked) {
@@ -81,6 +84,43 @@ describe('New recipe ideas', () => {
     expect(screen.getByText(/Claude is writing recipes/)).toBeInTheDocument()
     answer(pie())
     expect(await screen.findByText('Spinach pie')).toBeInTheDocument()
+  })
+
+  it('sends tags of your own, and remembers them until they are removed', async () => {
+    const { suggest, user } = await open()
+    const box = await screen.findByRole('textbox', { name: 'Your own tag' })
+    await user.type(box, ' Thai {Enter}')
+    // One that is already there is picked, not added again.
+    await user.type(box, 'one pan{Enter}')
+    await user.type(box, 'thai{Enter}')
+    expect(screen.getByRole('button', { name: 'Thai' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(await askButton())
+    expect(suggest.suggest).toHaveBeenLastCalledWith(
+      expect.objectContaining({ styles: ['Thai', 'one_pan'] }),
+    )
+    expect(loadOwnTags('')).toEqual(['Thai'])
+
+    await user.click(screen.getByRole('button', { name: 'Remove tag Thai' }))
+    expect(screen.queryByRole('button', { name: 'Thai' })).not.toBeInTheDocument()
+    expect(loadOwnTags('')).toEqual([])
+    await user.click(screen.getByRole('button', { name: 'Suggest something else' }))
+    expect(suggest.suggest).toHaveBeenLastCalledWith(
+      expect.objectContaining({ styles: ['one_pan'] }),
+    )
+  })
+
+  it('starts with the tags saved on the device, not picked', async () => {
+    const { user } = await open({ tags: ['Nut-free'] })
+    const tag = await screen.findByRole('button', { name: 'Nut-free' })
+    expect(tag).toHaveAttribute('aria-pressed', 'false')
+    await user.click(tag)
+    expect(tag).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('stops taking tags once there are ten', async () => {
+    await open({ tags: Array.from({ length: 12 }, (_, i) => `Tag ${i}`) })
+    expect(await screen.findAllByRole('button', { name: /^Remove tag/ })).toHaveLength(10)
+    expect(screen.queryByRole('textbox', { name: 'Your own tag' })).not.toBeInTheDocument()
   })
 
   it('sends the styles picked, and the titles to avoid when asked again', async () => {

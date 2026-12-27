@@ -2,17 +2,12 @@ import { useEffect } from 'react'
 import { recipeIdeas, type RecipeIdea } from '@shelftotable/core/recipes/ideas'
 import type { StockInput } from '@shelftotable/core/recipes/rank'
 import { cookableStock } from '@shelftotable/core/recipes/stock'
-import type { Style, SuggestError } from '@shelftotable/core/recipes/suggestClient'
+import type { SuggestError } from '@shelftotable/core/recipes/suggestClient'
 import type { ShoppingItem, ShoppingItemInput } from '@shelftotable/core/recipes/types'
 import { CookCards } from './CookCards'
+import { StylePicker } from './StylePicker'
 import type { RecipeIdeas } from './useRecipeIdeas'
 import { ErrorMessage } from '../ui/ErrorMessage'
-
-const STYLE_LABELS: [Style, string][] = [
-  ['quick', 'Quick'],
-  ['vegetarian', 'Vegetarian'],
-  ['one_pan', 'One pan'],
-]
 
 const failureText = (failure: SuggestError) =>
   failure === 'daily_cap'
@@ -41,7 +36,7 @@ export function NewIdeas({
   onAddToList,
   onOpenSetting,
 }: Props) {
-  const { on, loadSetting, styles, asking, failure, suggestions } = ideas
+  const { on, loadSetting, asking, failure, suggestions } = ideas
   useEffect(() => void loadSetting(), [loadSetting])
   if (on === null) return null
 
@@ -63,18 +58,7 @@ export function NewIdeas({
       )}
       {on && (
         <>
-          <div className="filters" role="group" aria-label="Style">
-            {STYLE_LABELS.map(([style, label]) => (
-              <button
-                key={style}
-                type="button"
-                aria-pressed={styles.includes(style)}
-                onClick={() => ideas.toggleStyle(style)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <StylePicker ideas={ideas} />
           <button
             type="button"
             className="primary suggest"

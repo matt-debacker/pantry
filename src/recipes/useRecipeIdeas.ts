@@ -3,10 +3,10 @@ import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
 import type { Suggestion } from '@shelftotable/core/recipes/ideas'
 import {
   suggestRequest,
-  type Style,
   type SuggestClient,
   type SuggestError,
 } from '@shelftotable/core/recipes/suggestClient'
+import { loadOwnTags, saveOwnTags } from './ownTags'
 import { useOneAtATime } from '../ui/useOneAtATime'
 
 export type RecipeIdeas = ReturnType<typeof useRecipeIdeas>
@@ -15,12 +15,13 @@ export type RecipeIdeas = ReturnType<typeof useRecipeIdeas>
  * The household's AI setting and the recipes Claude last suggested. Kept above the tabs, so
  * looking at the shopping list doesn't lose suggestions that would cost another call.
  */
-export function useRecipeIdeas(client: SuggestClient | undefined) {
+export function useRecipeIdeas(client: SuggestClient | undefined, householdId = '') {
   /** Null until the setting is known. */
   const [on, setOn] = useState<boolean | null>(null)
   const [saving, setSaving] = useState(false)
   const [settingError, setSettingError] = useState<string | null>(null)
-  const [styles, setStyles] = useState<Style[]>([])
+  const [styles, setStyles] = useState<string[]>([])
+  const [ownTags, setOwnTags] = useState(() => loadOwnTags(householdId))
   /** Null until Claude has answered once. */
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null)
   const [failure, setFailure] = useState<SuggestError | null>(null)
@@ -67,6 +68,11 @@ export function useRecipeIdeas(client: SuggestClient | undefined) {
     })
   }
 
+  function changeTags(next: string[]) {
+    setOwnTags(next)
+    saveOwnTags(householdId, next)
+  }
+
   return {
     available: client !== undefined,
     on,
@@ -75,8 +81,18 @@ export function useRecipeIdeas(client: SuggestClient | undefined) {
     loadSetting,
     changeSetting,
     styles,
-    toggleStyle: (style: Style) =>
+    toggleStyle: (style: string) =>
       setStyles((now) => (now.includes(style) ? now.filter((s) => s !== style) : [...now, style])),
+    ownTags,
+    /** Adds a tag of the person's own, already picked. */
+    addTag: (tag: string) => {
+      changeTags([...ownTags, tag])
+      setStyles((now) => [...now, tag])
+    },
+    removeTag: (tag: string) => {
+      changeTags(ownTags.filter((own) => own !== tag))
+      setStyles((now) => now.filter((style) => style !== tag))
+    },
     suggestions,
     failure,
     asking,

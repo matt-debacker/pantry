@@ -101,7 +101,7 @@ function MainScreens({
     [householdId],
   )
   // Here rather than on the Recipes tab, so ideas are still there after a look at another tab.
-  const ideas = useRecipeIdeas(suggest)
+  const ideas = useRecipeIdeas(suggest, householdId)
   const closeSheet = useCallback(() => setAdding(false), [])
   const shown: Tab = tab === 'household' && !household ? 'pantry' : tab
   useLayoutEffect(() => {

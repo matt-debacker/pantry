@@ -791,7 +791,22 @@ ol.recipes {
 }
 
 .new-ideas .filters {
+  flex-wrap: wrap;
   margin: calc(var(--space-3) - 5px) 0;
+}
+
+.own-tag {
+  display: inline-flex;
+}
+
+/* As high as the pills beside it. */
+.new-ideas .own-tag button {
+  min-height: 36px;
+}
+
+.own-tag .quiet {
+  min-width: 44px;
+  padding: 0;
 }
 
 .new-ideas .suggest {
