@@ -9,7 +9,8 @@ export function toISODate(date: Date): string {
   return `${y}-${m}-${d}`
 }
 
-function parseISODate(value: string): Date {
+/** The local midnight a YYYY-MM-DD date starts at. */
+export function toLocalDate(value: string): Date {
   const [y, m, d] = value.split('-').map(Number)
   return new Date(y, m - 1, d)
 }
@@ -24,7 +25,7 @@ export function defaultExpiryDate(shelfLifeDays: number, today: Date = new Date(
 /** Whole days from today until the expiry date (negative once expired). */
 export function daysUntil(expiryDate: string, today: Date = new Date()): number {
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
-  return Math.round((parseISODate(expiryDate).getTime() - start.getTime()) / 86_400_000)
+  return Math.round((toLocalDate(expiryDate).getTime() - start.getTime()) / 86_400_000)
 }
 
 export type ExpiryStatus = 'expired' | 'soon' | 'ok' | 'none'

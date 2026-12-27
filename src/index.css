@@ -1075,6 +1075,10 @@ ol.recipes {
 
 /* Screen title, with the household name under it. */
 .screen-header {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  justify-content: space-between;
   margin-bottom: var(--space-4);
 }
 
@@ -1095,6 +1099,90 @@ ol.recipes {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ink-muted);
+}
+
+/* Notifications: the bell in the header, and the screen it opens. */
+.bell {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.bell-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--paprika);
+  color: #ffffff;
+  font-size: 0.75rem;
+  line-height: 20px;
+}
+
+.sheet.notifications-sheet {
+  height: 100dvh;
+  padding-top: calc(var(--space-6) + env(safe-area-inset-top));
+  overflow-y: auto;
+  border-radius: 0;
+  background: var(--bg);
+}
+
+.notifications-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+}
+
+.notifications-header h2 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.notifications,
+.notification-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notifications > li {
+  margin-bottom: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.notifications summary {
+  padding: var(--space-3) var(--space-4);
+  cursor: pointer;
+}
+
+.notification-title {
+  font-weight: 600;
+}
+
+.notifications .meta {
+  font-size: 0.875rem;
+}
+
+.notifications summary .meta,
+.notification-items li > span:first-child .meta {
+  display: block;
+}
+
+.notification-items li {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.notification-items li > span:last-child {
+  flex-shrink: 0;
 }
 
 /* Bottom tab bar, with the raised Add button in the middle. */
