@@ -114,6 +114,16 @@ describe('nativePlatform', () => {
     expect(await nativePlatform.nativePush?.register()).toBe('device-token')
   })
 
+  it('hands on tapped notifications, but not dismissed ones', () => {
+    const handler = vi.fn()
+    nativePlatform.nativePush?.onTap(handler)
+    const act = mocks.push.handlers.pushNotificationActionPerformed
+    act({ actionId: 'dismiss' } as never)
+    expect(handler).not.toHaveBeenCalled()
+    act({ actionId: 'tap' } as never)
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
   it('says so when notifications are not allowed', async () => {
     mocks.push.permission = 'denied'
     await expect(nativePlatform.nativePush?.register()).rejects.toThrow(/blocked/)
