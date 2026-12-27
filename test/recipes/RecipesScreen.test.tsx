@@ -209,17 +209,19 @@ describe('RecipesScreen', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: /Chili/ }))
     await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
-    await user.click(screen.getByRole('button', { name: '4 stars' }))
+    await user.click(screen.getByRole('button', { name: 'Winner' }))
     await user.type(screen.getByLabelText('Notes'), 'Spicy')
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
 
     expect(await screen.findByText('Spicy')).toBeInTheDocument()
-    expect(screen.getByLabelText('4 of 5 stars')).toBeInTheDocument()
+    // On the recipe and on its cook.
+    expect(screen.getAllByText('Winner')).toHaveLength(2)
     expect(await store.listCooks()).toHaveLength(1)
 
     await user.click(screen.getByRole('button', { name: 'Back to recipes' }))
-    expect(await screen.findByText(/Cooked once, last on .* · 4★/)).toBeInTheDocument()
+    expect(await screen.findByText(/Cooked once, last on/)).toBeInTheDocument()
+    expect(screen.getByText('Winner')).toBeInTheDocument()
   })
 
   it('takes the confirmed ingredients off the inventory and remembers the match', async () => {

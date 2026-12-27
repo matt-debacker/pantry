@@ -168,7 +168,7 @@ it('offers something similar without counting it, and leaves water out', () => {
   expect(rankReason(r)).toBe('Tomatoes may work for beefsteak tomatoes')
 })
 
-describe('penalties', () => {
+describe('past cooks', () => {
   const bowls = [recipe('A', item('rice', 100, 'g')), recipe('B', item('rice', 100, 'g'))]
 
   it('drops recently cooked recipes, fading over the window', () => {
@@ -178,12 +178,28 @@ describe('penalties', () => {
     expect(rank(bowls, [rice], [cook('A', '2026-12-12')])[0].parts.recentCook).toBe(0)
   })
 
-  it('drops low-rated recipes and leaves unrated and well-rated ones alone', () => {
-    const cooks = [cook('A', '2026-01-01', 1), cook('A', '2026-01-02', 2), cook('B', '2026-01-01')]
-    const ranked = rank(bowls, [rice], cooks)
-    expect(titles(ranked)).toEqual(['B', 'A'])
-    expect(ranked[0].parts.lowRating).toBe(0)
-    expect(ranked[1].parts.lowRating).toBeCloseTo(1.5 * RANKING.lowRatingPerStar)
+  it('puts a Winner above, and a Loser below, a recipe that is Just OK or unrated', () => {
+    const four = ['Loser', 'OK', 'Unrated', 'Winner'].map((t) => recipe(t, item('rice', 100, 'g')))
+    const cooks = [
+      cook('Loser', '2026-01-01', 1),
+      cook('OK', '2026-01-01', 3),
+      cook('Unrated', '2026-01-01'),
+      cook('Winner', '2026-01-01', 5),
+    ]
+    const ranked = rank(four, [rice], cooks)
+    expect(titles(ranked)).toEqual(['Winner', 'OK', 'Unrated', 'Loser'])
+    expect(ranked.map((r) => r.parts.tier)).toEqual([RANKING.tier.winner, 0, 0, RANKING.tier.loser])
+  })
+
+  it('goes by the latest rated cook, not the ones before it', () => {
+    const cooks = [cook('B', '2026-01-03'), cook('B', '2026-01-02', 5), cook('B', '2026-01-01', 1)]
+    expect(titles(rank(bowls, [rice], cooks))).toEqual(['B', 'A'])
+  })
+
+  it('still puts using up food before a Winner', () => {
+    const dishes = [recipe('A', item('rice', 100, 'g')), recipe('B', item('milk', 1, 'cups'))]
+    const stocked = [rice, batch('Milk', 1, 'L', '2026-12-27')]
+    expect(titles(rank(dishes, stocked, [cook('A', '2026-01-01', 5)]))).toEqual(['B', 'A'])
   })
 
   it('breaks ties by title', () => {
