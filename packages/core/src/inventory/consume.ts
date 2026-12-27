@@ -61,6 +61,27 @@ export function planConsumption(
 }
 
 /**
+ * How much "Used some" on this batch can take, in the batch's unit: the batch plus the product's
+ * other batches that convert to it. `skipped` says whether any batch was left out for not
+ * converting. Unrounded, like the amounts planConsumption works with.
+ */
+export function availableToUse(
+  chosen: StockedBatch,
+  batches: StockedBatch[],
+  units: Unit[],
+): { amount: number; skipped: boolean } {
+  let amount = chosen.quantity
+  let skipped = false
+  for (const batch of batches) {
+    if (batch.productId !== chosen.productId || batch.id === chosen.id) continue
+    const factor = unitFactor(chosen.unit, batch.unit, units, chosen.product.pack)
+    if (factor === null) skipped = true
+    else amount += batch.quantity / factor
+  }
+  return { amount, skipped }
+}
+
+/**
  * Takes an amount (in any unit that converts) off one product's batches,
  * soonest-expiring first (undated last, then oldest), as the use_product
  * database function does. Batches that don't convert are skipped, and running

@@ -1,4 +1,8 @@
-import { planConsumption, planProductUse } from '@shelftotable/core/inventory/consume'
+import {
+  availableToUse,
+  planConsumption,
+  planProductUse,
+} from '@shelftotable/core/inventory/consume'
 import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
 import type { Product, StockedBatch } from '@shelftotable/core/inventory/types'
 
@@ -127,6 +131,36 @@ describe('planConsumption', () => {
     const loose = batch('loose', 5, 'bags', '2026-12-20')
     const box = batch('box', 2, 'boxes', '2027-01-01')
     expect(plan(loose, 8, [loose, box])).toEqual([['loose', 0]])
+  })
+})
+
+describe('availableToUse', () => {
+  it("adds up the product's batches in the chosen batch's unit", () => {
+    const a = batch('a', 1, 'kg', '2026-12-20')
+    const b = batch('b', 500, 'g', '2027-01-01')
+    const other = batch('other', 5, 'kg', '2026-12-10', rice)
+    expect(availableToUse(a, [a, b, other], BUILT_IN_UNITS)).toEqual({
+      amount: 1.5,
+      skipped: false,
+    })
+  })
+
+  it('leaves out batches that do not convert, and says so', () => {
+    const a = batch('a', 1, 'kg', '2026-12-20')
+    const cans = batch('cans', 3, 'cans', '2026-12-25')
+    expect(availableToUse(a, [a, cans], BUILT_IN_UNITS)).toEqual({ amount: 1, skipped: true })
+  })
+
+  it('is an amount that empties every batch it counted, even when units convert inexactly', () => {
+    const a = batch('a', 1, 'cups', '2026-12-20')
+    const b = batch('b', 100, 'ml', '2026-12-25')
+    const c = batch('c', 0.7, 'quarts', '2027-01-01')
+    const { amount } = availableToUse(a, [a, b, c], BUILT_IN_UNITS)
+    expect(plan(a, amount, [a, b, c])).toEqual([
+      ['a', 0],
+      ['b', 0],
+      ['c', 0],
+    ])
   })
 })
 

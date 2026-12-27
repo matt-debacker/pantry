@@ -267,6 +267,8 @@ export function BatchList({
                           <BatchRow
                             key={item.id}
                             item={item}
+                            // Every batch, as "Used some" also draws on ones the filters hide.
+                            stock={items}
                             units={units}
                             categoryLabel={labelOf(item.product.category)}
                             onEdit={onEdit}
