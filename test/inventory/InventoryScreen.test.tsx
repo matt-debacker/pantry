@@ -430,7 +430,7 @@ describe('InventoryScreen', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Network down')
-    // The toast's styles keep it on screen however far the list is scrolled.
+    // Structure only: index.css isn't loaded here, so where .toast sits needs a check in a browser.
     expect(alert.parentElement).toHaveClass('toast')
     await user.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
