@@ -2076,10 +2076,15 @@ button.quiet.danger-text {
   color: var(--danger);
 }
 
-/* A long form in a sheet scrolls, with its buttons pinned to the bottom. */
-.form-sheet {
+/* A long form or list in a sheet scrolls, and stops short of the status bar. */
+.form-sheet,
+.list-sheet {
   max-height: calc(100dvh - var(--space-6) - env(safe-area-inset-top));
   overflow-y: auto;
+}
+
+/* A form's buttons are pinned to the bottom, and bring their own space. */
+.form-sheet {
   padding-bottom: 0;
 }
 
