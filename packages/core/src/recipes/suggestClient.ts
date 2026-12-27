@@ -33,7 +33,7 @@ export interface SuggestClient {
 }
 
 /** A little longer than the function gives Claude, so its own answer arrives first. */
-const TIMEOUT_MS = 50_000
+export const AI_TIMEOUT_MS = 50_000
 
 const KNOWN_ERRORS: SuggestError[] = [
   'signed_out',
@@ -42,6 +42,12 @@ const KNOWN_ERRORS: SuggestError[] = [
   'ai_off',
   'daily_cap',
 ]
+
+/** Why a function that asks Claude failed: its own error code, or "unavailable" for anything else. */
+export async function aiErrorFrom(error: unknown): Promise<SuggestError> {
+  const code = await functionErrorCode(error)
+  return KNOWN_ERRORS.find((known) => known === code) ?? 'unavailable'
+}
 
 export interface SuggestOptions {
   /** The person's own tags. */
@@ -85,12 +91,9 @@ export function supabaseSuggestClient(client: SupabaseClient, householdId: strin
     try {
       const { data, error } = await client.functions.invoke<unknown>('suggest-recipes', {
         body: request,
-        timeout: TIMEOUT_MS,
+        timeout: AI_TIMEOUT_MS,
       })
-      if (error) {
-        const code = await functionErrorCode(error)
-        return { error: KNOWN_ERRORS.find((known) => known === code) ?? 'unavailable' }
-      }
+      if (error) return { error: await aiErrorFrom(error) }
       const reply = suggestionsSchema.safeParse(data)
       return reply.success ? reply.data : { error: 'unavailable' }
     } catch {

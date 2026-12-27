@@ -125,6 +125,7 @@ export function RecipesScreen({
           onCook={recipes.cookRecipe}
           onRemoveCook={(id) => void recipes.removeCook(id)}
           onAddToList={recipes.addToShoppingList}
+          loadPhoto={recipes.loadPhoto}
         />
       </>
     )

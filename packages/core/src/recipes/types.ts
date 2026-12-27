@@ -17,6 +17,8 @@ export interface Recipe {
   ingredients: Ingredient[]
   /** Where an imported recipe came from (#14). */
   sourceUrl: string | null
+  /** Where the photo it was imported from is stored (#15). Never set in the browser-only store. */
+  photoPath?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -24,6 +26,8 @@ export interface Recipe {
 export type RecipeInput = Pick<Recipe, 'title' | 'steps' | 'ingredients'> & {
   /** Where an imported recipe came from; only read when the recipe is first saved. */
   sourceUrl?: string | null
+  /** The photo it was imported from, as a JPEG data URL; only read when the recipe is first saved. */
+  photo?: string
 }
 
 /** One time the household cooked a recipe. */

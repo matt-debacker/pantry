@@ -71,6 +71,66 @@ describe('SupabaseRecipeStore', () => {
     expect(saved.id).toBe('r1')
   })
 
+  describe('with a photo', () => {
+    const input = {
+      title: 'Pancakes',
+      steps: [],
+      ingredients: [],
+      photo: 'data:image/jpeg;base64,/9j/4AAQ',
+    }
+    const setup = (uploadError: unknown = null, from?: ReturnType<typeof vi.fn>) => {
+      const rpc = vi.fn(async (name: string) => ({
+        data: name === 'current_household_id' ? 'h1' : 'r1',
+        error: null,
+      }))
+      const upload = vi.fn(async (_path: string, _bytes: Uint8Array, _options: object) => ({
+        data: null,
+        error: uploadError,
+      }))
+      const row = query({ data: { ...recipeRow, photo_path: 'h1/p.jpg' }, error: null })
+      const bucket = vi.fn(() => ({ upload }))
+      const store = new SupabaseRecipeStore({
+        rpc,
+        from: from ?? vi.fn(() => row),
+        storage: { from: bucket },
+      } as unknown as SupabaseClient)
+      return { store, rpc, upload, bucket, row }
+    }
+
+    it('stores it in the household’s folder and points the recipe at it', async () => {
+      const { store, upload, bucket, row } = setup()
+      const saved = await store.saveRecipe(null, input)
+      expect(bucket).toHaveBeenCalledWith('recipe-photos')
+      const [path, bytes, options] = upload.mock.calls[0]
+      expect(path).toMatch(/^h1\/[0-9a-f-]{36}\.jpg$/)
+      expect([...bytes.slice(0, 3)]).toEqual([0xff, 0xd8, 0xff])
+      expect(options).toMatchObject({ contentType: 'image/jpeg' })
+      expect(row.update).toHaveBeenCalledWith({ photo_path: path })
+      expect(saved.photoPath).toBe('h1/p.jpg')
+    })
+
+    it('saves no recipe when the photo can’t be stored, so trying again is safe', async () => {
+      const { store, rpc } = setup({ message: 'offline' })
+      await expect(store.saveRecipe(null, input)).rejects.toThrow('Couldn’t save the photo')
+      expect(rpc).not.toHaveBeenCalledWith('save_recipe', expect.anything())
+    })
+
+    it('tries once more to point the recipe at its photo, or the photo would be deleted', async () => {
+      const failed = query({ data: null, error: { message: 'timeout' } })
+      const done = query({ data: null, error: null })
+      const read = query({ data: { ...recipeRow, photo_path: 'h1/p.jpg' }, error: null })
+      const from = vi
+        .fn()
+        .mockReturnValueOnce(failed)
+        .mockReturnValueOnce(done)
+        .mockReturnValueOnce(read)
+      const { store } = setup(null, from)
+      await store.saveRecipe(null, input)
+      expect(failed.update).toHaveBeenCalledOnce()
+      expect(done.update).toHaveBeenCalledWith({ photo_path: expect.stringMatching(/^h1\//) })
+    })
+  })
+
   it('saves the link of a new imported recipe, and still returns it if that fails', async () => {
     const rpc = vi.fn(async () => ({ data: 'r1', error: null }))
     const link = query({ data: null, error: { message: 'offline' } })
