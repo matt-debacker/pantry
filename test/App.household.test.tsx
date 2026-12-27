@@ -52,6 +52,12 @@ vi.mock('@shelftotable/core/household/householdSettingsClient', () => ({
   }),
 }))
 
+const setAi = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('@shelftotable/core/recipes/suggestClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shelftotable/core/recipes/suggestClient')>()),
+  supabaseSuggestClient: () => ({ isOn: async () => false, setOn: setAi, suggest: vi.fn() }),
+}))
+
 describe('App household screen', () => {
   afterEach(() => current.mockResolvedValue(smiths))
 
@@ -99,6 +105,19 @@ describe('App household screen', () => {
     await user.click(screen.getByRole('button', { name: 'Leave household' }))
     expect(leave).toHaveBeenCalledWith('h1')
     expect(await screen.findByLabelText('Household name')).toBeInTheDocument()
+  })
+
+  it('turns AI suggestions on for the Recipes tab, which points here while they are off', async () => {
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Recipes' }))
+    await user.click(await screen.findByRole('button', { name: 'What can I cook?' }))
+    await user.click(await screen.findByRole('button', { name: 'Go to Household' }))
+    const toggle = await screen.findByRole('checkbox', { name: 'Suggest new recipes' })
+    expect(toggle).not.toBeChecked()
+    await user.click(toggle)
+    expect(setAi).toHaveBeenCalledWith(true)
+    expect(toggle).toBeChecked()
   })
 
   it('registers the phone for the digest once signed in, and carries on if that fails', async () => {

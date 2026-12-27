@@ -50,6 +50,7 @@ import { TabBar, type Tab } from './nav/TabBar'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import { importRecipeFromLink } from '@shelftotable/core/recipes/importClient'
 import { supabaseSuggestClient } from '@shelftotable/core/recipes/suggestClient'
+import { AiSetting } from './recipes/AiSetting'
 import { useRecipeIdeas } from './recipes/useRecipeIdeas'
 import type { UnsavedRecipe } from './recipes/RecipeForm'
 import { RecipesScreen } from './recipes/RecipesScreen'
@@ -63,7 +64,8 @@ import { ErrorMessage } from './ui/ErrorMessage'
 
 /**
  * The signed-in (or browser-only) app: a screen title, the current tab's screen, and the bottom
- * tab bar with its Add sheet. `household` is the Household tab's content, when there is one.
+ * tab bar with its Add sheet. `household` makes the Household tab's content, when there is one,
+ * around the AI setting.
  */
 function MainScreens({
   subtitle,
@@ -72,7 +74,7 @@ function MainScreens({
   notifications,
 }: {
   subtitle?: ReactNode
-  household?: ReactNode
+  household?: (aiSetting: ReactNode) => ReactNode
   /** Set when signed in; new recipe ideas need it. */
   householdId?: string
   /** The bell and its screen, when signed in. The screen needs the units to write amounts. */
@@ -152,6 +154,7 @@ function MainScreens({
             request={request}
             importRecipe={importRecipe}
             ideas={ideas}
+            onOpenAiSetting={() => select('household')}
             onUnsaved={setUnsaved}
             onRecipeOpen={setRecipeOpen}
             listTaps={listTaps}
@@ -159,7 +162,7 @@ function MainScreens({
         </div>
       )}
       {shown === 'shopping' && <ShoppingScreen request={request} />}
-      {shown === 'household' && household}
+      {shown === 'household' && household?.(<AiSetting ideas={ideas} />)}
       <TabBar
         current={shown}
         tabs={
@@ -415,20 +418,23 @@ export default function App({
                   notifications={notifications}
                   subtitle={<p className="household-name">{household.name}</p>}
                   household={
-                    settings && userId ? (
-                      <HouseholdScreen
-                        household={household}
-                        userId={userId}
-                        client={settings}
-                        onLeft={refresh}
-                        onRenamed={refresh}
-                        besideLeave={deleteAccount(household)}
-                      >
-                        <StaplesSection />
-                        {digest && <DigestSettingsSection client={digest} />}
-                        {signOut}
-                      </HouseholdScreen>
-                    ) : null
+                    settings && userId
+                      ? (aiSetting) => (
+                          <HouseholdScreen
+                            household={household}
+                            userId={userId}
+                            client={settings}
+                            onLeft={refresh}
+                            onRenamed={refresh}
+                            besideLeave={deleteAccount(household)}
+                          >
+                            <StaplesSection />
+                            {aiSetting}
+                            {digest && <DigestSettingsSection client={digest} />}
+                            {signOut}
+                          </HouseholdScreen>
+                        )
+                      : undefined
                   }
                 />
               </HouseholdData>

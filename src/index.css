@@ -1838,7 +1838,8 @@ button.line-text {
   flex: none;
 }
 
-/* Daily expiry digest, on the Household tab. */
+/* AI suggestions and the daily expiry digest, on the Household tab. */
+.ai-setting,
 .digest {
   display: flex;
   flex-direction: column;
@@ -1846,6 +1847,7 @@ button.line-text {
   align-items: flex-start;
 }
 
+.ai-setting h3,
 .digest h3 {
   margin-bottom: 0;
 }
