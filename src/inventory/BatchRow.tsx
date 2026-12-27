@@ -125,12 +125,12 @@ export function BatchRow({
 
       {mode === 'confirmUseAll' && (
         <div className="inline-form" role="group" aria-label="Confirm using it all">
-          <span role="alert">
+          <span role="alert" className="question">
             You only have {formatAmount(availableInUseUnit, useUnit, units)}
             {available.skipped && ', not counting batches in other units'}. Use it all?
           </span>
           <button type="button" className="primary" onClick={() => submit(available.amount)}>
-            Yes, use it all
+            Yes
           </button>
           <button type="button" onClick={() => setMode('using')}>
             Change amount

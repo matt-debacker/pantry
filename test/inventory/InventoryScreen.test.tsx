@@ -437,7 +437,7 @@ describe('InventoryScreen', () => {
     it('uses it all when asked to', async () => {
       const { store, user } = await setup([yogurt])
       const batch = await enter(user, 'Yogurt, 32 oz', '50')
-      await user.click(within(batch).getByRole('button', { name: 'Yes, use it all' }))
+      await user.click(within(batch).getByRole('button', { name: 'Yes' }))
 
       expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument()
       expect(await store.listBatches()).toHaveLength(0)
@@ -482,7 +482,7 @@ describe('InventoryScreen', () => {
       expect(within(batch).getByRole('alert')).toHaveTextContent(
         'You only have 1 kg, not counting batches in other units.',
       )
-      await user.click(within(batch).getByRole('button', { name: 'Yes, use it all' }))
+      await user.click(within(batch).getByRole('button', { name: 'Yes' }))
       expect(await screen.findByRole('listitem', { name: 'Rice, 3 cans' })).toBeInTheDocument()
       expect(await store.listBatches()).toHaveLength(1)
     })

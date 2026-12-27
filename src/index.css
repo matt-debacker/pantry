@@ -337,6 +337,11 @@ textarea:focus {
   margin: 0;
 }
 
+/* On its own line, so the answers stay beside each other below it. */
+.inline-form .question {
+  flex-basis: 100%;
+}
+
 .item-form {
   display: flex;
   flex-direction: column;
