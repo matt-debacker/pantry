@@ -1,9 +1,11 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import App from '../src/App'
 
-const { deleteAccount, signOut } = vi.hoisted(() => ({
+type AuthListener = (event: string, session: unknown) => void
+const { deleteAccount, signOut, auth } = vi.hoisted(() => ({
+  auth: { listener: (() => {}) as AuthListener },
   deleteAccount: vi.fn(),
   signOut: vi.fn(async () => ({ error: new Error('offline') })),
 }))
@@ -15,7 +17,10 @@ vi.mock('../src/lib/supabase', () => ({
       getSession: async () => ({
         data: { session: { user: { id: 'u1', email: 'alex@example.com' } } },
       }),
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      onAuthStateChange: (listener: AuthListener) => {
+        auth.listener = listener
+        return { data: { subscription: { unsubscribe: () => {} } } }
+      },
       signOut,
     },
   },
@@ -38,5 +43,11 @@ describe('Deleting an account', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent(/Your account is deleted.*Apple Account/)
     expect(signOut).toHaveBeenCalled()
+
+    // The next person to sign in and out here doesn't see it.
+    act(() => auth.listener('SIGNED_IN', { user: { id: 'u2', email: 'sam@example.com' } }))
+    act(() => auth.listener('SIGNED_OUT', null))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })

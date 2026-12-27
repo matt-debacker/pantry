@@ -65,6 +65,19 @@ describe('handleDeleteAccount', () => {
     log.mockRestore()
   })
 
+  it('says so again when a retry finds the account already deleted', async () => {
+    const { deps, send } = setup({ personFor: async () => 'deleted' })
+    expect((await send({ alsoRecipes: false })).body).toEqual({
+      deleted: true,
+      appleAccessLeft: false,
+    })
+    expect((await send({ alsoRecipes: false, appleCode: 'code' })).body).toEqual({
+      deleted: true,
+      appleAccessLeft: true,
+    })
+    expect(deps.deleteAccount).not.toHaveBeenCalled()
+  })
+
   it('refuses anyone who is not signed in', async () => {
     const { deps, send } = setup({ personFor: async () => null })
     expect((await send({ alsoRecipes: false })).status).toBe(401)

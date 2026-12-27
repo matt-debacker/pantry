@@ -37,14 +37,6 @@ describe('supabaseAccountClient', () => {
     await expect(down.client.deleteAccount({ alsoRecipes: false })).rejects.toThrow(/try again/)
   })
 
-  it('counts as deleted when a retry finds the account gone', async () => {
-    const { invoke, client } = withInvoke({ data: null, error: new Error('Failed to fetch') })
-    const request = { alsoRecipes: false, appleCode: 'code' }
-    await expect(client.deleteAccount(request)).rejects.toThrow(/try again/)
-    invoke.mockResolvedValueOnce(failure(401, 'signed_out'))
-    expect(await client.deleteAccount(request)).toEqual({ deleted: true, appleAccessLeft: true })
-  })
-
   it('counts other members and the recipes this person added', async () => {
     const query = (result: unknown) => {
       const chain: Record<string, unknown> = {

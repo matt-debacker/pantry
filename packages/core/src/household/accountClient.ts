@@ -31,8 +31,6 @@ const TIMEOUT_MS = 40_000
 const SIGNED_OUT: DeleteAccountError = 'signed_out'
 
 export function supabaseAccountClient(client: SupabaseClient): AccountClient {
-  // An attempt that got no answer may still have deleted the account.
-  let unanswered = false
   return {
     async householdShare(householdId, userId) {
       const [others, recipes] = await Promise.all([
@@ -60,14 +58,8 @@ export function supabaseAccountClient(client: SupabaseClient): AccountClient {
         timeout: TIMEOUT_MS,
       })
       if (error) {
-        const code = await functionErrorCode(error)
-        // The account from the unanswered attempt is gone, and so was its answer about Apple.
-        if (code === SIGNED_OUT && unanswered) {
-          return { deleted: true, appleAccessLeft: request.appleCode !== undefined }
-        }
-        unanswered ||= code === null
         throw new Error(
-          code === SIGNED_OUT
+          (await functionErrorCode(error)) === SIGNED_OUT
             ? 'Your sign-in has ended. Sign in again to delete your account.'
             : 'Could not delete your account. Check your connection and try again.',
         )

@@ -144,6 +144,8 @@ export default function App({
   recipeStore?: RecipeStore
 }) {
   const [session, setSession] = useState<Session | null>(null)
+  // Set once an account is deleted, for the sign-in screen that follows.
+  const [farewell, setFarewell] = useState<string | null>(null)
   const [checkedSession, setCheckedSession] = useState(false)
   const [pendingInvite, setPendingInvite] = useState(capturePendingInvite)
   // Bumped after an invite is handled so HouseholdGate reloads the (possibly new) household.
@@ -166,7 +168,10 @@ export default function App({
       .then(({ data }) => setSession(data.session))
       .catch(() => setSession(null))
       .finally(() => setCheckedSession(true))
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next)
+      if (event === 'SIGNED_IN') setFarewell(null)
+    })
     return () => data.subscription.unsubscribe()
   }, [store])
 
@@ -214,9 +219,6 @@ export default function App({
     if (store || !supabase) return new LocalRecipeStore(platform.storage())
     return userId ? new SupabaseRecipeStore(supabase) : null
   }, [recipeStore, store, userId])
-
-  // Set once an account is deleted, for the sign-in screen that follows.
-  const [farewell, setFarewell] = useState<string | null>(null)
 
   const deleteAccount = (household: Household | null) =>
     session &&
