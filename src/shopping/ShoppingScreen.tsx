@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useHouseholdData } from '../household/useHouseholdData'
 import type { AddRequest } from '../nav/AddSheet'
 import { checkRecipe } from '@shelftotable/core/recipes/matching'
@@ -15,6 +15,7 @@ import {
   shoppingLines,
   type ShoppingLine,
 } from '@shelftotable/core/shopping/lines'
+import { AddLine } from '../ui/AddLine'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { ErrorToast } from '../ui/ErrorToast'
 import { Tabs } from '../ui/Tabs'
@@ -100,14 +101,13 @@ export function ShoppingScreen({
   const toBuy = lines.filter((line) => !line.bought)
   const bought = lines.filter((line) => line.bought)
 
-  async function add(event: FormEvent) {
-    event.preventDefault()
+  async function add() {
     const trimmed = name.trim()
-    if (!trimmed || adding) return
     setAdding(true)
     const item = { name: trimmed, amount: null, unit: null, recipeId: null }
     const added = await recipes.addToShoppingList([item])
-    if (added !== null) setName('')
+    // The next item may have been typed while this one was saving.
+    if (added !== null) setName((now) => (now === name ? '' : now))
     if (added === 0) setStatus(`${trimmed} is already on the list.`)
     setAdding(false)
   }
@@ -252,18 +252,16 @@ export function ShoppingScreen({
       <div {...tabPanelProps('shopping', tab)}>
         {tab === 'buy' ? (
           <>
-            <form className="add-line" onSubmit={add} aria-label="Add to the list">
-              <input
-                ref={field}
-                aria-label="Item to buy"
-                placeholder="Add an item, like bread"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <button type="submit" className="primary" disabled={!name.trim() || adding}>
-                Add
-              </button>
-            </form>
+            <AddLine
+              inputRef={field}
+              label="Item to buy"
+              placeholder="Add an item, like bread"
+              value={name}
+              onChange={setName}
+              onAdd={() => void add()}
+              busy={adding}
+              primary
+            />
             <div className="toolbar">
               <button
                 type="button"

@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
+import { AddLine } from '../ui/AddLine'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { useOneAtATime } from '../ui/useOneAtATime'
 import { useHouseholdData } from './useHouseholdData'
@@ -11,17 +12,16 @@ export function StaplesSection() {
   const [status, setStatus] = useState<string | null>(null)
   const { busy, run } = useOneAtATime()
 
-  async function add(event: FormEvent) {
-    event.preventDefault()
+  async function add() {
     const wanted = name.trim()
-    if (!wanted) return
     setStatus(null)
     const listed = staples.find((s) => s.toLowerCase() === wanted.toLowerCase())
     if (listed) {
       setName('')
       return setStatus(`${listed} is already on the list.`)
     }
-    if (await run(() => recipes.addStaple(wanted))) setName('')
+    // The next item may have been typed while this one was saving.
+    if (await run(() => recipes.addStaple(wanted))) setName((now) => (now === name ? '' : now))
   }
 
   function remove(staple: string) {
@@ -54,18 +54,15 @@ export function StaplesSection() {
           ))}
         </ul>
       )}
-      <form className="add-line" onSubmit={(event) => void add(event)}>
-        <input
-          aria-label="Something you always have"
-          placeholder="Add an item"
-          maxLength={100}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <button type="submit" disabled={busy || !name.trim()}>
-          Add
-        </button>
-      </form>
+      <AddLine
+        label="Something you always have"
+        placeholder="Add an item"
+        maxLength={100}
+        value={name}
+        onChange={setName}
+        onAdd={() => void add()}
+        busy={busy}
+      />
       <ErrorMessage>{recipes.error}</ErrorMessage>
       {status && <p role="status">{status}</p>}
     </section>

@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import { LocalRecipeStore } from '@shelftotable/core/recipes/store'
 import { HouseholdData } from '../../src/household/HouseholdData'
 import { StaplesSection } from '../../src/household/StaplesSection'
+import { holdNextCall } from '../holdCall'
 
 function setup() {
   window.localStorage.clear()
@@ -30,6 +31,28 @@ describe('StaplesSection', () => {
     await user.click(remove)
     await vi.waitFor(() => expect(remove).not.toBeInTheDocument())
     expect(await store.listStaples()).toEqual([])
+  })
+
+  it('keeps the input focused after adding, so the keyboard stays open', async () => {
+    const { user, field } = setup()
+    await user.type(field, 'Salt')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(field).toHaveFocus()
+    await screen.findByRole('button', { name: 'Remove Salt' })
+    await user.type(field, 'Pepper{Enter}')
+    await screen.findByRole('button', { name: 'Remove Pepper' })
+    expect(field).toHaveFocus()
+  })
+
+  it('keeps the next item, typed while the last one is saving', async () => {
+    const { store, user, field } = setup()
+    const save = holdNextCall(store, 'addStaple')
+    await user.type(field, 'Salt{Enter}')
+    await user.clear(field)
+    await user.type(field, 'Pepper')
+    await act(async () => save.release())
+    await screen.findByRole('button', { name: 'Remove Salt' })
+    expect(field).toHaveValue('Pepper')
   })
 
   it('keeps what was typed when adding fails', async () => {
