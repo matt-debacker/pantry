@@ -112,6 +112,26 @@ describe('ShoppingScreen', () => {
     expect(await store.listShoppingList()).toMatchObject([{ checkedAt: null }])
   })
 
+  it('offers Try again when only the list fails to load', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    await store.addToShoppingList([milk])
+    vi.spyOn(store, 'listShoppingList').mockRejectedValueOnce(new Error('Offline'))
+    render(
+      <HouseholdData
+        store={new LocalInventoryStore(window.localStorage, 'test')}
+        recipeStore={store}
+      >
+        <ShoppingScreen />
+      </HouseholdData>,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+    expect(screen.queryByText(/The list is empty/)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('checkbox', { name: 'milk' })).toBeInTheDocument()
+  })
+
   it('shows a tick made on another phone', async () => {
     window.localStorage.clear()
     const store: RecipeStore = new LocalRecipeStore(window.localStorage, 'test')

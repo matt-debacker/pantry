@@ -90,14 +90,22 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
   }
   /** For a change to a recipe that the shopping list's items belong to. */
   const runOnBoth = async (change: () => Promise<unknown>) => {
-    const ok = await run(change)
-    await list.reload()
+    let listLoad: Promise<void> | undefined
+    const ok = await run(async () => {
+      try {
+        await change()
+      } finally {
+        // Started here, so the list loads alongside the rest rather than after it.
+        listLoad = list.reload()
+      }
+    })
+    await listLoad
     return ok
   }
 
   return {
     ...rest.data,
-    // Nothing shows until the list has loaded too.
+    // Nothing shows until the list has loaded too: adding to it checks what is already there.
     reference: list.data && rest.data.reference,
     shoppingList,
     loading: rest.loading || list.loading,
