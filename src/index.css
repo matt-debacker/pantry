@@ -551,6 +551,11 @@ div.household-bar {
   margin: var(--space-1) calc(-1 * var(--space-2)) 0;
 }
 
+.invited-email {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 .invite-panel {
   display: flex;
   flex-wrap: wrap;
@@ -562,7 +567,8 @@ div.household-bar {
 }
 
 /* What follows the Invites hint, evenly spaced. */
-.household > :is(.create-invite, .invite-panel, .invite-notice, .invites:not(:empty)) {
+.household
+  > :is(.invite-form, .create-invite, .invite-panel, .invite-notice, .invites:not(:empty)) {
   margin: var(--space-3) 0 0;
 }
 

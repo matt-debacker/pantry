@@ -8,7 +8,13 @@ import type {
 } from '@shelftotable/core/household/householdSettingsClient'
 
 const smiths = { id: 'h1', name: 'The Smiths' }
-const invite: Invite = { id: 'i1', code: 'abc', createdBy: 'u2', expiresAt: '2030-01-08T00:00:00Z' }
+const invite: Invite = {
+  id: 'i1',
+  code: 'abc',
+  createdBy: 'u2',
+  invitedEmail: null,
+  expiresAt: '2030-01-08T00:00:00Z',
+}
 const link = `${window.location.origin}/join/abc`
 
 function fakeClient(overrides: Partial<HouseholdSettingsClient> = {}): HouseholdSettingsClient {
@@ -23,6 +29,7 @@ function fakeClient(overrides: Partial<HouseholdSettingsClient> = {}): Household
       .mockResolvedValueOnce([])
       .mockResolvedValue([invite]),
     createInvite: vi.fn(async () => invite),
+    inviteByEmail: vi.fn(async (_, email) => ({ ...invite, invitedEmail: email })),
     cancelInvite: vi.fn(async () => {}),
     leave: vi.fn(async () => {}),
     rename: vi.fn(async () => {}),
@@ -91,6 +98,39 @@ describe('HouseholdScreen', () => {
     expect(screen.getByText('Sam')).toBeInTheDocument()
     expect(screen.getByText('S', { selector: '.avatar' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /remove/i })).not.toBeInTheDocument()
+  })
+
+  it('invites someone by email and offers the link too', async () => {
+    const pending = { ...invite, invitedEmail: 'fay@example.com' }
+    const invites = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([pending])
+    const { client, user } = setup(fakeClient({ invites }))
+    await user.type(screen.getByLabelText('Invite by email'), ' fay@example.com ')
+    await user.click(screen.getByRole('button', { name: 'Invite' }))
+    expect(client.inviteByEmail).toHaveBeenCalledWith('h1', 'fay@example.com')
+    expect(await screen.findByRole('status')).toHaveTextContent('Invited fay@example.com')
+    expect(screen.getByText(link)).toBeInTheDocument()
+    expect(screen.getByLabelText('Invite by email')).toHaveValue('')
+    // The pending invite says who it is for.
+    expect(await screen.findByText('fay@example.com')).toBeInTheDocument()
+  })
+
+  it('asks for an email address when it is missing one', async () => {
+    const { client, user } = setup()
+    await user.type(screen.getByLabelText('Invite by email'), 'fay')
+    await user.click(screen.getByRole('button', { name: 'Invite' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter an email address')
+    expect(client.inviteByEmail).not.toHaveBeenCalled()
+  })
+
+  it('keeps the email when the invite is refused', async () => {
+    const inviteByEmail = vi.fn(async () =>
+      Promise.reject(new Error('They are already in your household')),
+    )
+    const { user } = setup(fakeClient({ inviteByEmail }))
+    await user.type(screen.getByLabelText('Invite by email'), 'sam@example.com')
+    await user.click(screen.getByRole('button', { name: 'Invite' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('already in your household')
+    expect(screen.getByLabelText('Invite by email')).toHaveValue('sam@example.com')
   })
 
   it('shares a new invite with the share sheet', async () => {

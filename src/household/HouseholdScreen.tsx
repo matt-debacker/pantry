@@ -46,6 +46,7 @@ export function HouseholdScreen({
   const { busy, error, setError, attempt } = useAttempt()
   const [link, setLink] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [email, setEmail] = useState('')
   // Until members load, we can't tell whether leaving would delete the household.
   const [loaded, setLoaded] = useState(false)
 
@@ -115,6 +116,21 @@ export function HouseholdScreen({
       setNotice(null)
       load()
     }, 'Could not create an invite')
+  }
+
+  async function inviteByEmail(event: FormEvent) {
+    event.preventDefault()
+    const address = email.trim()
+    if (!/^\S+@\S+$/.test(address)) return setError('Enter an email address')
+    await attempt(async () => {
+      const invite = await client.inviteByEmail(household.id, address)
+      setEmail('')
+      setLink(inviteLink(invite.code))
+      setNotice(
+        `Invited ${address}. They'll get a notification if they already use Shelf To Table with that email. If not, share the link above.`,
+      )
+      load()
+    }, 'Could not send the invite')
   }
 
   async function cancelInvite(id: string) {
@@ -208,10 +224,29 @@ export function HouseholdScreen({
       </ul>
 
       <h3>Invites</h3>
-      <p className="hint">Each link works once and expires after 7 days.</p>
+      <p className="hint">Each invite works once and expires after 7 days.</p>
+      <form
+        className="household-bar invite-form"
+        noValidate
+        onSubmit={(event) => void inviteByEmail(event)}
+      >
+        <label>
+          Invite by email
+          <input
+            type="email"
+            value={email}
+            autoComplete="off"
+            autoCapitalize="none"
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </label>
+        <button type="submit" className="primary" disabled={busy}>
+          Invite
+        </button>
+      </form>
       <button
         type="button"
-        className="primary create-invite"
+        className="create-invite"
         disabled={busy}
         onClick={() => void createInvite()}
       >
@@ -233,6 +268,7 @@ export function HouseholdScreen({
       <ul className="invites">
         {invites.map((invite) => (
           <li key={invite.id}>
+            {invite.invitedEmail && <span className="invited-email">{invite.invitedEmail}</span>}
             <span className="meta">
               From {nameOf(invite.createdBy)}, expires {shortDate(invite.expiresAt)}
             </span>

@@ -10,6 +10,8 @@ export interface Invite {
   id: string
   code: string
   createdBy: string | null
+  /** Who it was sent to, or null for a link anyone can use. */
+  invitedEmail: string | null
   expiresAt: string
 }
 
@@ -21,6 +23,11 @@ export interface HouseholdSettingsClient {
   /** Invites that are not yet used, cancelled or expired. */
   invites(householdId: string): Promise<Invite[]>
   createInvite(householdId: string): Promise<Invite>
+  /**
+   * Invites whoever has an account with this email, and notifies them. The invite looks the
+   * same when nobody does, so the inviter can't find out who has an account.
+   */
+  inviteByEmail(householdId: string, email: string): Promise<Invite>
   cancelInvite(inviteId: string): Promise<void>
   leave(householdId: string): Promise<void>
   /**
@@ -32,7 +39,8 @@ export interface HouseholdSettingsClient {
 }
 
 // Aliased so rows come back already shaped as `Invite`.
-const INVITE_COLUMNS = 'id, code, createdBy:created_by, expiresAt:expires_at'
+const INVITE_COLUMNS =
+  'id, code, createdBy:created_by, invitedEmail:invited_email, expiresAt:expires_at'
 
 export function supabaseHouseholdSettingsClient(client: SupabaseClient): HouseholdSettingsClient {
   return {
@@ -83,6 +91,17 @@ export function supabaseHouseholdSettingsClient(client: SupabaseClient): Househo
           .select(INVITE_COLUMNS)
           .single(),
       )
+    },
+    async inviteByEmail(householdId, email) {
+      const invite = unwrap<Invite>(
+        await client
+          .rpc('invite_by_email', { target_household: householdId, email: email.trim() })
+          .select(INVITE_COLUMNS)
+          .single(),
+      )
+      // Pushes the invite. If it fails, the person still sees it in the app.
+      void client.functions.invoke('send-notifications').catch(() => {})
+      return invite
     },
     async cancelInvite(inviteId) {
       unwrap(await client.rpc('cancel_invite', { invite_id: inviteId }))
