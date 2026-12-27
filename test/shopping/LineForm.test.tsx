@@ -57,6 +57,7 @@ describe('LineForm', () => {
         line={line([item('a', 2)])}
         recipeTitles={new Map()}
         units={BUILT_IN_UNITS}
+        saveError={null}
         onSave={onSave}
         onDelete={vi.fn()}
         onCancel={vi.fn()}
