@@ -4,7 +4,7 @@ import { handleClean, type Deps } from '../../supabase/functions/clean-photos/ha
 const fakeDeps = (unused: string[]) =>
   ({
     unusedPhotos: vi.fn(async () => unused),
-    deletePhotos: vi.fn(async () => {}),
+    deletePhotos: vi.fn(async (paths: string[]) => paths.length),
   }) satisfies Deps
 
 const call = (deps: Deps, method = 'POST') =>
@@ -17,14 +17,21 @@ afterEach(() => {
 describe('handleClean', () => {
   it('deletes the photos no recipe uses', async () => {
     const deps = fakeDeps(['h1/a.jpg', 'h1/b.jpg'])
-    expect(await (await call(deps)).json()).toEqual({ deleted: 2 })
+    expect(await (await call(deps)).json()).toEqual({ unused: 2, deleted: 2 })
     expect(deps.deletePhotos).toHaveBeenCalledWith(['h1/a.jpg', 'h1/b.jpg'])
   })
 
   it('does nothing when every photo is in use', async () => {
     const deps = fakeDeps([])
-    expect(await (await call(deps)).json()).toEqual({ deleted: 0 })
+    expect(await (await call(deps)).json()).toEqual({ unused: 0, deleted: 0 })
     expect(deps.deletePhotos).not.toHaveBeenCalled()
+  })
+
+  it('says when only some could be deleted', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const deps = { ...fakeDeps(['h1/a.jpg', 'h1/b.jpg']), deletePhotos: async () => 1 }
+    expect(await (await call(deps)).json()).toEqual({ unused: 2, deleted: 1 })
+    expect(console.error).toHaveBeenCalled()
   })
 
   it('reports a failure, so it shows in the cron answers', async () => {

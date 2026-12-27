@@ -149,7 +149,7 @@ Photos of imported recipes are kept in a private Storage bucket that only the re
           timeout_milliseconds := 30000) $$);
    ```
 
-   Each run answers with how many photos it deleted, such as `{"deleted":0}`.
+   Each run answers with how many unused photos it found and deleted, such as `{"unused":0,"deleted":0}`.
 
 ### AI recipe suggestions (optional)
 
