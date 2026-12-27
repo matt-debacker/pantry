@@ -1,11 +1,8 @@
 import { useEffect } from 'react'
 import { recipeIdeas, type RecipeIdea } from '@shelftotable/core/recipes/ideas'
 import type { StockInput } from '@shelftotable/core/recipes/rank'
-import {
-  suggestableStock,
-  type Style,
-  type SuggestError,
-} from '@shelftotable/core/recipes/suggestClient'
+import { cookableStock } from '@shelftotable/core/recipes/stock'
+import type { Style, SuggestError } from '@shelftotable/core/recipes/suggestClient'
 import type { ShoppingItem, ShoppingItemInput } from '@shelftotable/core/recipes/types'
 import { AiSetting } from './AiSetting'
 import { CookCards } from './CookCards'
@@ -41,7 +38,7 @@ export function NewIdeas({ ideas, stock, shoppingList, onOpen, onAddToList }: Pr
   if (on === null) return null
 
   const shown = recipeIdeas(suggestions ?? [], stock)
-  const empty = suggestableStock(stock.stocked).length === 0
+  const empty = cookableStock(stock.stocked).length === 0
   return (
     <section className="new-ideas" aria-label="New recipe ideas">
       <h3>New recipe ideas</h3>

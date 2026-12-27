@@ -2,7 +2,7 @@ import { daysUntil, expiryStatus } from '../inventory/dates'
 import { unitFactor } from '../inventory/reference'
 import type { StockedBatch, Unit } from '../inventory/types'
 import { planCook, plannedPurchases, type PlanLine } from './matching'
-import { isWater } from './stock'
+import { cookableStock, isWater } from './stock'
 import type { Cook, IngredientMatch, Recipe, ShoppingItemInput } from './types'
 
 /** Weights for ranking what to cook. Coverage is worth 0 to 1, so the rest are relative to that. */
@@ -89,15 +89,17 @@ function expiringUsed(
   return [...new Map(used.map((b) => [b.productId, b.product.name])).values()]
 }
 
-/** Checks a recipe, saved or not, against what's in stock. */
+/** Checks a recipe, saved or not, against what's in stock and safe to cook. */
 export function planStock(
   recipe: Recipe,
   { stocked, units, matches, today = new Date() }: StockInput,
 ): StockPlan {
-  const lines = planCook(recipe, stocked, units, matches)
+  // Expired meat and fish count as something to buy, never as in stock or to use up.
+  const cookable = cookableStock(stocked, today)
+  const lines = planCook(recipe, cookable, units, matches, {}, today)
   return {
     lines,
-    usesUp: expiringUsed(lines, stocked, units, today),
+    usesUp: expiringUsed(lines, cookable, units, today),
     toBuy: plannedPurchases(recipe, lines),
     mayWork: lines.flatMap(({ similar, ingredient }) =>
       similar ? [`${similar} may work for ${ingredient.name}`] : [],
