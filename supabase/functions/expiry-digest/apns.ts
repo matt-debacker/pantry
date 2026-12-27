@@ -1,11 +1,9 @@
+import { keyPemFromSecret, signAppleJwt, type AppleKey } from '../_shared/appleJwt.ts'
 import type { PushResult } from './handler.ts'
 import type { DigestMessage } from './message.ts'
 
 /** What Apple's push service needs from the Apple Developer account. */
-export interface ApnsConfig {
-  /** The contents of the `.p8` key file. */
-  keyPem: string
-  keyId: string
+export interface ApnsConfig extends AppleKey {
   teamId: string
   /** The app's bundle ID. */
   topic: string
@@ -20,45 +18,16 @@ const ONE_DAY_SECONDS = 24 * 60 * 60
 
 /** The settings from the function's secrets, or null when APNs isn't set up (web push still works). */
 export function apnsConfigFromEnv(get: (name: string) => string): ApnsConfig | null {
-  const keyPem = get('APNS_KEY_P8').replace(/\\n/g, '\n').trim()
+  const keyPem = keyPemFromSecret(get('APNS_KEY_P8'))
   const keyId = get('APNS_KEY_ID').trim()
   const teamId = get('APNS_TEAM_ID').trim()
   if (!keyPem || !keyId || !teamId) return null
   return { keyPem, keyId, teamId, topic: get('APNS_BUNDLE_ID').trim() || DEFAULT_TOPIC }
 }
 
-const encoder = new TextEncoder()
-
-function toBase64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
-}
-
-const jsonPart = (value: unknown) => toBase64Url(encoder.encode(JSON.stringify(value)))
-
-async function importKey(keyPem: string): Promise<CryptoKey> {
-  const base64 = keyPem.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '')
-  const der = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
-  return crypto.subtle.importKey('pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, [
-    'sign',
-  ])
-}
-
-/** The signed token Apple asks for with every request (ES256). */
-export async function apnsJwt(config: ApnsConfig, nowSeconds: number): Promise<string> {
-  const unsigned = `${jsonPart({ alg: 'ES256', kid: config.keyId })}.${jsonPart({
-    iss: config.teamId,
-    iat: nowSeconds,
-  })}`
-  const signature = await crypto.subtle.sign(
-    { name: 'ECDSA', hash: 'SHA-256' },
-    await importKey(config.keyPem),
-    encoder.encode(unsigned),
-  )
-  return `${unsigned}.${toBase64Url(new Uint8Array(signature))}`
-}
+/** The signed token Apple asks for with every request. */
+export const apnsJwt = (config: ApnsConfig, nowSeconds: number) =>
+  signAppleJwt(config, { iss: config.teamId, iat: nowSeconds })
 
 /** The notification as the iPhone shows it. */
 export function apnsPayload(message: DigestMessage): string {

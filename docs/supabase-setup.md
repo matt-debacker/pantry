@@ -83,7 +83,7 @@ The `expiry-digest` function (`supabase/functions/expiry-digest/`) sends each me
 
 1. **Make the push keys** (once). In Terminal on your Mac, in the repo folder, run `npm run vapid-keys`. It prints `VAPID_PUBLIC_KEY=…` and `VAPID_PRIVATE_KEY=…`. Keep the private key out of chat and commits. If the keys are ever replaced, every member has to turn notifications on again.
 2. **Add the secrets.** In the dashboard, open **Edge Functions > Secrets** and add `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` with those values. Optionally add `VAPID_SUBJECT`, a `mailto:` address or `https://` link push services can use to contact you; it defaults to the repo's GitHub page. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by Supabase.
-3. **Deploy it.** Open **Edge Functions > Deploy a new function > Via Editor**, name it `expiry-digest`, add `index.ts`, `handler.ts`, `message.ts`, `vapid.ts` and `apns.ts` from the folder with the same names, then **Deploy function**. (CLI: `supabase functions deploy expiry-digest`.)
+3. **Deploy it.** This function shares files with others through `_shared/`, so use the CLI. In Terminal, in the repo folder, run `npx supabase@latest login`, then `npx supabase@latest functions deploy expiry-digest --use-api --remote=<project-ref>`.
 4. **Schedule it.** In **SQL Editor**, run this with your project's URL and anon (publishable) key, the same values as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local`:
 
    ```sql
@@ -109,13 +109,27 @@ The iOS app gets the digest through Apple's push service instead of web push. Sk
 1. **Run the migration** `supabase/migrations/20261219000000_device_tokens.sql` (it adds the `device_tokens` table and `save_device_token` function), the same way as the other migrations.
 2. **Make an APNs key.** In [Apple Developer > Certificates, Identifiers & Profiles > Keys](https://developer.apple.com/account/resources/authkeys/list), create a key with **Apple Push Notifications service (APNs)** enabled and download the `.p8` file (Apple only lets you download it once). Note its **Key ID** and your **Team ID** (Membership details).
 3. **Add the secrets** in **Edge Functions > Secrets**: `APNS_KEY_P8` (the whole contents of the `.p8` file), `APNS_KEY_ID`, `APNS_TEAM_ID`, and optionally `APNS_BUNDLE_ID` (defaults to `com.mattdebacker.shelftotable`). TestFlight and App Store builds need a key that covers **Production**; builds run from Xcode need **Sandbox**. Choose **Sandbox & Production** if Apple offers it, otherwise **Production**. The function takes a single key, so with a Production-only key, notifications don't reach builds run from Xcode.
-4. **Redeploy `expiry-digest`** with the new `apns.ts` file and the updated `index.ts` and `handler.ts`.
+4. **Redeploy `expiry-digest`** the same way as before.
 
 Without the APNs secrets the function still sends web push and leaves iPhone tokens alone.
 
 The web app needs the same public key as `VITE_VAPID_PUBLIC_KEY` in `.env.local` (and in the host's environment variables) so browsers can subscribe.
 
 Members turn the digest on under **Household > Daily expiry digest**, which asks the browser for permission and saves the hour in their own time zone. On iPhone and iPad, web push only works once Shelf To Table is added to the Home Screen (iOS 16.4 or later) and opened from there. `npm run dev` doesn't run the service worker, so to try notifications locally use `npm run build && npm run preview -- --port 5173` (port 5173 keeps sign-in working).
+
+### Account deletion
+
+The `delete-account` function (`supabase/functions/delete-account/`) deletes the account of whoever calls it, and their household if nobody else is in it. For people who used Sign in with Apple, it also ends the app's access to their Apple Account, which needs a key from Apple. Without the key, deletion still works, but that access is left on.
+
+1. **Run the migration** `supabase/migrations/20261227010000_delete_account.sql`, the same way as the other migrations.
+2. **Make a key.** In [Apple Developer > Certificates, Identifiers & Profiles > Keys](https://developer.apple.com/account/resources/authkeys/list), create a key with **Sign in with Apple** enabled, choose **Configure** and pick the app's ID as the primary App ID. Download the `.p8` file (Apple only lets you download it once) and note its **Key ID**.
+3. **Add the secrets** in **Edge Functions > Secrets**: `APPLE_SIGN_IN_KEY_P8` (the whole contents of the `.p8` file), `APPLE_SIGN_IN_KEY_ID`, `APPLE_TEAM_ID`, and optionally `APPLE_CLIENT_ID` (defaults to `com.mattdebacker.shelftotable`). Keep the key out of chat and commits.
+4. **Deploy it** with the CLI. In Terminal, in the repo folder:
+
+   ```sh
+   npx supabase@latest login
+   npx supabase@latest functions deploy delete-account --use-api --remote=<project-ref>
+   ```
 
 ### AI recipe suggestions (optional)
 
