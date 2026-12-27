@@ -118,7 +118,11 @@ export function NotificationsScreen({
                     <button
                       type="button"
                       onClick={() => {
-                        if (window.confirm(`Decline the invite to ${n.householdName}?`))
+                        if (
+                          window.confirm(
+                            `Decline the invite to ${n.householdName}? Its code still works if you change your mind.`,
+                          )
+                        )
                           void decline(n.id)
                       }}
                     >

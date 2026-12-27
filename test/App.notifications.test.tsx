@@ -184,7 +184,9 @@ describe('App notifications', () => {
     await user.click(await screen.findByRole('button', { name: 'Decline' }))
     expect(remove).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Decline' }))
-    expect(confirm).toHaveBeenLastCalledWith('Decline the invite to The Joneses?')
+    expect(confirm).toHaveBeenLastCalledWith(
+      expect.stringContaining('Decline the invite to The Joneses?'),
+    )
     expect(remove).toHaveBeenCalledWith('n3')
     await waitFor(() => expect(screen.queryByText(/invited you/)).not.toBeInTheDocument())
     expect(screen.getByText('Gus joined The Smiths')).toBeInTheDocument()
