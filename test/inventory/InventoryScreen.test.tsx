@@ -419,6 +419,48 @@ describe('InventoryScreen', () => {
     expect((await store.listBatches())[0].quantity).toBe(2)
   })
 
+  it.each([
+    ['Used it up', ['Used it up']],
+    ['Delete', ['Delete', 'Yes, delete']],
+  ])('announces a failed "%s" over the list until it is dismissed', async (_, taps) => {
+    const { store, user } = await setup([rice])
+    vi.spyOn(store, 'removeBatch').mockRejectedValueOnce(new Error('Network down'))
+    const batch = await openBatch(user, 'Rice, 2 kg')
+    for (const name of taps) await user.click(within(batch).getByRole('button', { name }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Network down')
+    // Structure only: index.css isn't loaded here, so where .toast sits needs a check in a browser.
+    expect(alert.parentElement).toHaveClass('toast')
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(await names(store)).toEqual(['Rice'])
+  })
+
+  it('dismisses the error when the reload after a failed change fails too', async () => {
+    const { store, user } = await setup([rice])
+    const batch = await openBatch(user, 'Rice, 2 kg')
+    vi.spyOn(store, 'removeBatch').mockRejectedValue(new Error('Network down'))
+    vi.spyOn(store, 'listBatches').mockRejectedValue(new Error('Could not load'))
+    await user.click(within(batch).getByRole('button', { name: 'Used it up' }))
+
+    expect(await screen.findByText('Network down')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('announces the same error again when the next try fails too', async () => {
+    const { store, user } = await setup([rice])
+    vi.spyOn(store, 'removeBatch').mockRejectedValue(new Error('Network down'))
+    const batch = await openBatch(user, 'Rice, 2 kg')
+    await user.click(within(batch).getByRole('button', { name: 'Used it up' }))
+    const first = await screen.findByRole('alert')
+
+    await user.click(within(batch).getByRole('button', { name: 'Used it up' }))
+    await vi.waitFor(() => expect(screen.getByRole('alert')).not.toBe(first))
+    expect(screen.getByRole('alert')).toHaveTextContent('Network down')
+  })
+
   it('removes the batch with "Used it up"', async () => {
     const { store, user } = await setup([rice, milk])
     const batch = await openBatch(user, 'Milk, 1 L')

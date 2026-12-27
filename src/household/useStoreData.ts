@@ -70,12 +70,19 @@ export function useStoreData<T>(
     }
   }, [store, reload, startLoad])
 
+  /** Forgets a failed change or reload. A failed first load stays, as there is nothing else to show. */
+  const clearError = useCallback(() => {
+    setChangeError(null)
+    if (loaded.current) setLoadError(null)
+  }, [])
+
   /** Runs a change, reloads, and reports whether it worked. */
   const run = useCallback(
     async (change: () => Promise<unknown>) => {
+      // Taking the last error away first means the same one again is seen and read out as new.
+      clearError()
       try {
         await change()
-        setChangeError(null)
         await reload()
         return true
       } catch (err) {
@@ -85,15 +92,14 @@ export function useStoreData<T>(
         return false
       }
     },
-    [reload],
+    [reload, clearError],
   )
 
   return {
     data,
     loading,
     error: changeError ?? loadError,
-    /** Forgets a failed change, such as when its form is closed. */
-    clearError: useCallback(() => setChangeError(null), []),
+    clearError,
     reload,
     /** Loads again after the first load failed, showing Loading. */
     retry: () => {

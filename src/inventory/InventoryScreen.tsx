@@ -8,6 +8,7 @@ import type { StockedBatch } from '@shelftotable/core/inventory/types'
 import { useHouseholdData } from '../household/useHouseholdData'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 import { ErrorMessage } from '../ui/ErrorMessage'
+import { ErrorToast } from '../ui/ErrorToast'
 
 type View =
   | { name: 'list' }
@@ -47,7 +48,7 @@ export function InventoryScreen({
 
   return (
     <>
-      {view.name === 'list' && errorLine}
+      {view.name === 'list' && <ErrorToast onDismiss={inventory.clearError}>{error}</ErrorToast>}
       <BatchList
         items={batches}
         units={reference.units}
