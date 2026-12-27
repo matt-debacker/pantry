@@ -67,6 +67,15 @@ select release_digest('e1e1e1e1-0000-0000-0000-0000000000e1', '2030-01-10');
 select from claim_due_digests('2030-01-10 09:00+00');
 do $$ begin
   assert (select count(*) from notifications) = 1, 'a retry doesn''t list it twice';
+  assert (select read_at from notifications) is not null, 'the same list stays read';
+end $$;
+select release_digest('e1e1e1e1-0000-0000-0000-0000000000e1', '2030-01-10');
+update batches set quantity = 2;
+select from claim_due_digests('2030-01-10 10:00+00');
+do $$ begin
+  assert (select data -> 'items' -> 0 ->> 'quantity' from notifications)::numeric = 2,
+    'a retry saves the newer list';
+  assert (select read_at from notifications) is null, 'a changed list is unread again';
 end $$;
 select from claim_due_digests('2030-01-11 08:00+00');
 do $$ begin

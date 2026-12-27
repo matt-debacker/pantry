@@ -1,11 +1,7 @@
 import { platform } from '../platform'
 import { useEffect, useState } from 'react'
-import {
-  isThisBrowserSubscribed,
-  pushSupport,
-  subscribeThisBrowser,
-  type PushSupport,
-} from './browserPush'
+import { pushSupport, subscribeThisBrowser, type PushSupport } from './browserPush'
+import { registerPhone } from './registerPhone'
 import type { DigestClient, DigestSettings } from '@shelftotable/core/digest/digestClient'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { errorText } from '../lib/errorText'
@@ -34,9 +30,10 @@ export function DigestSettingsSection({
   support?: PushSupport
 }) {
   const [settings, setSettings] = useState<DigestSettings | null>(null)
-  const [subscribedHere, setSubscribedHere] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Why this phone can't get the digest although it is on, such as blocked notifications.
+  const [phoneError, setPhoneError] = useState<string | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
@@ -47,16 +44,37 @@ export function DigestSettingsSection({
         active && setSettings(saved ?? { enabled: false, sendHour: 8, timeZone: localTimeZone() }),
       (err: unknown) => active && setError(errorText(err, 'Could not load your digest settings')),
     )
-    // If the browser can't say, offering "Also notify this device" is harmless:
-    // signing up again reuses its subscription.
-    if (support === 'ready')
-      void isThisBrowserSubscribed()
-        .catch(() => false)
-        .then((on) => active && setSubscribedHere(on))
     return () => {
       active = false
     }
-  }, [client, support, attempt])
+  }, [client, attempt])
+
+  const enabled = settings?.enabled ?? false
+  useEffect(() => {
+    if (!enabled) return
+    let active = true
+    let failed = false
+    const settle = (message: string | null) => {
+      failed = message !== null
+      if (active) setPhoneError(message)
+    }
+    const register = () =>
+      void registerPhone(client).then(
+        () => settle(null),
+        (err: unknown) => settle(errorText(err, 'Could not set up notifications on this phone')),
+      )
+    // Someone may come back from allowing notifications in the phone's Settings.
+    const registerOnReturn = () => {
+      if (failed && document.visibilityState === 'visible') register()
+    }
+    register()
+    document.addEventListener('visibilitychange', registerOnReturn)
+    return () => {
+      active = false
+      setPhoneError(null)
+      document.removeEventListener('visibilitychange', registerOnReturn)
+    }
+  }, [client, enabled])
 
   if (!settings) {
     return (
@@ -75,9 +93,8 @@ export function DigestSettingsSection({
   }
 
   async function subscribeHere() {
-    if (platform.nativePush) await client.saveDeviceToken(await platform.nativePush.register())
+    if (platform.nativePush) await registerPhone(client)
     else await client.savePushSubscription(await subscribeThisBrowser())
-    setSubscribedHere(true)
   }
 
   async function save(changes: Partial<DigestSettings>, subscribe: boolean) {
@@ -142,11 +159,7 @@ export function DigestSettingsSection({
           </select>
         </label>
       )}
-      {settings.enabled && canSubscribe && !subscribedHere && (
-        <button type="button" disabled={busy} onClick={turnOn}>
-          Also notify this device
-        </button>
-      )}
+      <ErrorMessage>{phoneError}</ErrorMessage>
       <ErrorMessage>{error}</ErrorMessage>
       {status && <p role="status">{status}</p>}
     </section>

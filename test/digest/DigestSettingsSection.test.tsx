@@ -6,12 +6,10 @@ import { DigestSettingsSection } from '../../src/digest/DigestSettingsSection'
 import type { DigestClient, DigestSettings } from '@shelftotable/core/digest/digestClient'
 
 const browser = vi.hoisted(() => ({
-  subscribed: false,
   subscribeThisBrowser: vi.fn(),
 }))
 vi.mock('../../src/digest/browserPush', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/digest/browserPush')>()),
-  isThisBrowserSubscribed: async () => browser.subscribed,
   subscribeThisBrowser: browser.subscribeThisBrowser,
 }))
 
@@ -33,7 +31,6 @@ function setup(client = fakeClient(), support: PushSupport = 'ready') {
 }
 
 beforeEach(() => {
-  browser.subscribed = false
   browser.subscribeThisBrowser.mockReset().mockResolvedValue(here)
 })
 
@@ -47,15 +44,7 @@ describe('DigestSettingsSection', () => {
     expect(screen.getByRole('combobox', { name: 'Time' })).toHaveValue('8')
   })
 
-  it('saves this browser on turn-on even when it is already signed up, perhaps by someone else', async () => {
-    browser.subscribed = true
-    const { client, user } = setup()
-    await user.click(await screen.findByRole('checkbox', { name: 'Send me a daily digest' }))
-    expect(client.savePushSubscription).toHaveBeenCalledWith(here)
-  })
-
   it('changes the hour and turns the digest off', async () => {
-    browser.subscribed = true
     const { client, user } = setup(fakeClient({ enabled: true, sendHour: 8, timeZone: 'UTC' }))
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Time' }), '18')
     expect(client.save).toHaveBeenLastCalledWith({ enabled: true, sendHour: 18, timeZone: zone })
@@ -65,13 +54,12 @@ describe('DigestSettingsSection', () => {
     expect(browser.subscribeThisBrowser).not.toHaveBeenCalled()
   })
 
-  it('offers to add this device when the digest is on elsewhere', async () => {
-    const { client, user } = setup(fakeClient({ enabled: true, sendHour: 7, timeZone: zone }))
-    await user.click(await screen.findByRole('button', { name: 'Also notify this device' }))
-    expect(client.savePushSubscription).toHaveBeenCalledWith(here)
-    expect(
-      screen.queryByRole('button', { name: 'Also notify this device' }),
-    ).not.toBeInTheDocument()
+  it('leaves a browser alone when the digest is already on, with no button to add it', async () => {
+    const { client } = setup(fakeClient({ enabled: true, sendHour: 7, timeZone: zone }))
+    expect(await screen.findByRole('checkbox', { name: 'Send me a daily digest' })).toBeChecked()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(browser.subscribeThisBrowser).not.toHaveBeenCalled()
+    expect(client.saveDeviceToken).not.toHaveBeenCalled()
   })
 
   it('keeps the digest off and explains when notifications are blocked', async () => {
@@ -101,9 +89,6 @@ describe('DigestSettingsSection', () => {
         support,
       )
       expect(await screen.findByText(new RegExp(note))).toBeInTheDocument()
-      expect(
-        screen.queryByRole('button', { name: 'Also notify this device' }),
-      ).not.toBeInTheDocument()
       await user.click(screen.getByRole('checkbox', { name: 'Send me a daily digest' }))
       expect(client.save).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }))
     },

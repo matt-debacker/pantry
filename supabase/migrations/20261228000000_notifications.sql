@@ -43,7 +43,8 @@ end $$;
 
 -- As before, and now also saves each digest it returns as a notification and
 -- drops the member's notifications older than 30 days. A digest that is released
--- and claimed again updates its notification instead of adding another.
+-- and claimed again updates its notification instead of adding another,
+-- unread again if the list changed.
 create or replace function public.claim_due_digests(at timestamptz default now())
 returns table (user_id uuid, channel text, local_date date, items jsonb)
 language sql
@@ -76,7 +77,8 @@ as $$
            jsonb_build_object('items', d.items), at
     from digests d
     on conflict on constraint notifications_one_per_source do update
-      set data = excluded.data
+      set data = excluded.data,
+          read_at = case when n.data = excluded.data then n.read_at end
   ),
   tidied as (
     delete from public.notifications n
