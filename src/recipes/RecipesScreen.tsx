@@ -18,6 +18,8 @@ import type { RecipeIdeas } from './useRecipeIdeas'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { ErrorToast } from '../ui/ErrorToast'
+import { Tabs } from '../ui/Tabs'
+import { tabPanelProps } from '../ui/tabPanelProps'
 
 type View =
   | { name: 'list' }
@@ -214,51 +216,57 @@ export function RecipesScreen({
     <>
       {errorToast}
       {canSuggest && (
-        <div className="toolbar" role="group" aria-label="Show">
-          <button type="button" aria-pressed={!suggesting} onClick={() => setSuggesting(false)}>
-            All recipes
-          </button>
-          <button type="button" aria-pressed={suggesting} onClick={() => setSuggesting(true)}>
-            What can I cook?
-          </button>
-        </div>
+        <Tabs
+          name="recipes"
+          label="Recipes"
+          tabs={[
+            { id: 'all', label: 'All recipes' },
+            { id: 'cook', label: 'What can I cook?' },
+          ]}
+          selected={suggesting ? 'cook' : 'all'}
+          onSelect={(tab) => setSuggesting(tab === 'cook')}
+        />
       )}
-      {!(suggesting && canSuggest) && recipes.recipes.length === 0 && (
-        <p className="hint">No recipes yet. Tap + to add one the household cooks.</p>
-      )}
-      {suggesting && canSuggest ? (
-        suggestions()
-      ) : (
-        <ul className="recipes">
-          {recipes.recipes.map((recipe) => {
-            const summary = stocked.loading
-              ? null
-              : stockSummary(
-                  checkRecipe(recipe, stocked.batches, units, recipes.matches, recipes.staples),
-                )
-            return (
-              <li key={recipe.id}>
-                <button
-                  type="button"
-                  className="recipe-card"
-                  onClick={() => setView({ name: 'show', id: recipe.id })}
-                >
-                  <span className={`monogram tint-${tintFor(recipe.id)}`} aria-hidden="true">
-                    {monogram(recipe.title)}
-                  </span>
-                  <span className="recipe-text">
-                    <span className="recipe-title">{recipe.title}</span>
-                    {summary && (
-                      <span className={`stock-line tone-${summary.tone}`}>{summary.text}</span>
-                    )}
-                    <span className="meta">{cookSummary(cooksByRecipe.get(recipe.id) ?? [])}</span>
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      <div {...(canSuggest && tabPanelProps('recipes', suggesting ? 'cook' : 'all'))}>
+        {!(suggesting && canSuggest) && recipes.recipes.length === 0 && (
+          <p className="hint">No recipes yet. Tap + to add one the household cooks.</p>
+        )}
+        {suggesting && canSuggest ? (
+          suggestions()
+        ) : (
+          <ul className="recipes">
+            {recipes.recipes.map((recipe) => {
+              const summary = stocked.loading
+                ? null
+                : stockSummary(
+                    checkRecipe(recipe, stocked.batches, units, recipes.matches, recipes.staples),
+                  )
+              return (
+                <li key={recipe.id}>
+                  <button
+                    type="button"
+                    className="recipe-card"
+                    onClick={() => setView({ name: 'show', id: recipe.id })}
+                  >
+                    <span className={`monogram tint-${tintFor(recipe.id)}`} aria-hidden="true">
+                      {monogram(recipe.title)}
+                    </span>
+                    <span className="recipe-text">
+                      <span className="recipe-title">{recipe.title}</span>
+                      {summary && (
+                        <span className={`stock-line tone-${summary.tone}`}>{summary.text}</span>
+                      )}
+                      <span className="meta">
+                        {cookSummary(cooksByRecipe.get(recipe.id) ?? [])}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
     </>
   )
 }

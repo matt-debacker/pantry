@@ -37,7 +37,7 @@ describe('What can I cook?', () => {
   it('ranks recipes with a reason and returns to the ranking from a recipe', async () => {
     const { store, inventory, user } = await setup()
     render(<ScreenWithAdd store={store} inventory={inventory} />)
-    await user.click(await screen.findByRole('button', { name: 'What can I cook?' }))
+    await user.click(await screen.findByRole('tab', { name: 'What can I cook?' }))
 
     const cards = within(await screen.findByRole('list')).getAllByRole('listitem')
     expect(cards).toHaveLength(2)
@@ -46,18 +46,18 @@ describe('What can I cook?', () => {
 
     await user.click(within(cards[1]).getByRole('button', { name: /Plain rice/ }))
     await user.click(screen.getByRole('button', { name: 'Back to recipes' }))
-    expect(screen.getByRole('button', { name: 'What can I cook?' })).toHaveAttribute(
-      'aria-pressed',
+    expect(screen.getByRole('tab', { name: 'What can I cook?' })).toHaveAttribute(
+      'aria-selected',
       'true',
     )
-    await user.click(screen.getByRole('button', { name: 'All recipes' }))
+    await user.click(screen.getByRole('tab', { name: 'All recipes' }))
     expect(screen.getByRole('button', { name: /Beef stew/ })).toBeInTheDocument()
   })
 
   it('adds what is missing to the shopping list once', async () => {
     const { store, inventory, user } = await setup()
     render(<ScreenWithAdd store={store} inventory={inventory} />)
-    await user.click(await screen.findByRole('button', { name: 'What can I cook?' }))
+    await user.click(await screen.findByRole('tab', { name: 'What can I cook?' }))
     await user.dblClick(
       await screen.findByRole('button', { name: 'Add missing to list: Spinach pie' }),
     )
@@ -73,7 +73,7 @@ describe('What can I cook?', () => {
     const { store, inventory, user } = await setup()
     vi.spyOn(inventory, 'listBatches').mockRejectedValue(new Error('Offline'))
     render(<ScreenWithAdd store={store} inventory={inventory} />)
-    await user.click(await screen.findByRole('button', { name: 'What can I cook?' }))
+    await user.click(await screen.findByRole('tab', { name: 'What can I cook?' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
   })
 })

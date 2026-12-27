@@ -134,7 +134,7 @@ describe('An unsaved recipe', () => {
 
   it('is kept when it is a changed idea from Claude', async () => {
     const { user, visitPantry } = await open()
-    await user.click(screen.getByRole('button', { name: 'What can I cook?' }))
+    await user.click(screen.getByRole('tab', { name: 'What can I cook?' }))
     await user.click(await screen.findByRole('button', { name: 'Suggest something new' }))
     await user.click(await screen.findByRole('button', { name: /Spinach pie/ }))
     await user.type(await title(), ' for two')

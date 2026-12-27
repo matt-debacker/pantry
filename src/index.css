@@ -1810,6 +1810,31 @@ button.quiet.danger-text {
   font-weight: 600;
 }
 
+/* A full-width switch between a screen's views (ui/Tabs). */
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunk);
+}
+
+.tabs [role='tab'] {
+  flex: 1;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.tabs [role='tab'][aria-selected='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgb(31 42 34 / 14%);
+}
+
 /* Shopping list */
 .add-line {
   display: flex;
@@ -1887,6 +1912,16 @@ button.line-text {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+button.quiet.remove-line {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  margin-right: calc(-1 * var(--space-1));
+  padding: 0;
+  color: var(--ink-muted);
 }
 
 .scan-instead {

@@ -10,8 +10,9 @@ interface Offer {
 }
 
 /**
- * A short-lived "Removed Carrots. Undo" message. `offer` shows it, replacing any earlier one;
- * render `toast` where the screen keeps its floating messages.
+ * A short-lived "Removed Carrots. Undo" message. `offer` shows it, replacing any earlier one, and
+ * returns a way to withdraw it, for a change that then fails. Render `toast` where the screen keeps
+ * its floating messages.
  */
 export function useUndo() {
   const [current, setCurrent] = useState<Offer | null>(null)
@@ -23,7 +24,11 @@ export function useUndo() {
   }, [current])
 
   return {
-    offer: (message: string, undo: () => void) => setCurrent({ message, undo }),
+    offer: (message: string, undo: () => void) => {
+      const offered = { message, undo }
+      setCurrent(offered)
+      return () => setCurrent((now) => (now === offered ? null : now))
+    },
     // The live region stays in the page, so screen readers announce what appears in it.
     toast: (
       <div aria-live="polite">

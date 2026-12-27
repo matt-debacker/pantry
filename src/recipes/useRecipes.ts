@@ -70,9 +70,14 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
 
   // Ticks show at once, over the loaded list, until their save has been answered.
   const [ticks, setTicks] = useState<ReadonlyMap<string, Tick>>(new Map())
+  // So do some removals: these items are left out while their save is under way.
+  const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set())
   const shoppingList = useMemo(
-    () => (list.data ?? []).map((item) => ({ ...item, ...ticks.get(item.id) })),
-    [list.data, ticks],
+    () =>
+      (list.data ?? [])
+        .filter((item) => !removing.has(item.id))
+        .map((item) => ({ ...item, ...ticks.get(item.id) })),
+    [list.data, ticks, removing],
   )
 
   // A new change takes away the last error, whichever of the two it was about.
@@ -166,7 +171,16 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
       setTicks((now) => new Map([...now].filter(([, other]) => other !== tick)))
       return ok
     },
-    removeShoppingItems: (ids: string[]) => runOnList(() => store.removeShoppingItems(ids)),
+    /**
+     * `atOnce` takes the items off the screen before the save is answered; they come back if it
+     * fails. Not for a removal made from a sheet about the item, which would close under it.
+     */
+    removeShoppingItems: async (ids: string[], { atOnce = false } = {}) => {
+      if (atOnce) setRemoving((now) => new Set([...now, ...ids]))
+      const ok = await runOnList(() => store.removeShoppingItems(ids))
+      if (atOnce) setRemoving((now) => new Set([...now].filter((id) => !ids.includes(id))))
+      return ok
+    },
     restoreShoppingItems: (items: ShoppingItem[]) =>
       runOnList(async () => {
         // A recipe deleted since leaves its lines as one-offs, as the database does. Asked afresh:

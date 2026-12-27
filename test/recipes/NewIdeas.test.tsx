@@ -52,7 +52,7 @@ async function open({
   }
   const user = userEvent.setup()
   render(<ScreenWithAdd store={store} inventory={inventory} suggest={suggest} />)
-  await user.click(await screen.findByRole('button', { name: 'What can I cook?' }))
+  await user.click(await screen.findByRole('tab', { name: 'What can I cook?' }))
   return { store, suggest, user }
 }
 
@@ -231,8 +231,8 @@ describe('New recipe ideas', () => {
     await user.click(await askButton())
     await screen.findByText('Crisp and green.')
     suggest.isOn.mockRejectedValue(new Error('Offline'))
-    await user.click(screen.getByRole('button', { name: 'All recipes' }))
-    await user.click(screen.getByRole('button', { name: 'What can I cook?' }))
+    await user.click(screen.getByRole('tab', { name: 'All recipes' }))
+    await user.click(screen.getByRole('tab', { name: 'What can I cook?' }))
     expect(await screen.findByText('Crisp and green.')).toBeInTheDocument()
   })
 

@@ -112,7 +112,7 @@ describe('App household screen', () => {
     const user = userEvent.setup()
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Recipes' }))
-    await user.click(await screen.findByRole('button', { name: 'What can I cook?' }))
+    await user.click(await screen.findByRole('tab', { name: 'What can I cook?' }))
     await user.click(await screen.findByRole('button', { name: 'Go to Household' }))
     const toggle = await screen.findByRole('checkbox', { name: 'Suggest new recipes' })
     expect(toggle).not.toBeChecked()
@@ -128,7 +128,7 @@ describe('App household screen', () => {
     render(<App />)
     const openTags = async () => {
       await user.click(await screen.findByRole('button', { name: 'Recipes' }))
-      await user.click(await screen.findByRole('button', { name: 'What can I cook?' }))
+      await user.click(await screen.findByRole('tab', { name: 'What can I cook?' }))
       await user.click(await screen.findByRole('button', { name: 'Tags None' }))
     }
     await openTags()
