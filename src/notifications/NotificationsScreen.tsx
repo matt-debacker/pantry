@@ -68,6 +68,8 @@ export function NotificationsScreen({
           <Icon name="cross" />
         </button>
       </header>
+      {/* The list below may then be missing what was just announced. */}
+      {notifications && error && <ErrorMessage>{error}</ErrorMessage>}
       {!notifications ? (
         <LoadingOrRetry
           loading={!error}

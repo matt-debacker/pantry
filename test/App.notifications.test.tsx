@@ -116,6 +116,15 @@ describe('App notifications', () => {
     expect(name).toHaveValue('Half a na')
   })
 
+  it('says so when a newer list can’t be loaded, and keeps showing the last one', async () => {
+    list.mockResolvedValueOnce([today]).mockRejectedValue(new Error('No connection'))
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }))
+    expect(await screen.findByText('No connection')).toBeInTheDocument()
+    expect(screen.getByText('Milk')).toBeInTheDocument()
+  })
+
   it('offers to try again when they can’t be loaded', async () => {
     list.mockRejectedValue(new Error('No connection'))
     const user = userEvent.setup()
