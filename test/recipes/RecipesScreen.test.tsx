@@ -79,7 +79,7 @@ describe('RecipesScreen', () => {
   })
 
   it('edits and deletes a recipe', async () => {
-    const { user } = setup()
+    const { store, user } = setup()
     await user.click(await screen.findByRole('button', { name: 'New recipe' }))
     await user.type(screen.getByLabelText('Title'), 'Toast')
     await user.type(screen.getByLabelText('Ingredient 1'), 'bread')
@@ -94,9 +94,12 @@ describe('RecipesScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Dry toast' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Edit recipe' }))
 
+    // The shopping list's items belong to recipes, so it is read again too.
+    const listLoads = vi.spyOn(store, 'listShoppingList')
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await user.click(screen.getByRole('button', { name: 'Delete recipe' }))
     expect(await screen.findByText(/No recipes yet/)).toBeInTheDocument()
+    expect(listLoads).toHaveBeenCalled()
   })
 
   it('saves a new recipe once, even when Save is tapped twice', async () => {

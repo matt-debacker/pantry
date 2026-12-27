@@ -264,16 +264,17 @@ export class SupabaseRecipeStore implements RecipeStore {
   }
 
   subscribe(onChange: () => void) {
+    const tables = ['recipes', 'recipe_ingredients', 'cook_log', 'ingredient_matches', 'staples']
+    return this.listen('recipe-changes', tables, onChange)
+  }
+
+  subscribeShoppingList(onChange: () => void) {
+    return this.listen('shopping-changes', ['shopping_list_items'], onChange)
+  }
+
+  private listen(name: string, tables: string[], onChange: () => void) {
     // A unique name, so a second subscription (StrictMode, two screens) gets its own channel.
-    const channel = this.client.channel(`recipe-changes-${crypto.randomUUID()}`)
-    const tables = [
-      'recipes',
-      'recipe_ingredients',
-      'cook_log',
-      'ingredient_matches',
-      'staples',
-      'shopping_list_items',
-    ]
+    const channel = this.client.channel(`${name}-${crypto.randomUUID()}`)
     for (const table of tables) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table }, onChange)
     }

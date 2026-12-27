@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useStoreData } from '../household/useStoreData'
 import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type { Reference } from '@shelftotable/core/inventory/types'
@@ -24,7 +24,6 @@ interface State {
   matches: IngredientMatch[]
   /** Names of what the household always has, such as salt. */
   staples: string[]
-  shoppingList: ShoppingItem[]
 }
 
 const EMPTY: State = {
@@ -33,7 +32,14 @@ const EMPTY: State = {
   cooks: [],
   matches: [],
   staples: [],
-  shoppingList: [],
+}
+
+/** The list before it has loaded, which is different from an empty one. */
+const NOT_LOADED: ShoppingItem[] | null = null
+
+/** What a tick still being saved shows its item as. */
+interface Tick {
+  checkedAt: string | null
 }
 
 /**
@@ -42,25 +48,73 @@ const EMPTY: State = {
  */
 export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
   const load = useCallback(async (): Promise<State> => {
-    const [reference, saved, cooks, matches, staples, shoppingList] = await Promise.all([
+    const [reference, saved, cooks, matches, staples] = await Promise.all([
       inventory.loadReference(),
       store.listRecipes(),
       store.listCooks(),
       store.listMatches(),
       store.listStaples(),
-      store.listShoppingList(),
     ])
     const recipes = saved.map((recipe) => ({
       ...recipe,
       ingredients: splitCombined(recipe.ingredients, reference.units),
     }))
-    return { reference, recipes, cooks, matches, staples, shoppingList }
+    return { reference, recipes, cooks, matches, staples }
   }, [store, inventory])
-  const { data: state, run, ...status } = useStoreData(store, load, EMPTY)
+  const rest = useStoreData(store, load, EMPTY)
+
+  // The shopping list is loaded on its own, so that ticking an item off reads nothing else.
+  const listSync = useMemo(() => ({ subscribe: store.subscribeShoppingList?.bind(store) }), [store])
+  const loadList = useCallback(() => store.listShoppingList(), [store])
+  const list = useStoreData(listSync, loadList, NOT_LOADED)
+
+  // Ticks show at once, over the loaded list, until their save has been answered.
+  const [ticks, setTicks] = useState<ReadonlyMap<string, Tick>>(new Map())
+  const shoppingList = useMemo(
+    () => (list.data ?? []).map((item) => ({ ...item, ...ticks.get(item.id) })),
+    [list.data, ticks],
+  )
+
+  // A new change takes away the last error, whichever of the two it was about.
+  const clearError = () => {
+    rest.clearError()
+    list.clearError()
+  }
+  const run = (change: () => Promise<unknown>) => {
+    list.clearError()
+    return rest.run(change)
+  }
+  const runOnList = (change: () => Promise<unknown>) => {
+    rest.clearError()
+    return list.run(change)
+  }
+  /** For a change to a recipe that the shopping list's items belong to. */
+  const runOnBoth = async (change: () => Promise<unknown>) => {
+    let listLoad: Promise<void> | undefined
+    const ok = await run(async () => {
+      try {
+        await change()
+      } finally {
+        // Started here, so the list loads alongside the rest rather than after it.
+        listLoad = list.reload()
+      }
+    })
+    await listLoad
+    return ok
+  }
 
   return {
-    ...state,
-    ...status,
+    ...rest.data,
+    // Nothing shows until the list has loaded too: adding to it checks what is already there.
+    reference: list.data && rest.data.reference,
+    shoppingList,
+    loading: rest.loading || list.loading,
+    error: list.error ?? rest.error,
+    clearError,
+    retry: () => {
+      rest.retry()
+      list.retry()
+    },
     /** `listed` are items that may be on the shopping list as one-offs; they become the recipe's. */
     saveRecipe: async (
       id: string | null,
@@ -68,10 +122,10 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
       listed: ShoppingItemInput[] = [],
     ): Promise<Recipe | null> => {
       const saved: Recipe[] = []
-      const ok = await run(async () => {
+      const ok = await runOnBoth(async () => {
         const recipe = await store.saveRecipe(id, input)
         saved.push(recipe)
-        const oneOffs = matchingOneOffs(listed, state.shoppingList)
+        const oneOffs = matchingOneOffs(listed, shoppingList)
         if (oneOffs.length === 0) return
         try {
           // Added before removing: if this stops halfway, something is listed twice rather than lost.
@@ -86,7 +140,7 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
       })
       return ok ? saved[0] : null
     },
-    removeRecipe: (id: string) => run(() => store.removeRecipe(id)),
+    removeRecipe: (id: string) => runOnBoth(() => store.removeRecipe(id)),
     /** Cooks a recipe: logs it, remembers the matches and subtracts the uses from stock. */
     cookRecipe: (input: CookInput, uses: CookUse[]) => run(() => store.cookRecipe(input, uses)),
     addStaple: (name: string) => run(() => store.addStaple(name)),
@@ -96,17 +150,23 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
      * added, or null when it failed.
      */
     addToShoppingList: async (items: ShoppingItemInput[]): Promise<number | null> => {
-      const fresh = notYetListed(items, state.shoppingList)
+      const fresh = notYetListed(items, shoppingList)
       if (fresh.length === 0) return 0
-      return (await run(() => store.addToShoppingList(fresh))) ? fresh.length : null
+      return (await runOnList(() => store.addToShoppingList(fresh))) ? fresh.length : null
     },
     /** Changes several items together, such as each recipe's share of a merged line. */
     editShoppingItems: (changes: ShoppingItemChange[]) =>
-      run(() => store.editShoppingItems(changes)),
+      runOnList(() => store.editShoppingItems(changes)),
     /** Marks shopping list items bought (true) or back to buy. */
-    checkShoppingItems: (ids: string[], checked: boolean) =>
-      run(() => store.checkShoppingItems(ids, checked)),
-    removeShoppingItems: (ids: string[]) => run(() => store.removeShoppingItems(ids)),
+    checkShoppingItems: async (ids: string[], checked: boolean) => {
+      const tick = { checkedAt: checked ? new Date().toISOString() : null }
+      setTicks((now) => new Map([...now, ...ids.map((id) => [id, tick] as const)]))
+      const ok = await runOnList(() => store.checkShoppingItems(ids, checked))
+      // A later tick of the same item stays until its own save is answered.
+      setTicks((now) => new Map([...now].filter(([, other]) => other !== tick)))
+      return ok
+    },
+    removeShoppingItems: (ids: string[]) => runOnList(() => store.removeShoppingItems(ids)),
     removeCook: (id: string) => run(() => store.removeCook(id)),
   }
 }

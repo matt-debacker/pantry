@@ -1,10 +1,11 @@
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
-import { LocalRecipeStore } from '@shelftotable/core/recipes/store'
+import { LocalRecipeStore, type RecipeStore } from '@shelftotable/core/recipes/store'
 import type { ShoppingItemInput } from '@shelftotable/core/recipes/types'
 import { HouseholdData } from '../../src/household/HouseholdData'
 import { ShoppingScreen } from '../../src/shopping/ShoppingScreen'
+import { holdNextCall } from '../holdCall'
 
 /** The screen over a list holding `items`; a recipeId of 'pancakes' is a saved recipe's. */
 async function setup(items: ShoppingItemInput[] = []) {
@@ -63,6 +64,96 @@ describe('ShoppingScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Clear bought' }))
     expect(await store.listShoppingList()).toMatchObject([{ name: 'yogurt' }])
     expect(screen.queryByRole('list', { name: 'Bought' })).not.toBeInTheDocument()
+  })
+
+  const milk = { name: 'milk', amount: null, unit: null, recipeId: null }
+  const box = () => screen.getByRole('checkbox', { name: 'milk' })
+
+  it('shows a tick at once, and reloads only the list once it is saved', async () => {
+    const { store, user } = await setup([milk])
+    await screen.findByRole('checkbox', { name: 'milk' })
+    const save = holdNextCall(store, 'checkShoppingItems')
+    const recipeLoads = vi.spyOn(store, 'listRecipes')
+    const listLoads = vi.spyOn(store, 'listShoppingList')
+
+    await user.click(box())
+    expect(box()).toBeChecked()
+    expect(listLoads).not.toHaveBeenCalled()
+
+    await act(async () => save.release())
+    expect(box()).toBeChecked()
+    expect(listLoads).toHaveBeenCalledTimes(1)
+    expect(recipeLoads).not.toHaveBeenCalled()
+  })
+
+  it('takes a tick back and says why when saving it fails', async () => {
+    const { store, user } = await setup([milk])
+    await screen.findByRole('checkbox', { name: 'milk' })
+    const save = holdNextCall(store, 'checkShoppingItems')
+
+    await user.click(box())
+    await act(async () => save.fail(new Error('Offline')))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+    expect(box()).not.toBeChecked()
+  })
+
+  it('keeps a second tick while the first is still being saved', async () => {
+    const { store, user } = await setup([milk])
+    await screen.findByRole('checkbox', { name: 'milk' })
+    const first = holdNextCall(store, 'checkShoppingItems')
+    await user.click(box())
+    const second = holdNextCall(store, 'checkShoppingItems')
+    await user.click(box())
+
+    await act(async () => first.release())
+    expect(box()).not.toBeChecked()
+    await act(async () => second.release())
+    expect(box()).not.toBeChecked()
+    expect(await store.listShoppingList()).toMatchObject([{ checkedAt: null }])
+  })
+
+  it('offers Try again when only the list fails to load', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    await store.addToShoppingList([milk])
+    vi.spyOn(store, 'listShoppingList').mockRejectedValueOnce(new Error('Offline'))
+    render(
+      <HouseholdData
+        store={new LocalInventoryStore(window.localStorage, 'test')}
+        recipeStore={store}
+      >
+        <ShoppingScreen />
+      </HouseholdData>,
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+    expect(screen.queryByText(/The list is empty/)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('checkbox', { name: 'milk' })).toBeInTheDocument()
+  })
+
+  it('shows a tick made on another phone', async () => {
+    window.localStorage.clear()
+    const store: RecipeStore = new LocalRecipeStore(window.localStorage, 'test')
+    let notify = () => {}
+    store.subscribeShoppingList = (onChange) => {
+      notify = onChange
+      return () => {}
+    }
+    await store.addToShoppingList([milk])
+    render(
+      <HouseholdData
+        store={new LocalInventoryStore(window.localStorage, 'test')}
+        recipeStore={store}
+      >
+        <ShoppingScreen />
+      </HouseholdData>,
+    )
+    await screen.findByRole('checkbox', { name: 'milk' })
+    const [item] = await store.listShoppingList()
+    await store.checkShoppingItems([item.id], true)
+    notify()
+    expect(await screen.findByRole('list', { name: 'Bought' })).toBeInTheDocument()
   })
 
   it('checks and removes a merged line as one', async () => {
