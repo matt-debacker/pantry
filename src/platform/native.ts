@@ -1,6 +1,7 @@
 import { App } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import { PushNotifications } from '@capacitor/push-notifications'
+import { askApple } from './appleSignIn'
 import { APP_SCHEME } from './deepLink'
 import type { Platform } from './platform'
 import { webPlatform } from './web'
@@ -28,6 +29,9 @@ export const nativePlatform: Platform = {
   isInstalled: () => true,
   // Google blocks sign-in inside an app's web view, so it opens in Safari's in-app browser.
   openAuthPage: (url) => Browser.open({ url }),
+  askApple,
+  // Neither works reliably on iPhone yet (#157). Set to true to bring both back.
+  offersEmailAndGoogle: false,
   onOpenUrl(handler) {
     // The launch address can arrive both from getLaunchUrl and as an appUrlOpen event.
     const deliver = (address: string) => {

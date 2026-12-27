@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import type { AuthClient } from '../../src/auth/authClient'
 import { SignInScreen } from '../../src/auth/SignInScreen'
+import { platform } from '../../src/platform'
 
 function fakeAuth(overrides: Partial<AuthClient> = {}): AuthClient {
   return {
@@ -15,6 +16,10 @@ function fakeAuth(overrides: Partial<AuthClient> = {}): AuthClient {
 }
 
 describe('SignInScreen', () => {
+  afterEach(() => {
+    platform.offersEmailAndGoogle = true
+  })
+
   it('emails a link, then signs in with the typed code', async () => {
     const auth = fakeAuth()
     const user = userEvent.setup()
@@ -82,5 +87,39 @@ describe('SignInScreen', () => {
 
     await user.click(screen.getByRole('button', { name: 'Continue with Google' }))
     expect(auth.signInWithGoogle).toHaveBeenCalled()
+  })
+
+  it('offers Apple only where it is available', () => {
+    render(<SignInScreen auth={fakeAuth()} />)
+    expect(screen.queryByRole('button', { name: 'Continue with Apple' })).not.toBeInTheDocument()
+  })
+
+  it('shows only Apple when email and Google are off', async () => {
+    platform.offersEmailAndGoogle = false
+    const auth = fakeAuth({ signInWithApple: vi.fn(async () => {}) })
+    const user = userEvent.setup()
+    render(<SignInScreen auth={auth} />)
+
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
+    expect(screen.queryByText('or')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Continue with Apple' }))
+    expect(auth.signInWithApple).toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says so when Apple sign-in fails', async () => {
+    const auth = fakeAuth({
+      signInWithApple: vi.fn(async () => {
+        throw new Error("Sign in with Apple didn't work. Try again.")
+      }),
+    })
+    const user = userEvent.setup()
+    render(<SignInScreen auth={auth} />)
+
+    await user.click(screen.getByRole('button', { name: 'Continue with Apple' }))
+    expect(screen.getByRole('alert')).toHaveTextContent("Sign in with Apple didn't work")
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled()
   })
 })

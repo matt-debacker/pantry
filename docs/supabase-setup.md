@@ -49,6 +49,16 @@ In the [Google Cloud console](https://console.cloud.google.com):
 
 In Supabase, open **Authentication > Sign In / Providers > Google**, turn it on, paste the ID and secret, and save. The secret stays in Supabase, never in this repo.
 
+### Sign in with Apple (iOS app)
+
+The iOS app signs in through Apple's own sheet, so there's no Apple secret to make or renew.
+
+1. Run the migration `supabase/migrations/20261227000000_apple_names.sql`, the same way as the other migrations.
+2. In Supabase, open **Authentication > Sign In / Providers > Apple** and turn it on.
+3. Under **Client IDs**, enter `com.mattdebacker.shelftotable`. Leave the secret key empty, and save.
+
+The website doesn't offer Sign in with Apple; that would need a Services ID and a secret renewed every 6 months. Someone who shares the same email address with Apple that they used before gets their existing account. Someone who picks **Hide My Email** gets a new one.
+
 ## 5. Vercel
 
 In the Vercel project's **Settings > Environment Variables**, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for Production and Preview, then redeploy.

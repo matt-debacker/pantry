@@ -13,6 +13,8 @@ export interface AuthClient {
   verifyEmailCode(email: string, code: string): Promise<void>
   /** Leaves the app for Google's sign-in page and comes back signed in. */
   signInWithGoogle(): Promise<void>
+  /** Signs in through Apple's own sheet. Does nothing when the person closes it. iOS app only. */
+  signInWithApple?(): Promise<void>
   signOut(): Promise<void>
 }
 
@@ -24,7 +26,22 @@ function check({ error }: { error: unknown }) {
 }
 
 export function supabaseAuthClient(client: SupabaseClient): AuthClient {
+  const { askApple } = platform
   return {
+    signInWithApple:
+      askApple &&
+      (async () => {
+        const credential = await askApple()
+        if (!credential) return
+        const { identityToken, nonce, fullName } = credential
+        check(
+          await client.auth.signInWithIdToken({ provider: 'apple', token: identityToken, nonce }),
+        )
+        if (!fullName) return
+        // The person is signed in by now, so a name that can't be saved is not a failed sign-in.
+        const { error } = await client.auth.updateUser({ data: { full_name: fullName } })
+        if (error) console.error('Could not save the name from Apple', error)
+      }),
     async sendEmailLink(email) {
       check(
         await client.auth.signInWithOtp({
