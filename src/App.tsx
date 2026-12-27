@@ -130,7 +130,8 @@ function MainScreens({
       <header className="screen-header">
         <div>
           <h1>{TITLES[shown]}</h1>
-          {subtitle}
+          {/* The Household tab starts with the household's name itself. */}
+          {shown !== 'household' && subtitle}
         </div>
         {householdId && <NotificationsBell unread={notices.unreadCount} onOpen={notices.open} />}
       </header>
