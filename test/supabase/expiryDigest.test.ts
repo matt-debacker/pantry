@@ -12,43 +12,32 @@ import { digestMessage } from '../../supabase/functions/expiry-digest/message'
 import { vapidJwks } from '../../supabase/functions/expiry-digest/vapid'
 
 describe('digestMessage', () => {
-  it('counts expired and soon items and groups names by day', () => {
-    const message = digestMessage(
-      [
-        { name: 'Bread', expiry_date: '2030-01-08' },
-        { name: 'Jam', expiry_date: '2030-01-09' },
-        { name: 'Milk', expiry_date: '2030-01-10' },
-        { name: 'Milk', expiry_date: '2030-01-10' },
-        { name: 'Eggs', expiry_date: '2030-01-11' },
-        { name: 'Cheese', expiry_date: '2030-01-13' },
-      ],
+  const titleFor = (...dates: string[]) =>
+    digestMessage(
+      dates.map((expiry_date) => ({ name: 'Milk', expiry_date })),
       '2030-01-10',
-    )
-    expect(message).toEqual({
-      title: 'Shelf To Table: 2 expired, 4 expiring soon',
-      body: 'Expired: Bread, Jam\nToday: Milk\nTomorrow: Eggs\nIn 3 days: Cheese',
-      url: '/',
-    })
+    ).title
+
+  it('says how many items there are, without naming them', () => {
+    expect(
+      digestMessage(
+        [
+          { name: 'Milk', expiry_date: '2030-01-10' },
+          { name: 'Eggs', expiry_date: '2030-01-11' },
+          { name: 'Cheese', expiry_date: '2030-01-13' },
+        ],
+        '2030-01-10',
+      ),
+    ).toEqual({ title: '3 items expire soon', body: 'Tap to see the list.', url: '/' })
   })
 
-  it('keeps a long digest short enough for a push message', () => {
-    const many = Array.from({ length: 300 }, (_, i) => ({
-      name: `${'Very long product name '.repeat(5)}${i}`,
-      expiry_date: `2030-01-${String(7 + (i % 7)).padStart(2, '0')}`,
-    }))
-    const message = digestMessage(many, '2030-01-10')
-    expect(message.title).toBe('Shelf To Table: 129 expired, 171 expiring soon')
-    expect(message.body.length).toBeLessThanOrEqual(1000)
-    expect(message.body.split('\n')[0]).toMatch(/^Expired: .{39}…, .* and 124 more$/)
-  })
-
-  it('leaves out a count that is zero', () => {
-    expect(digestMessage([{ name: 'Milk', expiry_date: '2030-01-12' }], '2030-01-10').title).toBe(
-      'Shelf To Table: 1 expiring soon',
+  it('counts expired items apart, and leaves out a count that is zero', () => {
+    expect(titleFor('2030-01-10')).toBe('1 item expires soon')
+    expect(titleFor('2030-01-09')).toBe('1 item expired')
+    expect(titleFor('2030-01-08', '2030-01-09', '2030-01-12')).toBe(
+      '2 items expired, 1 expires soon',
     )
-    expect(digestMessage([{ name: 'Milk', expiry_date: '2030-01-01' }], '2030-01-10').title).toBe(
-      'Shelf To Table: 1 expired',
-    )
+    expect(titleFor('2029-12-31', '2030-01-12', '2030-01-13')).toBe('1 item expired, 2 expire soon')
   })
 })
 
@@ -97,7 +86,7 @@ describe('runDigest', () => {
     })
     expect(deps.sendPush).toHaveBeenCalledWith(
       target('bo', 'https://b/1'),
-      expect.objectContaining({ body: 'Today: Milk' }),
+      expect.objectContaining({ title: '1 item expires soon' }),
     )
   })
 
