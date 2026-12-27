@@ -1,9 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { webPlatform } from '../../src/platform/web'
 
 afterEach(() => {
   window.history.replaceState(null, '', '/')
-  vi.unstubAllGlobals()
 })
 
 describe('webPlatform', () => {
@@ -26,30 +25,5 @@ describe('webPlatform', () => {
 
   it('uses localStorage for storage', () => {
     expect(webPlatform.storage()).toBe(window.localStorage)
-  })
-
-  it('spots iPhones and iPadOS, which reports itself as a Mac with a touch screen', () => {
-    vi.stubGlobal('navigator', {
-      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)',
-      maxTouchPoints: 5,
-    })
-    expect(webPlatform.isAppleMobile()).toBe(true)
-    vi.stubGlobal('navigator', {
-      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)',
-      maxTouchPoints: 5,
-    })
-    expect(webPlatform.isAppleMobile()).toBe(true)
-    vi.stubGlobal('navigator', {
-      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)',
-      maxTouchPoints: 0,
-    })
-    expect(webPlatform.isAppleMobile()).toBe(false)
-  })
-
-  it('reports standalone display mode as installed', () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('standalone') }))
-    expect(webPlatform.isInstalled()).toBe(true)
-    vi.stubGlobal('matchMedia', () => ({ matches: false }))
-    expect(webPlatform.isInstalled()).toBe(false)
   })
 })

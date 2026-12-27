@@ -6,7 +6,7 @@ See the [product spec](docs/spec.md).
 
 ## Stack
 
-- **Front end:** React 19 + TypeScript, built with Vite, installable as a PWA (`vite-plugin-pwa`)
+- **Front end:** React 19 + TypeScript, built with Vite and wrapped as an iPhone app with Capacitor (see [docs/ios.md](docs/ios.md)); a browser is only for local testing
 - **Data:** Postgres on Supabase, accessed from the browser with `@supabase/supabase-js`; row-level security scopes data per household
 - **Server functions:** Supabase Edge Functions in `supabase/functions/` (recipe import and the daily expiry digest)
 - **Hosting:** Vercel for the web app, Supabase for data
@@ -23,6 +23,8 @@ npm run dev
 ```
 
 The app runs without Supabase configured and shows a notice until the env vars are set.
+
+If a browser keeps showing an old version of the app, clear the site data for `localhost:5173`. Earlier builds installed a service worker that can outlive them.
 
 ## Scripts
 

@@ -1,7 +1,5 @@
 // @vitest-environment node
-import { generateKeyPairSync } from 'node:crypto'
 import {
-  pushResultForStatus,
   runDigest,
   handleDigest,
   type Deps,
@@ -9,7 +7,6 @@ import {
   type PushTarget,
 } from '../../supabase/functions/expiry-digest/handler'
 import { digestMessage } from '../../supabase/functions/expiry-digest/message'
-import { vapidJwks } from '../../supabase/functions/expiry-digest/vapid'
 
 describe('digestMessage', () => {
   const titleFor = (...dates: string[]) =>
@@ -28,7 +25,7 @@ describe('digestMessage', () => {
         ],
         '2030-01-10',
       ),
-    ).toEqual({ title: '3 items expire soon', body: 'Tap to see the list.', url: '/' })
+    ).toEqual({ title: '3 items expire soon', body: 'Tap to see the list.' })
   })
 
   it('counts expired items apart, and leaves out a count that is zero', () => {
@@ -48,12 +45,7 @@ const digest = (user_id: string, channel: DueDigest['channel'] = 'push'): DueDig
   local_date: '2030-01-10',
   items: milk,
 })
-const target = (user_id: string, endpoint: string): PushTarget => ({
-  user_id,
-  endpoint,
-  p256dh: 'key',
-  auth: 'secret',
-})
+const target = (user_id: string, token: string): PushTarget => ({ user_id, token })
 
 function fakeDeps(
   digests: DueDigest[],
@@ -63,17 +55,17 @@ function fakeDeps(
   return {
     claimDueDigests: vi.fn(async () => digests),
     pushTargets: vi.fn(async (ids: string[]) => targets.filter((t) => ids.includes(t.user_id))),
-    sendPush: vi.fn(async (t: PushTarget) => (results[t.endpoint] ?? 'sent') as 'sent'),
+    sendPush: vi.fn(async (t: PushTarget) => (results[t.token] ?? 'sent') as 'sent'),
     removePushTargets: vi.fn(async () => {}),
     releaseDigest: vi.fn(async () => {}),
   } satisfies Deps
 }
 
 describe('runDigest', () => {
-  it('pushes each member’s digest to each of their browsers', async () => {
+  it('pushes each member’s digest to each of their phones', async () => {
     const deps = fakeDeps(
       [digest('ann'), digest('bo', 'both')],
-      [target('ann', 'https://a/1'), target('ann', 'https://a/2'), target('bo', 'https://b/1')],
+      [target('ann', 'a/1'), target('ann', 'a/2'), target('bo', 'b/1')],
     )
     expect(await runDigest(deps)).toEqual({
       members: 2,
@@ -81,60 +73,60 @@ describe('runDigest', () => {
       failed: 0,
       removed: 0,
       retrying: 0,
-      noBrowser: 0,
+      noPhone: 0,
       skipped: 0,
     })
     expect(deps.sendPush).toHaveBeenCalledWith(
-      target('bo', 'https://b/1'),
+      target('bo', 'b/1'),
       expect.objectContaining({ title: '1 item expires soon' }),
     )
   })
 
-  it('removes withdrawn browsers and retries a member none of whose browsers took it', async () => {
+  it('removes signed-off phones and retries a member none of whose phones took it', async () => {
     const deps = fakeDeps(
       [digest('ann'), digest('bo')],
       [
-        target('ann', 'https://a/gone'),
-        target('ann', 'https://a/down'),
-        target('bo', 'https://b/down'),
-        target('bo', 'https://b/1'),
+        target('ann', 'a/gone'),
+        target('ann', 'a/down'),
+        target('bo', 'b/down'),
+        target('bo', 'b/1'),
       ],
-      { 'https://a/gone': 'gone', 'https://a/down': 'failed', 'https://b/down': 'failed' },
+      { 'a/gone': 'gone', 'a/down': 'failed', 'b/down': 'failed' },
     )
     expect(await runDigest(deps)).toMatchObject({ sent: 1, failed: 2, removed: 1, retrying: 1 })
-    expect(deps.removePushTargets).toHaveBeenCalledWith(['https://a/gone'])
+    expect(deps.removePushTargets).toHaveBeenCalledWith(['a/gone'])
     expect(deps.releaseDigest).toHaveBeenCalledTimes(1)
     expect(deps.releaseDigest).toHaveBeenCalledWith(digest('ann'))
   })
 
-  it('counts a member with no browser signed up', async () => {
+  it('counts a member with no phone signed up', async () => {
     const deps = fakeDeps([digest('ann')], [])
-    expect(await runDigest(deps)).toMatchObject({ members: 1, sent: 0, noBrowser: 1, retrying: 0 })
+    expect(await runDigest(deps)).toMatchObject({ members: 1, sent: 0, noPhone: 1, retrying: 0 })
   })
 
-  it('removes withdrawn browsers even when handing a claim back fails', async () => {
+  it('removes signed-off phones even when handing a claim back fails', async () => {
     const deps = fakeDeps(
       [digest('ann'), digest('bo')],
-      [target('ann', 'https://a/down'), target('bo', 'https://b/gone')],
-      { 'https://a/down': 'failed', 'https://b/gone': 'gone' },
+      [target('ann', 'a/down'), target('bo', 'b/gone')],
+      { 'a/down': 'failed', 'b/gone': 'gone' },
     )
     deps.releaseDigest.mockRejectedValue(new Error('database down'))
     await expect(runDigest(deps)).rejects.toThrow('database down')
-    expect(deps.removePushTargets).toHaveBeenCalledWith(['https://b/gone'])
+    expect(deps.removePushTargets).toHaveBeenCalledWith(['b/gone'])
   })
 
-  it('hands claims back when removing withdrawn browsers fails', async () => {
+  it('hands claims back when removing signed-off phones fails', async () => {
     const deps = fakeDeps(
       [digest('ann'), digest('bo')],
-      [target('ann', 'https://a/down'), target('bo', 'https://b/gone')],
-      { 'https://a/down': 'failed', 'https://b/gone': 'gone' },
+      [target('ann', 'a/down'), target('bo', 'b/gone')],
+      { 'a/down': 'failed', 'b/gone': 'gone' },
     )
     deps.removePushTargets.mockRejectedValue(new Error('database down'))
     await expect(runDigest(deps)).rejects.toThrow('database down')
     expect(deps.releaseDigest).toHaveBeenCalledWith(digest('ann'))
   })
 
-  it('hands every claim back when the browsers can’t be looked up', async () => {
+  it('hands every claim back when the phones can’t be looked up', async () => {
     const deps = fakeDeps([digest('ann'), digest('cy', 'email')], [])
     deps.pushTargets.mockRejectedValue(new Error('timeout'))
     await expect(runDigest(deps)).rejects.toThrow('timeout')
@@ -143,42 +135,29 @@ describe('runDigest', () => {
   })
 
   it('counts a push that throws as failed', async () => {
-    const deps = fakeDeps([digest('ann')], [target('ann', 'https://a/1')])
+    const deps = fakeDeps([digest('ann')], [target('ann', 'a/1')])
     deps.sendPush.mockRejectedValue(new Error('boom'))
     expect(await runDigest(deps)).toMatchObject({ failed: 1, retrying: 1 })
   })
 
-  it('does not retry a message the push service refused', async () => {
-    const deps = fakeDeps([digest('ann')], [target('ann', 'https://a/1')], {
-      'https://a/1': 'rejected',
+  it('does not retry a message Apple refused', async () => {
+    const deps = fakeDeps([digest('ann')], [target('ann', 'a/1')], {
+      'a/1': 'rejected',
     })
     expect(await runDigest(deps)).toMatchObject({ failed: 1, retrying: 0 })
     expect(deps.releaseDigest).not.toHaveBeenCalled()
   })
 
-  it('sorts push service errors into gone, retry and refused', () => {
-    expect([404, 410, 429, 500, 503, 400, 403, 413].map(pushResultForStatus)).toEqual([
-      'gone',
-      'gone',
-      'failed',
-      'failed',
-      'failed',
-      'rejected',
-      'rejected',
-      'rejected',
-    ])
-  })
-
-  it('does not retry a member whose only browser was withdrawn', async () => {
-    const deps = fakeDeps([digest('ann')], [target('ann', 'https://a/gone')], {
-      'https://a/gone': 'gone',
+  it('does not retry a member whose only phone signed off', async () => {
+    const deps = fakeDeps([digest('ann')], [target('ann', 'a/gone')], {
+      'a/gone': 'gone',
     })
     expect(await runDigest(deps)).toMatchObject({ removed: 1, retrying: 0 })
     expect(deps.releaseDigest).not.toHaveBeenCalled()
   })
 
   it('skips email-only members and does nothing when no one is due', async () => {
-    const emailOnly = fakeDeps([digest('cy', 'email')], [target('cy', 'https://c/1')])
+    const emailOnly = fakeDeps([digest('cy', 'email')], [target('cy', 'c/1')])
     expect(await runDigest(emailOnly)).toMatchObject({ members: 1, sent: 0, skipped: 1 })
     expect(emailOnly.pushTargets).not.toHaveBeenCalled()
 
@@ -208,27 +187,5 @@ describe('handleDigest', () => {
   it('refuses other methods', async () => {
     const response = await handleDigest(new Request('https://x'), fakeDeps([], []))
     expect(response.status).toBe(405)
-  })
-})
-
-describe('vapidJwks', () => {
-  it('turns base64url VAPID keys into JWKs Web Crypto can sign with', async () => {
-    const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
-    const jwk = privateKey.export({ format: 'jwk' })
-    const raw = Buffer.concat([
-      Buffer.of(4),
-      Buffer.from(jwk.x!, 'base64url'),
-      Buffer.from(jwk.y!, 'base64url'),
-    ])
-    const keys = vapidJwks(raw.toString('base64url'), jwk.d!)
-    expect(keys.privateKey).toMatchObject({ x: jwk.x, y: jwk.y, d: jwk.d })
-    const algorithm = { name: 'ECDSA', namedCurve: 'P-256' }
-    await expect(
-      crypto.subtle.importKey('jwk', keys.privateKey, algorithm, false, ['sign']),
-    ).resolves.toBeDefined()
-  })
-
-  it('rejects keys of the wrong shape', () => {
-    expect(() => vapidJwks('', '')).toThrow('not a P-256 key')
   })
 })

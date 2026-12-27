@@ -15,7 +15,6 @@ function fakeClient(saved: DigestSettings | null = null): DigestClient {
   return {
     settings: vi.fn(async () => saved),
     save: vi.fn(async () => {}),
-    savePushSubscription: vi.fn(async () => {}),
     saveDeviceToken: vi.fn(async () => {}),
   }
 }
@@ -25,19 +24,18 @@ beforeEach(() => {
 })
 
 describe('DigestSettingsSection in the iOS app', () => {
-  it('saves the phone’s push token instead of a browser subscription', async () => {
+  it('saves the phone’s push token when the digest is turned on', async () => {
     const client = fakeClient()
-    render(<DigestSettingsSection client={client} support="ready" />)
+    render(<DigestSettingsSection client={client} />)
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Send me a daily digest' }))
     expect(client.saveDeviceToken).toHaveBeenCalledWith('device-token')
-    expect(client.savePushSubscription).not.toHaveBeenCalled()
     expect(client.save).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }))
   })
 
   it('shows the blocked message when the person says no', async () => {
     push.register.mockRejectedValueOnce(blocked)
     const client = fakeClient()
-    render(<DigestSettingsSection client={client} support="ready" />)
+    render(<DigestSettingsSection client={client} />)
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Send me a daily digest' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('blocked')
     expect(client.save).not.toHaveBeenCalled()
@@ -45,14 +43,14 @@ describe('DigestSettingsSection in the iOS app', () => {
 
   it('leaves the phone alone while the digest is off', async () => {
     const client = fakeClient({ ...on, enabled: false })
-    render(<DigestSettingsSection client={client} support="ready" />)
+    render(<DigestSettingsSection client={client} />)
     await screen.findByRole('checkbox', { name: 'Send me a daily digest' })
     expect(push.register).not.toHaveBeenCalled()
   })
 
   it('saves the phone by itself when the digest is already on, with no extra button', async () => {
     const client = fakeClient(on)
-    render(<DigestSettingsSection client={client} support="ready" />)
+    render(<DigestSettingsSection client={client} />)
     await waitFor(() => expect(client.saveDeviceToken).toHaveBeenCalledWith('device-token'))
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -61,7 +59,7 @@ describe('DigestSettingsSection in the iOS app', () => {
   it('says notifications are blocked while the digest is on, until they are allowed', async () => {
     push.register.mockRejectedValueOnce(blocked)
     const client = fakeClient(on)
-    render(<DigestSettingsSection client={client} support="ready" />)
+    render(<DigestSettingsSection client={client} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('blocked')
     expect(screen.getByRole('checkbox', { name: 'Send me a daily digest' })).toBeChecked()
     // Back from the phone's Settings, where they allowed notifications.
@@ -77,7 +75,7 @@ describe('DigestSettingsSection in the iOS app', () => {
     push.register.mockRejectedValueOnce(blocked)
     const client = fakeClient(on)
     vi.mocked(client.save).mockRejectedValue(new Error('Network down'))
-    render(<DigestSettingsSection client={client} support="ready" />)
+    render(<DigestSettingsSection client={client} />)
     await screen.findByText(/blocked/)
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Time' }), '18')
     expect(await screen.findByText(/Network down/)).toBeInTheDocument()

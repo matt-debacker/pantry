@@ -60,7 +60,6 @@ export const nativePlatform: Platform = {
   inviteLink: (code) => (publicUrl ? `${publicUrl}/join/${code}` : `${APP_SCHEME}://join/${code}`),
   launchPath: () => '/',
   resetLaunchPath: () => {},
-  isInstalled: () => true,
   // Google blocks sign-in inside an app's web view, so it opens in Safari's in-app browser.
   openAuthPage: (url) => Browser.open({ url }),
   askApple,

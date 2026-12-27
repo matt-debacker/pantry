@@ -28,7 +28,7 @@ The app owns the address scheme `shelftotable://`.
 
 ## Notifications
 
-Web push does not work in the iOS app, so the app registers with Apple's push service and the `expiry-digest` function sends to that token. The project already has the Push Notifications entitlement (`ios/App/App/App.entitlements`). In Xcode, check **Signing & Capabilities** shows **Push Notifications**. Set up the APNs key and secrets as described in `docs/supabase-setup.md` ("iPhone app notifications"). Push does not work in the simulator, so test on an iPhone.
+The app registers with Apple's push service and the `expiry-digest` function sends to that token. The project already has the Push Notifications entitlement (`ios/App/App/App.entitlements`). In Xcode, check **Signing & Capabilities** shows **Push Notifications**. Set up the APNs key and secrets as described in `docs/supabase-setup.md` ("iPhone app notifications"). Push does not work in the simulator, so test on an iPhone.
 
 ## Upload to TestFlight
 

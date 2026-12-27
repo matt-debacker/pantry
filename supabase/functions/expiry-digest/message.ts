@@ -5,11 +5,10 @@ export interface DigestItem {
   expiry_date: string
 }
 
-/** What the phone or browser shows. `url` is opened when the notification is tapped. */
+/** What the phone shows. */
 export interface DigestMessage {
   title: string
   body: string
-  url: string
 }
 
 const items = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`
@@ -29,5 +28,5 @@ export function digestMessage(digest: DigestItem[], localDate: string): DigestMe
       : soon === 0
         ? `${items(expired)} expired`
         : `${items(expired)} expired, ${soon} ${expireSoon}`
-  return { title, body: 'Tap to see the list.', url: '/' }
+  return { title, body: 'Tap to see the list.' }
 }
