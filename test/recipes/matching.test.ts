@@ -297,6 +297,20 @@ describe('expired meat and fish', () => {
     expect(checkRecipe(curry, stocked, units, [], today)[0].status).toBe('enough')
   })
 
+  it.each([
+    ['no amount', null, null],
+    ['a unit that does not convert', 2, 'cans'],
+  ])(
+    'warns beside a fresh batch with %s, as an entered amount comes off it first',
+    (_, n, unit) => {
+      const wanted = recipe(item('chicken', n, unit))
+      const stocked = [meat('Chicken', 500, '2026-12-28'), old]
+      const entered = { 0: { override: { amount: 100, unit: 'g' } } }
+      expect(planCook(wanted, stocked, units, [], {}, today)[0].expiredOn).toBe('2026-12-22')
+      expect(planCook(wanted, stocked, units, [], entered, today)[0].expiredOn).toBe('2026-12-22')
+    },
+  )
+
   it('leaves other expired food alone', () => {
     const soup = batch('Chicken', 500, 'g', '2026-12-22')
     expect(plan([soup]).expiredOn).toBeNull()

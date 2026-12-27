@@ -198,6 +198,8 @@ export function planCook(
     if (similar) flag = 'similar'
     else if (water && productId === null) flag = null
 
+    // Without an amount that converts, one can still be entered, and it comes off the soonest-expiring
+    // batch first. So an expired batch counts even beside a fresh one.
     let used = skipped ? [] : available.filter((b) => b.productId === productId && b.quantity > 0)
     // Set aside what this line takes, so later lines see the rest.
     if (result.amount !== null && result.unit !== null) {
@@ -280,6 +282,7 @@ export function checkRecipe(
   today: Date = new Date(),
 ): IngredientStock[] {
   const plan = (batches: StockedBatch[]) => planCook(recipe, batches, units, remembered, {}, today)
+  // Both plans have one line per ingredient, in the recipe's order.
   const withExpired = plan(stocked)
   return plan(cookableStock(stocked, today)).map((line, index) => {
     const stock = lineStock(line)
