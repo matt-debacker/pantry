@@ -22,6 +22,7 @@ function fakeClient(saved: DigestSettings | null = null): DigestClient {
     save: vi.fn(async () => {}),
     savePushSubscription: vi.fn(async () => {}),
     saveDeviceToken: vi.fn(async () => {}),
+    removeDeviceToken: vi.fn(async () => {}),
   }
 }
 

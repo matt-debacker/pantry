@@ -30,6 +30,8 @@ The app owns the address scheme `shelftotable://`.
 
 Web push does not work in the iOS app, so the app registers with Apple's push service and the `expiry-digest` function sends to that token. The project already has the Push Notifications entitlement (`ios/App/App/App.entitlements`). In Xcode, check **Signing & Capabilities** shows **Push Notifications**. Set up the APNs key and secrets as described in `docs/supabase-setup.md` ("iPhone app notifications"). Push does not work in the simulator, so test on an iPhone.
 
+Signing out deletes this phone's token from `device_tokens` and unregisters the phone from Apple's push service. Offline, or on a slow connection, the token can stay in the table, and unregistering is what should keep the digest off the phone. That part still needs checking on an iPhone (#185). The digest function deletes the token if Apple reports it as gone. Signing in again registers the phone if that account has the digest on.
+
 ## Upload to TestFlight
 
 1. In [App Store Connect](https://appstoreconnect.apple.com/apps), create the app once: **+ > New App**, platform iOS, bundle ID `com.mattdebacker.shelftotable`.
