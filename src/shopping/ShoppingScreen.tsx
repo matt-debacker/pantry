@@ -316,7 +316,7 @@ export function ShoppingScreen({
       </div>
 
       {sheet === 'recipes' && (
-        <Sheet label="Add from a recipe" onClose={closeSheet}>
+        <Sheet label="Add from a recipe" onClose={closeSheet} className="list-sheet">
           <h2>Add from a recipe</h2>
           <p className="hint">Adds what the recipe needs and the pantry doesn&apos;t have.</p>
           <ul className="sheet-options">
