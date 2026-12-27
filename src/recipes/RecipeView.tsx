@@ -283,7 +283,12 @@ export function RecipeView(props: Props) {
                 className="quiet danger-text"
                 aria-label={`Delete cook on ${formatDate(cook.cookedOn)}`}
                 onClick={() => {
-                  if (window.confirm('Delete this cook from the log?')) props.onRemoveCook(cook.id)
+                  if (
+                    window.confirm(
+                      'Delete this cook from the log? Its ingredients won’t be put back in the pantry.',
+                    )
+                  )
+                    props.onRemoveCook(cook.id)
                 }}
               >
                 Delete
