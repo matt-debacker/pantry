@@ -241,30 +241,23 @@ describe('SupabaseRecipeStore', () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
-  it('subscribes on its own channel to recipe, cook and shopping list changes', () => {
+  it('subscribes on its own channel, to the shopping list apart from the rest', () => {
     const channel = { on: vi.fn(), subscribe: vi.fn() }
     channel.on.mockReturnValue(channel)
     const client = { channel: vi.fn(() => channel), removeChannel: vi.fn() }
     const store = new SupabaseRecipeStore(client as unknown as SupabaseClient)
+    const tables = () => channel.on.mock.calls.map((call) => call[1].table)
 
     const stop = store.subscribe(() => {})
     store.subscribe(() => {})
     const [first, second] = client.channel.mock.calls.map((call: unknown[]) => call[0])
     expect(first).not.toBe(second)
-    expect(channel.on.mock.calls.map((call) => call[1].table)).toEqual([
-      'recipes',
-      'recipe_ingredients',
-      'cook_log',
-      'ingredient_matches',
-      'staples',
-      'shopping_list_items',
-      'recipes',
-      'recipe_ingredients',
-      'cook_log',
-      'ingredient_matches',
-      'staples',
-      'shopping_list_items',
-    ])
+    const rest = ['recipes', 'recipe_ingredients', 'cook_log', 'ingredient_matches', 'staples']
+    expect(tables()).toEqual([...rest, ...rest])
+
+    channel.on.mockClear()
+    store.subscribeShoppingList(() => {})
+    expect(tables()).toEqual(['shopping_list_items'])
     stop()
     expect(client.removeChannel).toHaveBeenCalledWith(channel)
   })
