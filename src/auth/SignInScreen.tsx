@@ -1,9 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import type { AuthClient } from './authClient'
+import { AppleButton } from './AppleButton'
+import { platform } from '../platform'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { errorText } from '../lib/errorText'
 
-/** Email link (with a typed-in code as backup) or Google. The code's length is a project setting, so 6 to 10 digits are accepted. */
+/**
+ * Apple (in the iOS app), and where the platform offers them, email link (with a typed-in code as
+ * backup) or Google. The code's length is a project setting, so 6 to 10 digits are accepted.
+ */
 export function SignInScreen({ auth }: { auth: AuthClient }) {
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
@@ -84,35 +89,47 @@ export function SignInScreen({ auth }: { auth: AuthClient }) {
     )
   }
 
+  const { signInWithApple } = auth
   return (
     <section className="auth">
       <h2>Sign in</h2>
-      <form className="item-form" onSubmit={sendLink}>
-        <label>
-          Email
-          <input
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <button type="submit" className="primary wide" disabled={busy}>
-          Email me a sign-in link
-        </button>
-      </form>
-      <p className="divider">or</p>
-      <button
-        type="button"
-        className="google wide"
-        disabled={busy}
-        onClick={() =>
-          void attempt(() => auth.signInWithGoogle(), 'Could not start Google sign-in')
-        }
-      >
-        Continue with Google
-      </button>
+      {signInWithApple && (
+        <AppleButton
+          disabled={busy}
+          onClick={() => void attempt(signInWithApple, 'Could not sign in with Apple')}
+        />
+      )}
+      {platform.offersEmailAndGoogle && (
+        <>
+          {signInWithApple && <p className="divider">or</p>}
+          <form className="item-form" onSubmit={sendLink}>
+            <label>
+              Email
+              <input
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <button type="submit" className="primary wide" disabled={busy}>
+              Email me a sign-in link
+            </button>
+          </form>
+          <p className="divider">or</p>
+          <button
+            type="button"
+            className="google wide"
+            disabled={busy}
+            onClick={() =>
+              void attempt(() => auth.signInWithGoogle(), 'Could not start Google sign-in')
+            }
+          >
+            Continue with Google
+          </button>
+        </>
+      )}
       <ErrorMessage>{error}</ErrorMessage>
     </section>
   )

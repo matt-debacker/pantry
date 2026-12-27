@@ -414,6 +414,20 @@ button.wide {
   width: 100%;
 }
 
+/* Apple's rules for a custom button: black, with the title at 43% of the height. */
+button.apple {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border-color: #000000;
+  background: #000000;
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 500;
+}
+
 .divider {
   margin: 0;
   text-align: center;

@@ -1,3 +1,13 @@
+/** What Apple's sign-in sheet hands back. */
+export interface AppleCredential {
+  /** Signed by Apple; Supabase checks it and signs the person in. */
+  identityToken: string
+  /** Proves the token was made for this sign-in. */
+  nonce: string
+  /** Only there the first time someone uses the app. */
+  fullName?: string
+}
+
 /**
  * The few things the app needs from the device it runs on. The web build uses
  * `webPlatform`; a native shell (see issue #16) supplies its own version, so
@@ -25,6 +35,10 @@ export interface Platform {
    * can't simply replace this one. Absent on the web, where the page is just navigated to.
    */
   openAuthPage?(url: string): Promise<void>
+  /** Opens Apple's own sign-in sheet; null when the person closes it. Absent on the web. */
+  askApple?(): Promise<AppleCredential | null>
+  /** Whether the sign-in screen offers email and Google. Off means Apple is the only way in. */
+  offersEmailAndGoogle: boolean
   /**
    * Calls back with each address that opens the app: the one it was launched with, then any
    * opened while it runs. The web never has any. Returns a function that stops listening.
