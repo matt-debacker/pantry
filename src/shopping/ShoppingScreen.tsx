@@ -15,6 +15,7 @@ import {
   type ShoppingLine,
 } from '@shelftotable/core/shopping/lines'
 import { ErrorMessage } from '../ui/ErrorMessage'
+import { ErrorToast } from '../ui/ErrorToast'
 
 /** How long a status message stays up. */
 const STATUS_MS = 5000
@@ -55,9 +56,14 @@ export function ShoppingScreen({
     if (loaded && request?.action === 'listItem') field.current?.focus()
   }, [loaded, request])
 
-  const error = <ErrorMessage>{recipes.error}</ErrorMessage>
   if (!loaded || !recipes.reference) {
-    return <LoadingOrRetry loading={recipes.loading} error={error} onRetry={recipes.retry} />
+    return (
+      <LoadingOrRetry
+        loading={recipes.loading}
+        error={<ErrorMessage>{recipes.error}</ErrorMessage>}
+        onRetry={recipes.retry}
+      />
+    )
   }
   const { units } = recipes.reference
   const recipeTitles = new Map(recipes.recipes.map((r) => [r.id, r.title]))
@@ -117,7 +123,11 @@ export function ShoppingScreen({
           type="button"
           className="line-text"
           aria-label={`Edit ${text}`}
-          onClick={() => setSheet({ edit: line.key })}
+          onClick={() => {
+            // The sheet shows its own failed save, not one from the list behind it.
+            recipes.clearError()
+            setSheet({ edit: line.key })
+          }}
         >
           <span className="line-name">{text}</span>
           {line.recipes.length > 0 && <span className="meta">For {line.recipes.join(', ')}</span>}
@@ -138,7 +148,7 @@ export function ShoppingScreen({
 
   return (
     <>
-      {error}
+      {!editing && <ErrorToast onDismiss={recipes.clearError}>{recipes.error}</ErrorToast>}
       <form className="add-line" onSubmit={add} aria-label="Add to the list">
         <input
           ref={field}
@@ -222,13 +232,17 @@ export function ShoppingScreen({
             line={editing}
             recipeTitles={recipeTitles}
             units={units}
+            saveError={recipes.error}
             onSave={async (edits) => {
               if (await recipes.editShoppingItems(edits)) closeSheet()
             }}
             onDelete={async () => {
               if (await recipes.removeShoppingItems(itemIds([editing]))) closeSheet()
             }}
-            onCancel={closeSheet}
+            onCancel={() => {
+              recipes.clearError()
+              closeSheet()
+            }}
           />
         </Sheet>
       )}

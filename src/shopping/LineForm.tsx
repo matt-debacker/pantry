@@ -14,6 +14,7 @@ export function LineForm({
   line,
   recipeTitles,
   units,
+  saveError,
   onSave,
   onDelete,
   onCancel,
@@ -22,6 +23,8 @@ export function LineForm({
   /** Recipe titles by id, to label each amount on a merged line. */
   recipeTitles: Map<string, string>
   units: Unit[]
+  /** Why the last save or delete failed. */
+  saveError: string | null
   onSave: (changes: ShoppingItemChange[]) => void | Promise<void>
   onDelete: () => void
   onCancel: () => void
@@ -85,7 +88,7 @@ export function LineForm({
         Unit
         <UnitSelect label="Unit" units={units} value={unit} onChange={setUnit} />
       </label>
-      <ErrorMessage>{error}</ErrorMessage>
+      <ErrorMessage>{error ?? saveError}</ErrorMessage>
       <div className="actions sheet-footer">
         <button type="submit" className="primary">
           Save changes
