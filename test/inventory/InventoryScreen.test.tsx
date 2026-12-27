@@ -889,26 +889,63 @@ describe('InventoryScreen pantry view', () => {
     expect(screen.getByRole('listitem', { name: 'Milk, 1 L' })).toBeInTheDocument()
   })
 
+  const openFilters = async (user: Awaited<ReturnType<typeof setup>>['user']) => {
+    await user.click(await screen.findByRole('button', { name: /^Filter/ }))
+    return within(screen.getByRole('dialog', { name: 'Filter and sort' }))
+  }
+
   it('counts products on the location tabs and lists categories for that location', async () => {
     const { user } = await setup([rice, milk, cheese, peas])
     expect(await screen.findByRole('button', { name: 'All 4' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Freezer 2' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /^Freezer/ }))
-    const chips = screen.getByRole('group', { name: 'Filter by category' })
-    expect(within(chips).getByRole('button', { name: 'Dairy' })).toBeInTheDocument()
-    expect(within(chips).getByRole('button', { name: 'Frozen' })).toBeInTheDocument()
-    expect(within(chips).queryByRole('button', { name: 'Dry goods' })).not.toBeInTheDocument()
+    let sheet = await openFilters(user)
+    const pills = within(sheet.getByRole('group', { name: 'Category' }))
+    expect(pills.getByRole('button', { name: 'Dairy' })).toBeInTheDocument()
+    expect(pills.getByRole('button', { name: 'Frozen' })).toBeInTheDocument()
+    expect(pills.queryByRole('button', { name: 'Dry goods' })).not.toBeInTheDocument()
+    await user.click(sheet.getByRole('button', { name: 'Done' }))
     // The pantry holds one category, so there is nothing to narrow.
     await user.click(screen.getByRole('button', { name: /^Pantry/ }))
-    expect(screen.queryByRole('group', { name: 'Filter by category' })).not.toBeInTheDocument()
+    sheet = await openFilters(user)
+    expect(sheet.queryByRole('group', { name: 'Category' })).not.toBeInTheDocument()
+    expect(sheet.getByRole('group', { name: 'Sort by' })).toBeInTheDocument()
   })
 
-  it('narrows to one category and offers to clear when nothing matches', async () => {
+  it('narrows to one category straight away and says so on the Filter button', async () => {
     const { user } = await setup([rice, milk, cheese])
-    await screen.findByRole('heading', { name: 'Rice' })
-    const chips = screen.getByRole('group', { name: 'Filter by category' })
-    await user.click(within(chips).getByRole('button', { name: 'Dairy' }))
+    let sheet = await openFilters(user)
+    expect(sheet.queryByRole('button', { name: 'Clear filter' })).not.toBeInTheDocument()
+    await user.click(sheet.getByRole('button', { name: 'Dairy' }))
     expect(screen.queryByRole('heading', { name: 'Rice' })).not.toBeInTheDocument()
+    await user.click(sheet.getByRole('button', { name: 'Done' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Filter, 1 on: Dairy' })).toHaveFocus()
+
+    sheet = await openFilters(user)
+    await user.click(sheet.getByRole('button', { name: 'Clear filter' }))
+    expect(screen.getByRole('heading', { name: 'Rice' })).toBeInTheDocument()
+    // The button that was tapped is gone, so focus stays in the sheet.
+    expect(sheet.getByRole('heading', { name: 'Filter and sort' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
+  })
+
+  it('still shows a category that is on when it is the only one in the location', async () => {
+    const { user } = await setup([rice, milk])
+    let sheet = await openFilters(user)
+    await user.click(sheet.getByRole('button', { name: 'Dairy' }))
+    await user.click(sheet.getByRole('button', { name: 'Done' }))
+    await user.click(screen.getByRole('button', { name: /^Fridge/ }))
+    sheet = await openFilters(user)
+    expect(sheet.getByRole('button', { name: 'Dairy' })).toHaveAttribute('aria-pressed', 'true')
+    expect(sheet.getByRole('button', { name: 'Clear filter' })).toBeInTheDocument()
+  })
+
+  it('offers to clear the filters when nothing matches', async () => {
+    const { user } = await setup([rice, milk, cheese])
+    const sheet = await openFilters(user)
+    await user.click(sheet.getByRole('button', { name: 'Dairy' }))
+    await user.click(sheet.getByRole('button', { name: 'Done' }))
     await user.type(screen.getByLabelText('Search items'), 'zzz')
     expect(screen.getByText('No items match.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Clear filters' }))
@@ -919,7 +956,8 @@ describe('InventoryScreen pantry view', () => {
   it('sorts by name and remembers the filters on this device', async () => {
     const { user } = await setup([rice, milk, cheese])
     await user.click(await screen.findByRole('button', { name: /^Freezer/ }))
-    await user.selectOptions(screen.getByLabelText('Sort by'), 'name')
+    let sheet = await openFilters(user)
+    await user.click(sheet.getByRole('radio', { name: 'Name' }))
     expect(JSON.parse(window.localStorage.getItem('pantry.inventoryFilters')!)).toEqual({
       location: 'freezer',
       category: 'all',
@@ -931,7 +969,10 @@ describe('InventoryScreen pantry view', () => {
       'aria-pressed',
       'true',
     )
-    expect(screen.getByLabelText('Sort by')).toHaveValue('name')
+    // Location and sort don't count as filters on the button.
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
+    sheet = await openFilters(user)
+    expect(sheet.getByRole('radio', { name: 'Name' })).toBeChecked()
   })
 
   it('shows a combined total for batches in convertible units', async () => {
