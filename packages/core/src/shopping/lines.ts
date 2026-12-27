@@ -34,6 +34,12 @@ export function notYetListed(items: ShoppingItemInput[], list: ShoppingItem[]) {
   return items.filter((item) => !listed.has(sameItemKey(item)))
 }
 
+/** The line to buy that already holds this item for the same recipe, which notYetListed goes by. */
+export function lineListing(item: ShoppingItemInput, lines: ShoppingLine[]) {
+  const key = sameItemKey(item)
+  return lines.find((line) => !line.bought && line.items.some((i) => sameItemKey(i) === key))
+}
+
 /** One-offs still to buy that are exactly these items, such as ones added before their recipe was saved. */
 export function matchingOneOffs(items: ShoppingItemInput[], list: ShoppingItem[]): ShoppingItem[] {
   const wanted = new Set(items.map((i) => `${sameItemKey({ ...i, recipeId: null })}|${i.amount}`))

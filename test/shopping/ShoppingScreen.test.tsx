@@ -71,6 +71,27 @@ describe('ShoppingScreen', () => {
     expect(await store.listShoppingList()).toHaveLength(1)
   })
 
+  it('reads a typed amount and unit', async () => {
+    const { store, user } = await setup()
+    await user.type(await screen.findByLabelText('Item to buy'), '2 lb apples{Enter}')
+    expect(await screen.findByRole('checkbox', { name: '2 lb apples' })).toBeInTheDocument()
+    expect(await store.listShoppingList()).toMatchObject([
+      { name: 'apples', amount: 2, unit: 'lb', recipeId: null },
+    ])
+  })
+
+  it('points to the line already listed when another amount is typed', async () => {
+    const { store, user } = await setup([{ name: 'apples', amount: 2, unit: 'lb', recipeId: null }])
+    const field = await screen.findByLabelText('Item to buy')
+    await user.type(field, '3 lb Apples{Enter}')
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Already on the list: 2 lb apples. Tap it to change the amount.',
+    )
+    await user.type(field, '2 lb apples{Enter}')
+    expect(await screen.findByText('2 lb apples is already on the list.')).toBeInTheDocument()
+    expect(await store.listShoppingList()).toHaveLength(1)
+  })
+
   const tab = (name: 'To buy' | 'Bought') =>
     screen.getByRole('tab', { name: new RegExp(`^${name}`) })
   const names = () => screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))

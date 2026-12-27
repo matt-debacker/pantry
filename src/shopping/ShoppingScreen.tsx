@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useHouseholdData } from '../household/useHouseholdData'
 import type { AddRequest } from '../nav/AddSheet'
 import { checkRecipe } from '@shelftotable/core/recipes/matching'
+import { parseTypedItem } from '@shelftotable/core/recipes/parseIngredient'
 import { missingItems } from '@shelftotable/core/recipes/stock'
 import type { Recipe } from '@shelftotable/core/recipes/types'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
@@ -11,6 +12,7 @@ import { PutAwaySheet } from './PutAwaySheet'
 import { StockLine } from './StockLine'
 import {
   addedText,
+  lineListing,
   lineText,
   shoppingLines,
   type ShoppingLine,
@@ -102,13 +104,19 @@ export function ShoppingScreen({
   const bought = lines.filter((line) => line.bought)
 
   async function add() {
-    const trimmed = name.trim()
     setAdding(true)
-    const item = { name: trimmed, amount: null, unit: null, recipeId: null }
+    const item = { ...parseTypedItem(name, units), recipeId: null }
     const added = await recipes.addToShoppingList([item])
     // The next item may have been typed while this one was saving.
     if (added !== null) setName((now) => (now === name ? '' : now))
-    if (added === 0) setStatus(`${trimmed} is already on the list.`)
+    if (added === 0) {
+      const listed = lineListing(item, lines)
+      setStatus(
+        listed && item.amount !== null && listed.amount !== item.amount
+          ? `Already on the list: ${lineText(listed, units)}. Tap it to change the amount.`
+          : `${lineText(item, units)} is already on the list.`,
+      )
+    }
     setAdding(false)
   }
 
@@ -255,7 +263,7 @@ export function ShoppingScreen({
             <AddLine
               inputRef={field}
               label="Item to buy"
-              placeholder="Add an item, like bread"
+              placeholder="Add an item, like 2 lb apples"
               value={name}
               onChange={setName}
               onAdd={() => void add()}
