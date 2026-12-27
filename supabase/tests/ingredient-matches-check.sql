@@ -136,7 +136,7 @@ do $$ begin
           and recipe_id = current_setting('check.cake')::uuid
           and cooked_on = '2026-12-01' and rating = 4 and notes = 'Lovely'
           and cooked_by = auth.uid() and household_id = current_household_id()) = 1,
-    'the cook is logged like logCook does';
+    'the cook is logged';
   assert (select count(*) from ingredient_matches where ingredient_key = 'plain flour'
           and product_id = pg_temp.pid('Flour')) = 1, 'the match is remembered, normalized';
 end $$;

@@ -104,7 +104,7 @@ describe('SupabaseRecipeStore', () => {
     ).rejects.toThrow('Recipe not found')
   })
 
-  it('logs a cook and lists cooks newest first', async () => {
+  it('lists cooks newest first', async () => {
     const cookRow = {
       id: 'c1',
       recipe_id: 'r1',
@@ -114,28 +114,16 @@ describe('SupabaseRecipeStore', () => {
       cooked_by: 'u1',
       created_at: '2026-12-01T10:00:00Z',
     }
-    const insert = query({ data: cookRow, error: null })
     const list = query({
       data: [cookRow, { ...cookRow, id: 'c2', cooked_on: '2026-12-03' }],
       error: null,
     })
-    const from = vi.fn().mockReturnValueOnce(insert).mockReturnValueOnce(list)
+    const from = vi.fn(() => list)
     const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
 
-    const cook = await store.logCook({
-      recipeId: 'r1',
-      cookedOn: '2026-12-01',
-      rating: 5,
-      notes: ' Fluffy ',
-    })
-    expect(insert.insert).toHaveBeenCalledWith({
-      recipe_id: 'r1',
-      cooked_on: '2026-12-01',
-      rating: 5,
-      notes: 'Fluffy',
-    })
-    expect(cook).toMatchObject({ id: 'c1', recipeId: 'r1', cookedBy: 'u1' })
-    expect((await store.listCooks()).map((c) => c.id)).toEqual(['c2', 'c1'])
+    const cooks = await store.listCooks()
+    expect(cooks.map((c) => c.id)).toEqual(['c2', 'c1'])
+    expect(cooks[1]).toMatchObject({ recipeId: 'r1', rating: 5, notes: 'Fluffy', cookedBy: 'u1' })
   })
 
   it('adds shopping list items with their recipe, and skips an empty list', async () => {
@@ -235,12 +223,12 @@ describe('SupabaseRecipeStore', () => {
   })
 
   it('refuses a bad cook before calling the database', async () => {
-    const from = vi.fn()
-    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+    const rpc = vi.fn()
+    const store = new SupabaseRecipeStore({ rpc } as unknown as SupabaseClient)
     await expect(
-      store.logCook({ recipeId: 'r1', cookedOn: '2026-12-01', rating: 9, notes: null }),
+      store.cookRecipe({ recipeId: 'r1', cookedOn: '2026-12-01', rating: 9, notes: null }, []),
     ).rejects.toThrow('1 to 5')
-    expect(from).not.toHaveBeenCalled()
+    expect(rpc).not.toHaveBeenCalled()
   })
 
   it('subscribes on its own channel to recipe, cook and shopping list changes', () => {

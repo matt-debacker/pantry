@@ -1,4 +1,5 @@
 import type { AiFailure, CallStats, Effort, GenerateStructured } from '../_shared/ai.ts'
+import { preflightReply, replier } from '../_shared/http.ts'
 import {
   suggestionsSchema,
   suggestRequestSchema,
@@ -25,12 +26,6 @@ export interface Deps {
   effort: Effort
 }
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-
 const STATUS: Record<SuggestError, number> = {
   invalid_request: 400,
   signed_out: 401,
@@ -44,12 +39,7 @@ const MAX_BODY_CHARS = 200_000
 /** The app gives up a little later than this, so it hears about a timeout. */
 const TIMEOUT_MS = 45_000
 
-function reply(body: SuggestResponse): Response {
-  return new Response(JSON.stringify(body), {
-    status: 'error' in body ? STATUS[body.error] : 200,
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
-  })
-}
+const reply = replier<SuggestResponse, SuggestError>(STATUS)
 
 function parseJson(text: string): unknown {
   try {
@@ -61,7 +51,7 @@ function parseJson(text: string): unknown {
 
 /** Handles POST SuggestRequest: asks Claude for new recipes, or says why it couldn't. */
 export async function handleSuggest(request: Request, deps: Deps): Promise<Response> {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
+  if (request.method === 'OPTIONS') return preflightReply()
   try {
     return reply(await suggest(request, deps))
   } catch (error) {

@@ -3,7 +3,7 @@ import type { AuthClient } from './authClient'
 import { AppleButton } from './AppleButton'
 import { platform } from '../platform'
 import { ErrorMessage } from '../ui/ErrorMessage'
-import { errorText } from '../lib/errorText'
+import { useAttempt } from '../ui/useAttempt'
 
 /**
  * Apple (in the iOS app), and where the platform offers them, email link (with a typed-in code as
@@ -13,22 +13,7 @@ export function SignInScreen({ auth }: { auth: AuthClient }) {
   const [email, setEmail] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [code, setCode] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function attempt(action: () => Promise<void>, fallback: string) {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      return true
-    } catch (err) {
-      setError(errorText(err, fallback))
-      return false
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { busy, error, setError, attempt } = useAttempt()
 
   async function sendLink(event: FormEvent) {
     event.preventDefault()
