@@ -108,10 +108,11 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
       run(() => store.checkShoppingItems(ids, checked)),
     removeShoppingItems: (ids: string[]) => run(() => store.removeShoppingItems(ids)),
     restoreShoppingItems: (items: ShoppingItem[]) =>
-      run(() => {
-        // A recipe deleted since leaves its lines as one-offs, as the database does.
-        const saved = new Set(state.recipes.map((r) => r.id))
-        return store.restoreShoppingItems(
+      run(async () => {
+        // A recipe deleted since leaves its lines as one-offs, as the database does. Asked afresh:
+        // Undo is offered by an earlier render, whose recipes may be out of date.
+        const saved = new Set((await store.listRecipes()).map((r) => r.id))
+        await store.restoreShoppingItems(
           items.map((item) =>
             item.recipeId && !saved.has(item.recipeId) ? { ...item, recipeId: null } : item,
           ),

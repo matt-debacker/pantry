@@ -89,6 +89,20 @@ describe('ShoppingScreen', () => {
     expect(after).toEqual(expect.arrayContaining(before))
   })
 
+  it('brings a line back as a one-off when its recipe was deleted before Undo', async () => {
+    const { store, recipe, user } = await setup([
+      { name: 'flour', amount: null, unit: null, recipeId: 'pancakes' },
+    ])
+    await user.click(await screen.findByRole('checkbox', { name: 'flour' }))
+    await user.click(await screen.findByRole('button', { name: 'Clear bought' }))
+    const undo = await screen.findByRole('button', { name: 'Undo' })
+    await store.removeRecipe(recipe.id)
+    await user.click(undo)
+
+    expect(await screen.findByRole('list', { name: 'Bought' })).toBeInTheDocument()
+    expect(await store.listShoppingList()).toMatchObject([{ name: 'flour', recipeId: null }])
+  })
+
   it('checks and removes a merged line as one', async () => {
     const { store, user } = await setup([
       { name: 'egg', amount: 2, unit: null, recipeId: 'pancakes' },
