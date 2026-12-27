@@ -105,6 +105,7 @@ export function InventoryScreen({
           <BatchForm
             reference={reference}
             products={products}
+            editedProduct={view.batch.product}
             initial={{
               name: view.batch.product.name,
               category: view.batch.product.category,

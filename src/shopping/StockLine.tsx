@@ -55,13 +55,7 @@ export function StockLine({
         lastUnits={inventory.lastUnits}
         scan={scan}
         fromList={{ name: line.name, quantity: line.amount, unit: line.unit }}
-        action={
-          !scan && (
-            <button type="button" className="scan-instead" onClick={() => setScanning(true)}>
-              Scan barcode instead
-            </button>
-          )
-        }
+        onScanInstead={scan ? undefined : () => setScanning(true)}
         onSubmit={async (form) => {
           if (!(await inventory.addStock(form))) return
           // Saved: close before taking the line off, so a failed removal can't lead to a second add.

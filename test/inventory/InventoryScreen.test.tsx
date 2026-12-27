@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
+import { holdNextCall } from '../holdCall'
 import { ScreenWithAdd } from './ScreenWithAdd'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import type { StockForm } from '../../src/inventory/useInventory'
@@ -666,8 +667,137 @@ describe('InventoryScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Oat milk' })).toBeInTheDocument()
     expect(await names(store)).toEqual(['Oat milk'])
     expect((await store.listBatches())[0].location).toBe('pantry')
-    // The batch moved to a new product; the old one is kept for other batches and history.
-    expect((await store.listProducts()).map((p) => p.name)).toEqual(['Milk', 'Oat milk'])
+    expect((await store.listProducts()).map((p) => p.name)).toEqual(['Oat milk'])
+  })
+
+  describe('changing the name in the edit form', () => {
+    async function editName(
+      user: ReturnType<typeof userEvent.setup>,
+      label: string,
+      newName: string,
+    ) {
+      const batch = await openBatch(user, label)
+      await user.click(within(batch).getByRole('button', { name: /^Edit/ }))
+      const form = within(screen.getByRole('form', { name: /^Edit/ }))
+      expect(form.queryByText(/Saving renames/)).not.toBeInTheDocument()
+      await user.clear(form.getByLabelText('Name'))
+      await user.type(form.getByLabelText('Name'), newName)
+      return form
+    }
+
+    it('renames the item, keeping its barcode, brand and every batch', async () => {
+      const { store, user } = await setup([
+        { ...milk, name: 'Carots' },
+        { ...milk, name: 'Carots', quantity: 3 },
+      ])
+      const [before] = await store.listProducts()
+      await store.updateProduct(before.id, { barcode: '96385074', brand: 'Farm' })
+      cleanup()
+      render(<ScreenWithAdd store={store} />)
+
+      const form = await editName(user, 'Carots, 1 L', 'Carrots')
+      expect(form.getByText('Saving renames “Carots” to “Carrots” everywhere.')).toBeInTheDocument()
+      await user.click(form.getByRole('button', { name: 'Save changes' }))
+
+      expect(await screen.findByRole('heading', { name: 'Carrots' })).toBeInTheDocument()
+      expect(await store.listProducts()).toEqual([
+        { ...before, name: 'Carrots', barcode: '96385074', brand: 'Farm' },
+      ])
+      expect(await names(store)).toEqual(['Carrots', 'Carrots'])
+    })
+
+    it('saves a change of capitals only', async () => {
+      const { store, user } = await setup([{ ...rice, name: 'Spinach' }])
+      const form = await editName(user, 'Spinach, 2 kg', 'SPINACH')
+      expect(
+        form.getByText('Saving renames “Spinach” to “SPINACH” everywhere.'),
+      ).toBeInTheDocument()
+      await user.click(form.getByRole('button', { name: 'Save changes' }))
+      expect(await screen.findByRole('heading', { name: 'SPINACH' })).toBeInTheDocument()
+      expect((await store.listProducts()).map((p) => p.name)).toEqual(['SPINACH'])
+    })
+
+    it("moves the stock when it's another item's name", async () => {
+      const { store, user } = await setup([rice, milk])
+      const form = await editName(user, 'Rice, 2 kg', 'milk')
+      expect(form.queryByText(/Saving renames/)).not.toBeInTheDocument()
+      await user.click(form.getByRole('button', { name: 'Save changes' }))
+      await screen.findAllByText('2 batches')
+      expect(await names(store)).toEqual(['Milk', 'Milk'])
+      expect((await store.listProducts()).map((p) => p.name)).toEqual(['Rice', 'Milk'])
+    })
+
+    it('gives the household its own item when the product is shared', async () => {
+      const { store, user } = await setup([rice])
+      const listAll = store.listProducts.bind(store)
+      store.listProducts = async () =>
+        (await listAll()).map((p) => (p.name === 'Rice' ? { ...p, householdId: null } : p))
+      cleanup()
+      render(<ScreenWithAdd store={store} />)
+
+      const form = await editName(user, 'Rice, 2 kg', 'Brown rice')
+      expect(form.queryByText(/Saving renames/)).not.toBeInTheDocument()
+      await user.click(form.getByRole('button', { name: 'Save changes' }))
+      expect(await screen.findByRole('heading', { name: 'Brown rice' })).toBeInTheDocument()
+      expect((await store.listProducts()).map((p) => p.name)).toEqual(['Rice', 'Brown rice'])
+    })
+
+    it('edits the right item when two share a name', async () => {
+      const { store, user } = await setup([milk])
+      const other = await store.addProduct({ name: 'Milk', category: 'beverages', brand: 'Oaty' })
+      const [batch] = await store.listBatches()
+      await store.updateBatch(batch.id, { productId: other.id })
+      cleanup()
+      render(<ScreenWithAdd store={store} />)
+
+      const form = await editName(user, 'Milk, 1 L', 'Milk')
+      expect(form.getByLabelText('Category')).toHaveValue('beverages')
+      await user.click(form.getByRole('button', { name: 'Save changes' }))
+      await screen.findByRole('heading', { name: 'Milk' })
+      expect((await store.listBatches())[0].productId).toBe(other.id)
+    })
+  })
+
+  it('adds an item once when Add item is tapped twice during a slow save', async () => {
+    const { store, user } = await setup([milk])
+    const { release } = holdNextCall(store, 'addBatch')
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
+    const form = within(screen.getByRole('form', { name: 'Add item' }))
+    await user.type(form.getByLabelText('Name'), 'Milk')
+    await user.dblClick(form.getByRole('button', { name: 'Add item' }))
+
+    const saving = form.getByRole('button', { name: 'Saving…' })
+    expect(saving).toBeDisabled()
+    expect(form.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await user.click(saving)
+    // Return in a field sends the form too.
+    await user.type(form.getByLabelText('Name'), '{Enter}')
+
+    release()
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(await names(store)).toEqual(['Milk', 'Milk'])
+  })
+
+  it('saves an edit once, and can try again with what was typed when it fails', async () => {
+    const { store, user } = await setup([milk])
+    const { calls, fail } = holdNextCall(store, 'updateBatch')
+    const batch = await openBatch(user, 'Milk, 1 L')
+    await user.click(within(batch).getByRole('button', { name: 'Edit' }))
+    const form = within(screen.getByRole('form', { name: 'Edit Milk' }))
+    await user.clear(form.getByLabelText('Quantity'))
+    await user.type(form.getByLabelText('Quantity'), '3')
+    await user.dblClick(form.getByRole('button', { name: 'Save changes' }))
+    expect(form.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+
+    fail(new Error('Network down'))
+    const save = await form.findByRole('button', { name: 'Save changes' })
+    expect(calls).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('Network down')
+    expect(form.getByLabelText('Quantity')).toHaveValue(3)
+
+    await user.click(save)
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect((await store.listBatches())[0].quantity).toBe(3)
   })
 
   it('deletes an item after confirming', async () => {

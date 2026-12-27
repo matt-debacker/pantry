@@ -34,13 +34,13 @@ const MAX_FAILED_READS = 20
 function cameraProblem(err: unknown): string {
   const name = err instanceof DOMException ? err.name : ''
   if (name === 'NotAllowedError' || name === 'SecurityError') {
-    return 'Camera access is blocked. Allow it in your browser settings, or type the barcode below.'
+    return 'Camera access is off. Turn it on in Settings > Privacy & Security > Camera, or type the barcode below.'
   }
   if (name === 'NotFoundError' || name === 'OverconstrainedError') {
     return 'No camera was found. Type the barcode below instead.'
   }
   if (name === 'NotSupportedError') {
-    return 'This browser can’t use the camera. Type the barcode below instead.'
+    return 'The camera isn’t available. Type the barcode below instead.'
   }
   return 'The camera could not start. Type the barcode below instead.'
 }
@@ -138,7 +138,7 @@ export function ScannerScreen({
           if (++failedReads === 1) console.warn('Barcode reader failed on a frame', err)
           if (failedReads >= MAX_FAILED_READS) {
             stop()
-            setProblem('The barcode reader isn’t working in this browser. Type the barcode below.')
+            setProblem('The barcode reader isn’t working. Type the barcode below.')
             return
           }
         }
