@@ -30,12 +30,15 @@ async function setup(item: ShoppingItemInput) {
   return { store, inventory, user: userEvent.setup() }
 }
 
-const show = (store: LocalRecipeStore, inventory: LocalInventoryStore) =>
+/** Renders the screen on its Bought tab. */
+async function show(store: LocalRecipeStore, inventory: LocalInventoryStore) {
   render(
     <HouseholdData store={inventory} recipeStore={store}>
       <ShoppingScreen />
     </HouseholdData>,
   )
+  await userEvent.click(await screen.findByRole('tab', { name: /^Bought/ }))
+}
 
 describe('Adding a bought line to the pantry', () => {
   it('fills the add form from the line and takes it off the list once saved', async () => {
@@ -45,7 +48,7 @@ describe('Adding a bought line to the pantry', () => {
       unit: null,
       recipeId: null,
     })
-    show(store, inventory)
+    await show(store, inventory)
     await user.click(await screen.findByRole('button', { name: 'Add 12 eggs to pantry' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     expect(within(form).getByLabelText('Name')).toHaveValue('eggs')
@@ -54,7 +57,7 @@ describe('Adding a bought line to the pantry', () => {
     expect(within(form).getByLabelText('Expiry date')).not.toHaveValue('')
 
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
-    expect(await screen.findByText(/The list is empty/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nothing bought yet/)).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     const [batch] = await inventory.listBatches()
     expect(batch).toMatchObject({ quantity: 12, unit: 'count' })
@@ -75,7 +78,7 @@ describe('Adding a bought line to the pantry', () => {
       location: 'fridge',
       expiryDate: null,
     })
-    show(store, inventory)
+    await show(store, inventory)
     await user.click(await screen.findByRole('button', { name: 'Add Milk to pantry' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     expect(within(form).getByLabelText('Quantity')).toHaveValue(1)
@@ -95,7 +98,7 @@ describe('Adding a bought line to the pantry', () => {
       unit: null,
       recipeId: null,
     })
-    show(store, inventory)
+    await show(store, inventory)
     await user.click(await screen.findByRole('button', { name: 'Add 4 yogurt to pantry' }))
     await user.click(screen.getByRole('button', { name: 'Scan barcode instead' }))
     await user.click(screen.getByRole('button', { name: 'Fake scan' }))
@@ -126,7 +129,7 @@ describe('Adding a bought line to the pantry', () => {
       location: 'fridge',
       expiryDate: null,
     })
-    show(store, inventory)
+    await show(store, inventory)
     await user.click(await screen.findByRole('button', { name: 'Add 2 L milk to pantry' }))
     await user.click(screen.getByRole('button', { name: 'Scan barcode instead' }))
     await user.click(screen.getByRole('button', { name: 'Fake scan' }))
@@ -144,7 +147,7 @@ describe('Adding a bought line to the pantry', () => {
       recipeId: null,
     })
     store.removeShoppingItems = () => Promise.reject(new Error('Offline'))
-    show(store, inventory)
+    await show(store, inventory)
     await user.click(await screen.findByRole('button', { name: 'Add jam to pantry' }))
     await user.click(screen.getByRole('button', { name: 'Add item' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
@@ -160,7 +163,7 @@ describe('Adding a bought line to the pantry', () => {
       recipeId: null,
     })
     const { release } = holdNextCall(inventory, 'addBatch')
-    show(store, inventory)
+    await show(store, inventory)
     await user.click(await screen.findByRole('button', { name: 'Add jam to pantry' }))
     await user.dblClick(screen.getByRole('button', { name: 'Add item' }))
     expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
@@ -168,7 +171,7 @@ describe('Adding a bought line to the pantry', () => {
     expect(screen.getByRole('button', { name: 'Scan barcode instead' })).toBeDisabled()
 
     release()
-    expect(await screen.findByText(/The list is empty/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nothing bought yet/)).toBeInTheDocument()
     expect(await inventory.listBatches()).toHaveLength(1)
   })
 
@@ -179,7 +182,7 @@ describe('Adding a bought line to the pantry', () => {
       unit: 'tbsp',
       recipeId: null,
     })
-    show(store, inventory)
+    await show(store, inventory)
     await user.click(await screen.findByRole('button', { name: 'Add 2 tbsp honey to pantry' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     expect(within(form).getByLabelText('Quantity')).toHaveValue(1)
@@ -194,7 +197,7 @@ describe('Adding a bought line to the pantry', () => {
       recipeId: null,
     })
     await store.addToShoppingList([{ name: 'tea', amount: null, unit: null, recipeId: null }])
-    show(store, inventory)
+    await show(store, inventory)
     expect(await screen.findByRole('button', { name: 'Add jam to pantry' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Add tea to pantry' })).not.toBeInTheDocument()
   })

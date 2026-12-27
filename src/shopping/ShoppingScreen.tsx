@@ -16,6 +16,8 @@ import {
 } from '@shelftotable/core/shopping/lines'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { ErrorToast } from '../ui/ErrorToast'
+import { Tabs } from '../ui/Tabs'
+import { tabPanelProps } from '../ui/tabPanelProps'
 import { useUndo } from '../ui/useUndo'
 
 /** How long a status message stays up. */
@@ -24,8 +26,8 @@ const STATUS_MS = 5000
 const itemIds = (lines: ShoppingLine[]) => lines.flatMap((line) => line.items.map((i) => i.id))
 
 /**
- * The household's shared shopping list: lines still to buy, then a Bought section. Changes from
- * other members arrive live through the recipe store's subscription.
+ * The household's shared shopping list, with a tab for the lines still to buy and one for those
+ * bought. Changes from other members arrive live through the recipe store's subscription.
  */
 export function ShoppingScreen({
   request,
@@ -39,6 +41,13 @@ export function ShoppingScreen({
   const [sheet, setSheet] = useState<{ edit: string } | { stock: string } | 'recipes' | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [tab, setTab] = useState<'buy' | 'bought'>('buy')
+  // A pick from the Add sheet is for the new item field, which is on the To buy tab.
+  const [handled, setHandled] = useState(request?.id)
+  if (request && request.id !== handled) {
+    setHandled(request.id)
+    setTab('buy')
+  }
   const field = useRef<HTMLInputElement>(null)
   const { offer: offerUndo, toast: undoToast } = useUndo()
   const lines = useMemo(
@@ -108,15 +117,36 @@ export function ShoppingScreen({
     if (added !== null) setStatus(addedText(added))
   }
 
-  async function clearBought() {
-    const cleared = bought.flatMap((line) => line.items)
-    const message =
-      bought.length === 1
-        ? `Removed ${lineText(bought[0], units)}.`
-        : `Removed ${bought.length} bought items.`
-    if (!(await recipes.removeShoppingItems(itemIds(bought)))) return
-    offerUndo(message, () => void recipes.restoreShoppingItems(cleared))
+  /** Ticks a line as bought, or back to buy. Either way it moves to the other tab. */
+  async function toggle(line: ShoppingLine) {
+    const ids = itemIds([line])
+    const checked = !line.bought
+    const saved = recipes.checkShoppingItems(ids, checked)
+    const text = lineText(line, units)
+    const withdraw = offerUndo(
+      checked ? `${text} marked as bought.` : `${text} moved back to To buy.`,
+      () => void recipes.checkShoppingItems(ids, !checked),
+    )
+    if (!(await saved)) withdraw()
   }
+
+  /** Removes lines, then offers to bring them back. `many` says what several of them were. */
+  async function remove(gone: ShoppingLine[], many = 'items') {
+    const items = gone.flatMap((line) => line.items)
+    const what = gone.length === 1 ? lineText(gone[0], units) : `${gone.length} ${many}`
+    if (!(await recipes.removeShoppingItems(itemIds(gone), { atOnce: true }))) return
+    offerUndo(`Removed ${what}.`, () => void recipes.restoreShoppingItems(items))
+  }
+
+  /** How many lines the tab holds, beside the button that clears them all. */
+  const listBar = (count: number, clear: string, onClear: () => void) => (
+    <div className="section-bar">
+      <span className="meta">{count === 1 ? '1 item' : `${count} items`}</span>
+      <button type="button" className="quiet" onClick={onClear}>
+        {clear}
+      </button>
+    </div>
+  )
 
   const row = (line: ShoppingLine) => {
     const text = lineText(line, units)
@@ -128,7 +158,7 @@ export function ShoppingScreen({
             type="checkbox"
             aria-label={text}
             checked={line.bought}
-            onChange={() => void recipes.checkShoppingItems(itemIds([line]), !line.bought)}
+            onChange={() => void toggle(line)}
           />
         </label>
         <button
@@ -144,7 +174,7 @@ export function ShoppingScreen({
           <span className="line-name">{text}</span>
           {line.recipes.length > 0 && <span className="meta">For {line.recipes.join(', ')}</span>}
         </button>
-        {line.bought && (
+        {line.bought ? (
           <button
             type="button"
             className="quiet"
@@ -152,6 +182,26 @@ export function ShoppingScreen({
             onClick={() => setSheet({ stock: line.key })}
           >
             Add to pantry
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="quiet remove-line"
+            aria-label={`Remove ${text} from the list`}
+            onClick={() => void remove([line])}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
         )}
       </li>
@@ -162,57 +212,68 @@ export function ShoppingScreen({
     <>
       {!editing && <ErrorToast onDismiss={recipes.clearError}>{recipes.error}</ErrorToast>}
       {!recipes.error && undoToast}
-      <form className="add-line" onSubmit={add} aria-label="Add to the list">
-        <input
-          ref={field}
-          aria-label="Item to buy"
-          placeholder="Add an item, like bread"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <button type="submit" className="primary" disabled={!name.trim() || adding}>
-          Add
-        </button>
-      </form>
-      <div className="toolbar">
-        <button
-          type="button"
-          disabled={recipes.recipes.length === 0 || stocked.loading}
-          onClick={() => setSheet('recipes')}
-        >
-          Add from a recipe
-        </button>
+      <Tabs
+        name="shopping"
+        label="Shopping list"
+        tabs={[
+          { id: 'buy', label: `To buy (${toBuy.length})` },
+          { id: 'bought', label: `Bought (${bought.length})` },
+        ]}
+        selected={tab}
+        onSelect={setTab}
+      />
+      <div {...tabPanelProps('shopping', tab)}>
+        {tab === 'buy' ? (
+          <>
+            <form className="add-line" onSubmit={add} aria-label="Add to the list">
+              <input
+                ref={field}
+                aria-label="Item to buy"
+                placeholder="Add an item, like bread"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <button type="submit" className="primary" disabled={!name.trim() || adding}>
+                Add
+              </button>
+            </form>
+            <div className="toolbar">
+              <button
+                type="button"
+                disabled={recipes.recipes.length === 0 || stocked.loading}
+                onClick={() => setSheet('recipes')}
+              >
+                Add from a recipe
+              </button>
+            </div>
+            {status && <p role="status">{status}</p>}
+
+            {toBuy.length === 0 ? (
+              <p className="hint">
+                {bought.length === 0
+                  ? 'The list is empty. Add an item above, or add a recipe’s missing ingredients from its page.'
+                  : 'Nothing left to buy. Add an item above, or add from a recipe.'}
+              </p>
+            ) : (
+              <>
+                {listBar(toBuy.length, 'Clear all', () => void remove(toBuy))}
+                <ul className="shopping-lines" aria-label="To buy">
+                  {toBuy.map(row)}
+                </ul>
+              </>
+            )}
+          </>
+        ) : bought.length === 0 ? (
+          <p className="hint">Nothing bought yet. Items you tick off under To buy show up here.</p>
+        ) : (
+          <>
+            {listBar(bought.length, 'Clear bought', () => void remove(bought, 'bought items'))}
+            <ul className="shopping-lines" aria-label="Bought">
+              {bought.map(row)}
+            </ul>
+          </>
+        )}
       </div>
-      {status && <p role="status">{status}</p>}
-
-      {lines.length === 0 && (
-        <p className="hint">
-          The list is empty. Add an item above, or add a recipe&apos;s missing ingredients from its
-          page.
-        </p>
-      )}
-      {toBuy.length > 0 && (
-        <ul className="shopping-lines" aria-label="To buy">
-          {toBuy.map(row)}
-        </ul>
-      )}
-      {toBuy.length === 0 && bought.length > 0 && <p className="hint">Everything is bought.</p>}
-
-      {bought.length > 0 && (
-        <section className="bought" aria-labelledby="bought-heading">
-          <div className="section-bar">
-            <h3 id="bought-heading" className="overline">
-              Bought
-            </h3>
-            <button type="button" className="quiet" onClick={() => void clearBought()}>
-              Clear bought
-            </button>
-          </div>
-          <ul className="shopping-lines" aria-label="Bought">
-            {bought.map(row)}
-          </ul>
-        </section>
-      )}
 
       {sheet === 'recipes' && (
         <Sheet label="Add from a recipe" onClose={closeSheet}>
