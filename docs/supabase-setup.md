@@ -151,6 +151,8 @@ Photos of imported recipes are kept in a private Storage bucket that only the re
 
    Each run answers with how many unused photos it found and deleted, such as `{"unused":0,"deleted":0}`.
 
+   The anon key is public, so anyone could start a run. That does no harm: the function takes no input, and it only ever deletes photos that are over an hour old and that no recipe uses.
+
 ### AI recipe suggestions (optional)
 
 The `suggest-recipes` function (`supabase/functions/suggest-recipes/`) asks Claude for new recipes that use what's in the pantry, expiring food first. The "What can I cook?" ranking of saved recipes works without it.

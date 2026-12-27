@@ -12,17 +12,18 @@ values ('recipe-photos', 'recipe-photos', false, 3145728, array['image/jpeg']);
 create policy "members read recipe photos" on storage.objects for select to authenticated
   using (
     bucket_id = 'recipe-photos'
-    and (storage.foldername(name))[1] = (select public.current_household_id())::text
+    and name ~ ('^' || (select public.current_household_id()) || '/[^/]+\.jpg$')
   );
 create policy "members add recipe photos" on storage.objects for insert to authenticated
   with check (
     bucket_id = 'recipe-photos'
-    and (storage.foldername(name))[1] = (select public.current_household_id())::text
+    and name ~ ('^' || (select public.current_household_id()) || '/[^/]+\.jpg$')
   );
 
 -- A recipe can only point into its own household's folder, so it can't keep another's photo.
+-- Nothing has set photo_path before now, so there are no older rows for this to reject.
 alter table public.recipes add constraint recipes_photo_path_check
-  check (photo_path is null or photo_path like household_id::text || '/%');
+  check (photo_path is null or photo_path ~ ('^' || household_id || '/[^/]+\.jpg$'));
 
 -- Photos no recipe uses. The app uploads a photo just before it saves the recipe, so new ones
 -- are left alone for an hour.

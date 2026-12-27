@@ -33,6 +33,14 @@ update recipes set photo_path = :'c1_home' || '/deleted.jpg' where id = :'delete
 select pg_temp.expect_no_rows($q$update storage.objects set name = 'x'$q$);
 select pg_temp.expect_no_rows($q$delete from storage.objects$q$);
 
+-- A photo sits right in the household's folder and is a .jpg, both stored and on the recipe.
+select pg_temp.expect_error(
+  format($q$insert into storage.objects (bucket_id, name) values ('recipe-photos', %L)$q$, :'c1_home' || bad),
+  'row-level security') from unnest(array['/deep/x.jpg', '/x.png', '/.jpg/']) bad;
+select pg_temp.expect_error(
+  format('update recipes set photo_path = %L where id = %L', :'c1_home' || '/../x.jpg', :'kept'),
+  'recipes_photo_path_check');
+
 -- C2 is in another household: no reading, adding to, or pointing at C1's photos.
 set request.jwt.claim.sub = 'c2c2c2c2-0000-0000-0000-0000000000c2';
 select id as c2_home from create_household('C2 home') \gset
