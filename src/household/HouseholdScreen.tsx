@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { Household } from '@shelftotable/core/household/householdClient'
 import { platform } from '../platform'
-import { inviteCodeFromText } from '../platform/deepLink'
 import { initials } from '@shelftotable/core/household/initials'
 import { onAppFocus } from './onAppFocus'
 import type {
@@ -14,12 +13,10 @@ import { ErrorToast } from '../ui/ErrorToast'
 import { useAttempt } from '../ui/useAttempt'
 import { errorText } from '../lib/errorText'
 
-const inviteLink = (code: string) => platform.inviteLink(code)
-
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
-/** The household's name, members, invite links, and leaving. */
+/** The household's name, members, invites, and leaving. */
 export function HouseholdScreen({
   household,
   userId,
@@ -47,7 +44,8 @@ export function HouseholdScreen({
   // Kept apart, so a reload that works doesn't hide that the last change failed.
   const [loadError, setLoadError] = useState<string | null>(null)
   const { busy, error, setError, attempt } = useAttempt()
-  const [link, setLink] = useState<string | null>(null)
+  // The invite code being shown, or null when none is.
+  const [code, setCode] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [email, setEmail] = useState('')
   // Until members load, we can't tell whether leaving would delete the household.
@@ -64,10 +62,8 @@ export function HouseholdScreen({
         if (!active) return
         setMembers(m)
         setInvites(i)
-        // Drop a shown link once its invite is cancelled, used or expired.
-        setLink((shown) =>
-          shown && i.some((invite) => inviteLink(invite.code) === shown) ? shown : null,
-        )
+        // Drop a shown code once its invite is cancelled, used or expired.
+        setCode((shown) => (i.some((invite) => invite.code === shown) ? shown : null))
         setLoaded(true)
         setLoadError(null)
       },
@@ -87,35 +83,39 @@ export function HouseholdScreen({
     }
   }, [client, household.id, load])
 
+  async function copy(code: string) {
+    try {
+      await navigator.clipboard.writeText(code)
+      setNotice('Code copied')
+    } catch {
+      setNotice("Couldn't copy the code. Press and hold it above to copy it yourself.")
+    }
+  }
+
   // Called straight from a tap: some browsers (iOS Safari) refuse the share sheet
-  // after a network wait, so creating a link and sharing it are separate taps.
-  async function share(url: string) {
-    setLink(url)
+  // after a network wait, so creating an invite and sharing it are separate taps.
+  async function share(code: string) {
+    setCode(code)
     setNotice(null)
     if (navigator.share) {
       try {
-        const code = inviteCodeFromText(url)
-        const text =
-          `Join ${household.name} on Shelf To Table to share our pantry, fridge and freezer.` +
-          (code ? `\nInvite code: ${code}` : '')
-        await navigator.share({ title: `Join ${household.name}`, text, url })
+        await navigator.share({
+          title: `Join ${household.name}`,
+          text: `Join ${household.name} on Shelf To Table to share our pantry, fridge and freezer.\nInvite code: ${code}`,
+          url: platform.inviteLink(code),
+        })
         return
       } catch (err) {
         if ((err as { name?: string } | null)?.name === 'AbortError') return
       }
     }
-    try {
-      await navigator.clipboard.writeText(url)
-      setNotice('Link copied')
-    } catch {
-      setNotice('Copy the link below to share it')
-    }
+    await copy(code)
   }
 
   async function createInvite() {
     await attempt(async () => {
       const invite = await client.createInvite(household.id)
-      setLink(inviteLink(invite.code))
+      setCode(invite.code)
       setNotice(null)
       load()
     }, 'Could not create an invite')
@@ -128,16 +128,16 @@ export function HouseholdScreen({
     await attempt(async () => {
       const invite = await client.inviteByEmail(household.id, address)
       setEmail('')
-      setLink(inviteLink(invite.code))
+      setCode(invite.code)
       setNotice(
-        `Invited ${address}. They'll get a notification if they already use Shelf To Table with that email. If not, share the link above.`,
+        `Invited ${address}. They'll get a notification if they already use Shelf To Table with that email. If not, share the code above.`,
       )
       load()
     }, 'Could not send the invite')
   }
 
   async function cancelInvite(id: string) {
-    if (!window.confirm('Cancel this invite? Its link will stop working.')) return
+    if (!window.confirm('Cancel this invite? Its code will stop working.')) return
     if (await attempt(() => client.cancelInvite(id), 'Could not cancel the invite')) load()
   }
 
@@ -253,14 +253,24 @@ export function HouseholdScreen({
         disabled={busy}
         onClick={() => void createInvite()}
       >
-        Create invite link
+        Create invite code
       </button>
-      {link && (
+      {code && (
         <div className="invite-panel">
-          <p className="invite-link">{link}</p>
-          <button type="button" onClick={() => void share(link)}>
-            Share link
-          </button>
+          <h4>Invite code</h4>
+          <p className="invite-code">{code}</p>
+          <p className="hint">
+            To join, they sign in to Shelf To Table and enter this code under “Have an invite?”.
+            They&apos;ll see that if they aren&apos;t in a household yet.
+          </p>
+          <div className="actions">
+            <button type="button" className="primary" onClick={() => void copy(code)}>
+              Copy code
+            </button>
+            <button type="button" onClick={() => void share(code)}>
+              Share
+            </button>
+          </div>
         </div>
       )}
       {notice && (
@@ -276,11 +286,7 @@ export function HouseholdScreen({
               From {nameOf(invite.createdBy)}, expires {shortDate(invite.expiresAt)}
             </span>
             <div className="actions">
-              <button
-                type="button"
-                className="quiet"
-                onClick={() => void share(inviteLink(invite.code))}
-              >
+              <button type="button" className="quiet" onClick={() => void share(invite.code)}>
                 Share again
               </button>
               <button
