@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { describeExpiry, expiryStatus, shortExpiry } from '@shelftotable/core/inventory/dates'
 import { Icon } from '../ui/icons'
+import { SearchBox } from '../ui/SearchBox'
 import { LOCATION_ICONS } from './locationIcons'
 import { BatchRow } from './BatchRow'
 import { FilterButton } from './FilterSheet'
@@ -100,16 +101,7 @@ export function BatchList({
   return (
     <section aria-label="Inventory">
       <div className="search-row">
-        <div className="search">
-          <Icon name="search" size={20} />
-          <input
-            type="search"
-            placeholder="Search items"
-            aria-label="Search items"
-            value={query}
-            onChange={(e) => onQuery(e.target.value)}
-          />
-        </div>
+        <SearchBox label="Search items" value={query} onChange={onQuery} />
         <FilterButton
           categories={categories}
           labelOf={labelOf}

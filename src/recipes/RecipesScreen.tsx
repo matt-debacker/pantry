@@ -12,6 +12,7 @@ import { NewIdeas } from './NewIdeas'
 import { RecipeForm, type UnsavedRecipe } from './RecipeForm'
 import { RecipeView } from './RecipeView'
 import { WhatToCook } from './WhatToCook'
+import { searchRecipes } from '@shelftotable/core/recipes/search'
 import { rankRecipes } from '@shelftotable/core/recipes/rank'
 import { checkRecipe } from '@shelftotable/core/recipes/matching'
 import type { Unit } from '@shelftotable/core/inventory/types'
@@ -20,6 +21,7 @@ import type { RecipeIdeas } from './useRecipeIdeas'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { ErrorToast } from '../ui/ErrorToast'
+import { SearchBox } from '../ui/SearchBox'
 import { Tabs } from '../ui/Tabs'
 import { tabPanelProps } from '../ui/tabPanelProps'
 
@@ -40,6 +42,8 @@ export function RecipesScreen({
   onUnsaved,
   onRecipeOpen,
   listTaps,
+  search,
+  onSearch,
 }: {
   /** A pick from the Add sheet: open the new recipe form or the link import. */
   request?: AddRequest | null
@@ -57,6 +61,9 @@ export function RecipesScreen({
   onRecipeOpen?: (open: boolean) => void
   /** Goes up each time the person asks for the full list, which closes a recipe being read. */
   listTaps?: number
+  /** What is typed in the search box, held by the app so it outlasts a look at another tab. */
+  search: string
+  onSearch: (search: string) => void
 }) {
   const { recipes, inventory: stocked } = useHouseholdData()
   const [view, setView] = useState<View>(() => viewFor(request) ?? { name: 'list' })
@@ -179,6 +186,8 @@ export function RecipesScreen({
         onSubmit={async (input) => {
           const saved = await recipes.saveRecipe(editing?.id ?? null, input, idea?.toBuy)
           if (saved && idea) ideas.remove(idea.id)
+          // An old search could hide the new recipe from the list.
+          if (saved && !editing) onSearch('')
           if (saved) setView({ name: 'show', id: saved.id })
         }}
         onCancel={() => {
@@ -233,6 +242,8 @@ export function RecipesScreen({
     )
   }
 
+  const found = searchRecipes(recipes.recipes, search)
+
   return (
     <>
       {errorToast}
@@ -255,37 +266,56 @@ export function RecipesScreen({
         {suggesting && canSuggest ? (
           suggestions()
         ) : (
-          <ul className="recipes">
-            {recipes.recipes.map((recipe) => {
-              const summary = stocked.loading
-                ? null
-                : stockSummary(
-                    checkRecipe(recipe, stocked.batches, units, recipes.matches, recipes.staples),
-                  )
-              return (
-                <li key={recipe.id}>
-                  <button
-                    type="button"
-                    className="recipe-card"
-                    onClick={() => setView({ name: 'show', id: recipe.id })}
-                  >
-                    <span className={`monogram tint-${tintFor(recipe.id)}`} aria-hidden="true">
-                      {monogram(recipe.title)}
-                    </span>
-                    <span className="recipe-text">
-                      <span className="recipe-title">{recipe.title}</span>
-                      {summary && (
-                        <span className={`stock-line tone-${summary.tone}`}>{summary.text}</span>
-                      )}
-                      <span className="meta">
-                        {cookSummary(cooksByRecipe.get(recipe.id) ?? [])}
+          <>
+            {recipes.recipes.length > 0 && (
+              <div className="search-row">
+                <SearchBox
+                  label="Search recipes or ingredients"
+                  value={search}
+                  onChange={onSearch}
+                />
+              </div>
+            )}
+            {recipes.recipes.length > 0 && found.length === 0 && (
+              <div className="empty">
+                <p role="status">No recipes match.</p>
+                <button type="button" onClick={() => onSearch('')}>
+                  Clear search
+                </button>
+              </div>
+            )}
+            <ul className="recipes">
+              {found.map((recipe) => {
+                const summary = stocked.loading
+                  ? null
+                  : stockSummary(
+                      checkRecipe(recipe, stocked.batches, units, recipes.matches, recipes.staples),
+                    )
+                return (
+                  <li key={recipe.id}>
+                    <button
+                      type="button"
+                      className="recipe-card"
+                      onClick={() => setView({ name: 'show', id: recipe.id })}
+                    >
+                      <span className={`monogram tint-${tintFor(recipe.id)}`} aria-hidden="true">
+                        {monogram(recipe.title)}
                       </span>
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
+                      <span className="recipe-text">
+                        <span className="recipe-title">{recipe.title}</span>
+                        {summary && (
+                          <span className={`stock-line tone-${summary.tone}`}>{summary.text}</span>
+                        )}
+                        <span className="meta">
+                          {cookSummary(cooksByRecipe.get(recipe.id) ?? [])}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
         )}
       </div>
     </>

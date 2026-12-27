@@ -254,6 +254,53 @@ describe('RecipesScreen', () => {
     ])
   })
 
+  it('searches the list by title and ingredient, and clears a search with no results', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    const bread = { name: 'bread', amount: null, unit: null, note: null }
+    await store.saveRecipe(null, { title: 'Toast', steps: [], ingredients: [bread] })
+    await store.saveRecipe(null, { title: 'Soup', steps: [], ingredients: [] })
+    render(<ScreenWithAdd store={store} inventory={inventory} />)
+    const user = userEvent.setup()
+    const box = await screen.findByRole('searchbox', { name: 'Search recipes or ingredients' })
+    const card = (name: RegExp) => screen.queryByRole('button', { name })
+
+    await user.type(box, 'bread')
+    expect(card(/Toast/)).toBeInTheDocument()
+    expect(card(/Soup/)).not.toBeInTheDocument()
+
+    await user.clear(box)
+    await user.type(box, 'curry')
+    expect(screen.getByRole('status')).toHaveTextContent('No recipes match.')
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(box).toHaveValue('')
+    expect(card(/Toast/)).toBeInTheDocument()
+    expect(card(/Soup/)).toBeInTheDocument()
+  })
+
+  it('clears the search when a new recipe is saved, so the list shows it', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    await store.saveRecipe(null, { title: 'Toast', steps: [], ingredients: [] })
+    render(<ScreenWithAdd store={store} inventory={inventory} />)
+    const user = userEvent.setup()
+    await user.type(await screen.findByRole('searchbox'), 'toast')
+    await user.click(screen.getByRole('button', { name: 'New recipe' }))
+    await user.type(screen.getByLabelText('Title'), 'Soup')
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+    await user.click(await screen.findByRole('button', { name: 'Back to recipes' }))
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.getByRole('button', { name: /Soup/ })).toBeInTheDocument()
+  })
+
+  it('has no search box without recipes', async () => {
+    setup()
+    await screen.findByText(/No recipes yet/)
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  })
+
   it('shows how much of each recipe is in stock on its card', async () => {
     window.localStorage.clear()
     const store = new LocalRecipeStore(window.localStorage, 'test')
