@@ -44,6 +44,7 @@ vi.mock('@shelftotable/core/household/householdSettingsClient', () => ({
     members: vi.fn(async () => [{ userId: 'u1', displayName: 'Alex' }]),
     invites: vi.fn(async () => []),
     createInvite: vi.fn(),
+    inviteByEmail: vi.fn(),
     cancelInvite: vi.fn(),
     rename: vi.fn(async () => {}),
     leave,

@@ -12,7 +12,13 @@ function query(result: { data: unknown; error: unknown }) {
   return builder as Record<string, ReturnType<typeof vi.fn>>
 }
 
-const invite = { id: 'i1', code: 'abc', createdBy: 'u1', expiresAt: '2030-01-08T00:00:00Z' }
+const invite = {
+  id: 'i1',
+  code: 'abc',
+  createdBy: 'u1',
+  invitedEmail: null,
+  expiresAt: '2030-01-08T00:00:00Z',
+}
 
 describe('supabaseHouseholdSettingsClient', () => {
   it('lists members in join order with their profile names', async () => {
@@ -77,6 +83,34 @@ describe('supabaseHouseholdSettingsClient', () => {
     expect(rpc).toHaveBeenCalledWith('create_invite', { target_household: 'h1' })
     expect(rpc).toHaveBeenCalledWith('cancel_invite', { invite_id: 'i1' })
     expect(rpc).toHaveBeenCalledWith('leave_household', { target_household: 'h1' })
+  })
+
+  it('invites by email, then asks for the push without waiting for it', async () => {
+    const rpc = vi.fn(() =>
+      query({ data: { ...invite, invitedEmail: 'fay@example.com' }, error: null }),
+    )
+    const invoke = vi.fn(async () => Promise.reject(new Error('Offline')))
+    const client = { rpc, functions: { invoke } } as unknown as SupabaseClient
+    const sent = await supabaseHouseholdSettingsClient(client).inviteByEmail(
+      'h1',
+      ' fay@example.com ',
+    )
+    expect(sent.invitedEmail).toBe('fay@example.com')
+    expect(rpc).toHaveBeenCalledWith('invite_by_email', {
+      target_household: 'h1',
+      email: 'fay@example.com',
+    })
+    expect(invoke).toHaveBeenCalledWith('send-notifications')
+  })
+
+  it("doesn't ask for a push when the invite is refused", async () => {
+    const rpc = vi.fn(() => query({ data: null, error: { message: 'Already in' } }))
+    const invoke = vi.fn()
+    const client = { rpc, functions: { invoke } } as unknown as SupabaseClient
+    await expect(
+      supabaseHouseholdSettingsClient(client).inviteByEmail('h1', 'fay@example.com'),
+    ).rejects.toThrow('Already in')
+    expect(invoke).not.toHaveBeenCalled()
   })
 
   it('throws database errors as Errors', async () => {
