@@ -40,7 +40,7 @@ describe('HouseholdData', () => {
     await goTo(user, 'Shopping')
     await goTo(user, 'Pantry')
     await goTo(user, 'Recipes')
-    expect(await screen.findByRole('button', { name: /Chili/ })).toBeInTheDocument()
+    expect(await screen.findByRole('article', { name: 'Chili' })).toBeInTheDocument()
 
     expect(stockLoads).toHaveBeenCalledTimes(1)
     expect(recipeLoads).toHaveBeenCalledTimes(1)
