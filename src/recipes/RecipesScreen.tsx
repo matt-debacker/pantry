@@ -121,6 +121,7 @@ export function RecipesScreen({
           onEdit={() => openForm({ name: 'edit', recipe })}
           matches={recipes.matches}
           staples={recipes.staples}
+          shoppingList={recipes.shoppingList}
           onCook={recipes.cookRecipe}
           onRemoveCook={(id) => void recipes.removeCook(id)}
           onAddToList={recipes.addToShoppingList}

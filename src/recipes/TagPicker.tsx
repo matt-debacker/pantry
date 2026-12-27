@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { MAX_STYLE_LENGTH } from '@shelftotable/core/recipes/suggestClient'
 import { Sheet } from '../ui/Sheet'
 import { Icon } from '../ui/icons'
@@ -28,6 +28,7 @@ export function TagPicker({ ideas }: { ideas: RecipeIdeas }) {
 function TagSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => void }) {
   const { styles, ownTags } = ideas
   const [text, setText] = useState('')
+  const input = useRef<HTMLInputElement>(null)
 
   function add() {
     const tag = text.trim()
@@ -42,6 +43,8 @@ function TagSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => void 
   function submit(event: FormEvent) {
     event.preventDefault()
     add()
+    // Ready for the next tag, with the keyboard still open.
+    input.current?.focus()
   }
 
   const pill = (tag: string) => (
@@ -80,13 +83,19 @@ function TagSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => void 
       {ownTags.length < MAX_OWN_TAGS ? (
         <form className="add-line" onSubmit={submit}>
           <input
+            ref={input}
             aria-label="Your own tag"
             placeholder="Such as quick or Thai"
             maxLength={MAX_STYLE_LENGTH}
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
-          <button type="submit" disabled={!text.trim()}>
+          <button
+            type="submit"
+            disabled={!text.trim()}
+            // A tap would take focus from the input, which closes the keyboard.
+            onMouseDown={(event) => event.preventDefault()}
+          >
             Add
           </button>
         </form>

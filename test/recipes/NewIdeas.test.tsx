@@ -119,6 +119,18 @@ describe('New recipe ideas', () => {
     expect(suggest.suggest).toHaveBeenLastCalledWith(expect.objectContaining({ styles: ['Quick'] }))
   })
 
+  it('keeps the input focused after adding a tag, so the keyboard stays open', async () => {
+    const { user } = await open()
+    await openTags(user)
+    const box = screen.getByRole('textbox', { name: 'Your own tag' })
+    await user.type(box, 'Thai')
+    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(box).toHaveFocus()
+    await user.type(box, 'Soup{Enter}')
+    expect(box).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Soup' })).toBeInTheDocument()
+  })
+
   it('keeps a tag that was typed but not added when the sheet is done', async () => {
     const { user } = await open()
     await openTags(user)

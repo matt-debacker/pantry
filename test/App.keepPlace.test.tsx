@@ -41,13 +41,23 @@ describe('Switching tabs', () => {
   it('goes back to the recipe that was open, as it was left', async () => {
     const { user, goTo, openToast } = await open()
     await openToast()
-    await user.click(screen.getByRole('button', { name: 'Add missing to shopping list' }))
-    expect(await screen.findByRole('button', { name: 'Added to shopping list' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Add missing to list' }))
+    expect(await screen.findByRole('button', { name: 'On the shopping list' })).toBeDisabled()
     await goTo('Shopping')
     expect(toast()).not.toBeInTheDocument()
     await goTo('Recipes')
     expect(toast()).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Added to shopping list' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'On the shopping list' })).toBeDisabled()
+  })
+
+  it('still says the missing items are on the list after leaving the recipe', async () => {
+    const { user, openToast } = await open()
+    await openToast()
+    await user.click(screen.getByRole('button', { name: 'Add missing to list' }))
+    await screen.findByRole('button', { name: 'On the shopping list' })
+    await user.click(screen.getByRole('button', { name: 'Back to recipes' }))
+    await openToast()
+    expect(screen.getByRole('button', { name: 'On the shopping list' })).toBeDisabled()
   })
 
   it('goes back to a recipe open for editing', async () => {
