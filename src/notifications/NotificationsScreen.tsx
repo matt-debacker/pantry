@@ -1,12 +1,16 @@
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   daysUntil,
   expiryStatus,
   shortExpiry,
+  toISODate,
   toLocalDate,
 } from '@shelftotable/core/inventory/dates'
 import { formatAmount } from '@shelftotable/core/inventory/reference'
 import { LOCATION_LABELS, type Unit } from '@shelftotable/core/inventory/types'
 import type { AppNotification } from '@shelftotable/core/notifications/notificationsClient'
+import { errorText } from '../lib/errorText'
+import { platform } from '../platform'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { Icon } from '../ui/icons'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
@@ -44,47 +48,85 @@ export function NotificationsScreen({
   notifications,
   units,
   error,
-  onRetry,
-  onClose,
+  reload,
+  close,
+  decline,
+  onViewInvite,
+  onTurnOnPush,
 }: {
   /** Null until they load. */
   notifications: AppNotification[] | null
   units: Unit[]
   error: string | null
-  onRetry: () => void
-  onClose: () => void
+  reload: () => void
+  close: () => void
+  decline: (id: string) => Promise<void>
+  /** Opens the page where the member joins the invite's household. */
+  onViewInvite: (code: string) => void
+  /** Lets this phone show notifications. */
+  onTurnOnPush?: () => Promise<void>
 }) {
+  const newestDigest = notifications?.find((n) => n.kind === 'expiry_digest')
   return (
     <Sheet
       label="Notifications"
-      onClose={onClose}
+      onClose={close}
       closeOn="escape"
       className="notifications-sheet"
       handle={false}
     >
       <header className="notifications-header">
         <h2>Notifications</h2>
-        <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+        <button type="button" className="icon-button" aria-label="Close" onClick={close}>
           <Icon name="cross" />
         </button>
       </header>
+      {onTurnOnPush && <PushOffer onTurnOn={onTurnOnPush} />}
       {/* The list below may then be missing what was just announced. */}
       {notifications && error && <ErrorMessage>{error}</ErrorMessage>}
       {!notifications ? (
         <LoadingOrRetry
           loading={!error}
           error={<ErrorMessage>{error}</ErrorMessage>}
-          onRetry={onRetry}
+          onRetry={reload}
         />
       ) : notifications.length === 0 ? (
         <p className="empty">
-          Nothing here yet. With the daily digest on, food that is about to expire is listed here.
+          Nothing here yet. Household invites show up here, and so does food that is about to expire
+          when the daily digest is on.
         </p>
       ) : (
         <ul className="notifications">
-          {notifications.map((notification, index) => (
-            <li key={notification.id}>
-              <Digest digest={notification} units={units} startOpen={index === 0} />
+          {notifications.map((n) => (
+            <li key={n.id}>
+              {n.kind === 'expiry_digest' ? (
+                <Digest digest={n} units={units} startOpen={n === newestDigest} />
+              ) : n.kind === 'member_joined' ? (
+                <Notice
+                  title={`${n.name} joined ${n.householdName}`}
+                  detail={sentOn(toISODate(new Date(n.joinedAt)))}
+                />
+              ) : (
+                <Notice
+                  title={`${n.invitedBy ?? 'Someone'} invited you to ${n.householdName}`}
+                  detail={`Expires ${shortDate(toISODate(new Date(n.expiresAt)))}`}
+                >
+                  <div className="actions">
+                    <button type="button" className="primary" onClick={() => onViewInvite(n.code)}>
+                      View invite
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(`Decline the invite to ${n.householdName}?`))
+                          void decline(n.id)
+                      }}
+                    >
+                      Decline
+                    </button>
+                  </div>
+                </Notice>
+              )}
             </li>
           ))}
         </ul>
@@ -93,12 +135,65 @@ export function NotificationsScreen({
   )
 }
 
+function Notice({
+  title,
+  detail,
+  children,
+}: {
+  title: string
+  detail: string
+  children?: ReactNode
+}) {
+  return (
+    <div className="notification-notice">
+      <span className="notification-title">{title}</span>
+      <span className="meta">{detail}</span>
+      {children}
+    </div>
+  )
+}
+
+/** Offers to turn on notifications while iOS hasn't asked yet. After that, only Settings can. */
+function PushOffer({ onTurnOn }: { onTurnOn: () => Promise<void> }) {
+  const [canAsk, setCanAsk] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let active = true
+    platform.nativePush?.permission().then(
+      (permission) => active && setCanAsk(permission === 'prompt'),
+      () => {},
+    )
+    return () => {
+      active = false
+    }
+  }, [])
+  if (!canAsk && !error) return null
+  return (
+    <div className="notice push-offer">
+      <span>Get household invites on this phone even when the app is closed.</span>
+      <ErrorMessage>{error}</ErrorMessage>
+      <button
+        type="button"
+        onClick={() => {
+          setError(null)
+          onTurnOn().then(
+            () => setCanAsk(false),
+            (err: unknown) => setError(errorText(err, 'Could not turn on notifications')),
+          )
+        }}
+      >
+        Turn on notifications
+      </button>
+    </div>
+  )
+}
+
 function Digest({
   digest,
   units,
   startOpen,
 }: {
-  digest: AppNotification
+  digest: Extract<AppNotification, { kind: 'expiry_digest' }>
   units: Unit[]
   startOpen: boolean
 }) {

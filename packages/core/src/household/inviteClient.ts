@@ -47,6 +47,8 @@ export function supabaseInviteClient(client: SupabaseClient): InviteClient {
       const row = unwrap<Household>(
         await client.rpc('accept_invite', { invite_code: code }).single(),
       )
+      // Tells the household's other members. If it fails they still see it in the app.
+      void client.functions.invoke('send-notifications').catch(() => {})
       return { id: row.id, name: row.name }
     },
   }

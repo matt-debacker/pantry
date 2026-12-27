@@ -27,7 +27,12 @@ import { HouseholdScreen } from './household/HouseholdScreen'
 import { supabaseHouseholdSettingsClient } from '@shelftotable/core/household/householdSettingsClient'
 import { supabaseInviteClient } from '@shelftotable/core/household/inviteClient'
 import { DigestSettingsSection } from './digest/DigestSettingsSection'
-import { forgetPhone, registerPhoneIfDigestIsOn, silencePhone } from './digest/registerPhone'
+import {
+  forgetPhone,
+  registerPhone,
+  registerPhoneIfWanted,
+  silencePhone,
+} from './digest/registerPhone'
 import { supabaseDigestClient, type DigestClient } from '@shelftotable/core/digest/digestClient'
 import { JoinInviteScreen } from './household/JoinInviteScreen'
 import {
@@ -63,11 +68,14 @@ function MainScreens({
   subtitle,
   household,
   householdId,
+  notifications,
 }: {
   subtitle?: ReactNode
   household?: ReactNode
   /** Set when signed in; new recipe ideas need it. */
   householdId?: string
+  /** The bell and its screen, when signed in. The screen needs the units to write amounts. */
+  notifications?: (units: Unit[]) => ReactNode
 }) {
   const { inventory, recipes } = useHouseholdData()
   const [tab, setTab] = useState<Tab>('pantry')
@@ -91,7 +99,6 @@ function MainScreens({
   )
   // Here rather than on the Recipes tab, so ideas are still there after a look at another tab.
   const ideas = useRecipeIdeas(suggest)
-  const notices = useNotifications(householdId ? notificationsClient : undefined)
   const closeSheet = useCallback(() => setAdding(false), [])
   const shown: Tab = tab === 'household' && !household ? 'pantry' : tab
   useLayoutEffect(() => {
@@ -133,7 +140,7 @@ function MainScreens({
           {/* The Household tab starts with the household's name itself. */}
           {shown !== 'household' && subtitle}
         </div>
-        {householdId && <NotificationsBell unread={notices.unreadCount} onOpen={notices.open} />}
+        {notifications?.(inventory.reference?.units ?? [])}
       </header>
       {shown === 'pantry' && (
         <InventoryScreen request={request} search={search} onSearch={setSearch} />
@@ -163,21 +170,11 @@ function MainScreens({
         onAdd={() => setAdding(true)}
       />
       {adding && <AddSheet tab={shown} onPick={pick} onClose={closeSheet} />}
-      {notices.isOpen && (
-        <NotificationsScreen
-          notifications={notices.notifications}
-          units={inventory.reference?.units ?? []}
-          error={notices.error}
-          onRetry={notices.reload}
-          onClose={notices.close}
-        />
-      )}
     </>
   )
 }
 
 const client = supabase
-const notificationsClient = client ? supabaseNotificationsClient(client) : undefined
 /** Recipe import from a link, which needs the Supabase Edge Function. */
 const importRecipe = client
   ? (url: string, units: Unit[]) => importRecipeFromLink(client, url, units)
@@ -283,7 +280,7 @@ export default function App({
   const digest = useMemo(() => (supabase ? supabaseDigestClient(supabase) : null), [])
   useEffect(() => {
     // The digest's settings say what went wrong, so a failure needn't interrupt here.
-    if (digest && userId) void registerPhoneIfDigestIsOn(digest).catch(() => {})
+    if (digest && userId) void registerPhoneIfWanted(digest).catch(() => {})
   }, [digest, userId])
   // However the session ended: signed out here or elsewhere, expired, or the account deleted.
   const signedOut = !store && sessionCheck === 'done' && !userId
@@ -293,6 +290,29 @@ export default function App({
   const invites = useMemo(
     () => (supabase && userId ? supabaseInviteClient(supabase) : null),
     [userId],
+  )
+
+  const notificationsClient = useMemo(
+    () => (supabase && userId ? supabaseNotificationsClient(supabase) : undefined),
+    [userId],
+  )
+  // Here rather than in the tabs, so a tapped push also opens the screen without a household.
+  const notices = useNotifications(notificationsClient)
+  const notifications = (units: Unit[]) => (
+    <>
+      <NotificationsBell unread={notices.unreadCount} onOpen={notices.open} />
+      {notices.isOpen && (
+        <NotificationsScreen
+          {...notices}
+          units={units}
+          onViewInvite={(code) => {
+            notices.close()
+            receiveInvite(code)
+          }}
+          onTurnOnPush={digest ? () => registerPhone(digest) : undefined}
+        />
+      )}
+    </>
   )
 
   const activeStore = useMemo<InventoryStore | null>(() => {
@@ -372,7 +392,12 @@ export default function App({
         <HouseholdGate
           key={householdKey}
           households={households}
-          header={<AppHeader>{signOut}</AppHeader>}
+          header={
+            <AppHeader>
+              {signOut}
+              {notifications([])}
+            </AppHeader>
+          }
           onInviteCode={receiveInvite}
           footer={deleteAccount(null)}
         >
@@ -386,6 +411,7 @@ export default function App({
               >
                 <MainScreens
                   householdId={household.id}
+                  notifications={notifications}
                   subtitle={<p className="household-name">{household.name}</p>}
                   household={
                     settings && userId ? (

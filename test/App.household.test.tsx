@@ -19,10 +19,10 @@ vi.mock('../src/lib/supabase', () => ({
   },
 }))
 
-const registerPhoneIfDigestIsOn = vi.hoisted(() => vi.fn(async () => {}))
+const registerPhoneIfWanted = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock('../src/digest/registerPhone', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/digest/registerPhone')>()),
-  registerPhoneIfDigestIsOn,
+  registerPhoneIfWanted,
 }))
 
 vi.mock('@shelftotable/core/inventory/supabaseStore', async () => {
@@ -101,12 +101,12 @@ describe('App household screen', () => {
   })
 
   it('registers the phone for the digest once signed in, and carries on if that fails', async () => {
-    registerPhoneIfDigestIsOn.mockClear().mockRejectedValueOnce(new Error('Blocked'))
+    registerPhoneIfWanted.mockClear().mockRejectedValueOnce(new Error('Blocked'))
     render(<App />)
     expect(
       await screen.findByText('The Smiths', { selector: '.household-name' }),
     ).toBeInTheDocument()
-    expect(registerPhoneIfDigestIsOn).toHaveBeenCalledTimes(1)
+    expect(registerPhoneIfWanted).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

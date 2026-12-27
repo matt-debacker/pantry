@@ -40,7 +40,7 @@ vi.mock('@shelftotable/core/household/householdClient', () => ({
 }))
 vi.mock('../src/digest/registerPhone', () => ({
   registerPhone: async () => {},
-  registerPhoneIfDigestIsOn: async () => {},
+  registerPhoneIfWanted: async () => {},
   forgetPhone: () => {
     mocks.calls.push('forgetPhone')
     return new Promise<void>((resolve) => (mocks.finishForgetting = resolve))
