@@ -1,4 +1,5 @@
-import { digestMessage, type DigestItem, type DigestMessage } from './message.ts'
+import type { PushResult, PushSender, PushTarget } from '../_shared/push.ts'
+import { digestMessage, type DigestItem } from './message.ts'
 
 /** One member's digest, as claim_due_digests returns it. */
 export interface DueDigest {
@@ -8,36 +9,9 @@ export interface DueDigest {
   items: DigestItem[]
 }
 
-export interface PushTarget {
-  /** A web push address, or an iPhone's device token when `kind` is 'apns'. */
-  endpoint: string
-  user_id: string
-  p256dh: string
-  auth: string
-  /** Defaults to 'web'. */
-  kind?: 'web' | 'apns'
-}
-
-/**
- * `gone`: the browser or phone withdrew the subscription for good.
- * `failed`: worth another try (push service down, rate limited, network).
- * `rejected`: the push service refused this message, so trying again won't help.
- */
-export type PushResult = 'sent' | 'gone' | 'failed' | 'rejected'
-
-/** Sorts a push service's error status into a PushResult. */
-export function pushResultForStatus(status: number): Exclude<PushResult, 'sent'> {
-  if (status === 404 || status === 410) return 'gone'
-  if (status === 429 || status >= 500) return 'failed'
-  return 'rejected'
-}
-
-export interface Deps {
+export interface Deps extends PushSender {
   /** Marks due members as done for today and returns those with something to report. */
   claimDueDigests: () => Promise<DueDigest[]>
-  pushTargets: (userIds: string[]) => Promise<PushTarget[]>
-  sendPush: (target: PushTarget, message: DigestMessage) => Promise<PushResult>
-  removePushTargets: (endpoints: string[]) => Promise<void>
   /** Hands a member's claim back so the next hourly run tries again. */
   releaseDigest: (digest: DueDigest) => Promise<void>
 }

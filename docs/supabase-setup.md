@@ -111,6 +111,13 @@ The web app needs the same public key as `VITE_VAPID_PUBLIC_KEY` in `.env.local`
 
 Members turn the digest on under **Household > Daily expiry digest**, which asks the browser for permission and saves the hour in their own time zone. On iPhone and iPad, web push only works once Shelf To Table is added to the Home Screen (iOS 16.4 or later) and opened from there. `npm run dev` doesn't run the service worker, so to try notifications locally use `npm run build && npm run preview -- --port 5173` (port 5173 keeps sign-in working).
 
+### Invite notifications
+
+The `send-notifications` function (`supabase/functions/send-notifications/`) pushes household invites to the person invited, and tells a household when someone joins. The app calls it right after either. It uses the same push keys and secrets as the daily digest, so set that up first.
+
+1. **Run the migration** `supabase/migrations/20261229000000_invite_notifications.sql`, the same way as the other migrations.
+2. **Deploy it** with the CLI. In Terminal, in the repo folder, run `npx supabase@latest functions deploy send-notifications --use-api --remote=<project-ref>`.
+
 ### Account deletion
 
 The `delete-account` function (`supabase/functions/delete-account/`) deletes the account of whoever calls it, and their household if nobody else is in it. For people who used Sign in with Apple, it also ends the app's access to their Apple Account, which needs a key from Apple. Without the key, deletion still works, but that access is left on.

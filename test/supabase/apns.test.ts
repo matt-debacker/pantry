@@ -8,7 +8,7 @@ import {
   apnsResultForResponse,
   createApnsSender,
   type ApnsConfig,
-} from '../../supabase/functions/expiry-digest/apns'
+} from '../../supabase/functions/_shared/apns'
 
 const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
 const config: ApnsConfig = {
@@ -17,7 +17,12 @@ const config: ApnsConfig = {
   teamId: 'TEAM123456',
   topic: 'com.example.app',
 }
-const message = { title: 'Shelf To Table: 1 expired', body: 'Expired: Milk', url: '/' }
+const message = {
+  title: 'Shelf To Table: 1 expired',
+  body: 'Expired: Milk',
+  url: '/',
+  topic: 'expiry-digest',
+}
 const decode = (part: string) => JSON.parse(Buffer.from(part, 'base64url').toString())
 
 describe('apnsConfigFromEnv', () => {
