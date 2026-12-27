@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { compareByExpiry, describeExpiry } from '@shelftotable/core/inventory/dates'
-import { formatAmount } from '@shelftotable/core/inventory/reference'
+import { compareByExpiry } from '@shelftotable/core/inventory/dates'
+import { unitLabel } from '@shelftotable/core/inventory/reference'
 import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
 import {
   cookUses,
@@ -11,7 +11,16 @@ import {
 import type { CookUse, IngredientMatch, Recipe } from '@shelftotable/core/recipes/types'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { errorText } from '../lib/errorText'
+import { Icon } from '../ui/icons'
 import { useOneAtATime } from '../ui/useOneAtATime'
+import {
+  fromItem,
+  ingredientText,
+  missingReason,
+  pickReason,
+  takesOff,
+  takesOffNotes,
+} from './cookLineText'
 
 interface Props {
   recipe: Recipe
@@ -24,7 +33,11 @@ interface Props {
   onBack: () => void
 }
 
-const SKIP = ''
+const SKIP = 'skip'
+/** The picker's value while no item is chosen. */
+const NONE = ''
+
+type Changes = Record<number, LineChange | undefined>
 
 /**
  * An amount to take off, for lines that have none of their own. It keeps what was
@@ -34,19 +47,21 @@ const SKIP = ''
 function AmountField(props: {
   name: string
   unit: string
+  /** The amount entered before, as closing a row removes its field. */
+  initial: number | undefined
   onChange: (amount: number | null) => void
 }) {
-  const [text, setText] = useState('')
+  const [text, setText] = useState(props.initial?.toString() ?? '')
   return (
     <label>
-      Amount to take off ({props.unit})
+      Amount ({props.unit})
       <input
         type="number"
         inputMode="decimal"
         min="0"
         step="any"
         value={text}
-        aria-label={`Amount to take off for ${props.name}`}
+        aria-label={`Amount to take off for ${props.name}, in ${props.unit}`}
         onChange={(e) => {
           setText(e.target.value)
           const amount = Number(e.target.value)
@@ -57,37 +72,27 @@ function AmountField(props: {
   )
 }
 
-/** What to tell the person about one line, or null when it needs no comment. */
-function lineNote(line: PlanLine, units: Unit[]): string | null {
-  if (line.skipped) return 'Skipped: nothing is taken off.'
-  if (line.staple) return 'You always have this, so nothing is taken off.'
-  switch (line.flag) {
-    case 'missing':
-      return 'Nothing in stock matches. Pick an item, or skip it.'
-    case 'similar':
-      return `You have ${line.similar}, which may work. Pick it if you used it, or nothing is taken off.`
-    case 'unconvertible':
-      return 'This unit doesn’t convert to what’s in stock. Enter an amount below, or nothing is taken off.'
-    case 'short':
-      return line.unit && line.have !== null && line.ingredient.amount !== null
-        ? `Only ${formatAmount(line.have, line.unit, units)} of ${formatAmount(line.amount ?? 0, line.unit, units)} in stock. All of it is taken off.`
-        : 'Not enough in stock. All of it is taken off.'
-    case 'unsure':
-      return line.unit && line.have !== null
-        ? `${formatAmount(line.have, line.unit, units)} in stock, and more in a unit that doesn’t convert. Only the ${formatAmount(line.have, line.unit, units)} is taken off.`
-        : null
-    case 'check':
-      return 'Several items fit. Check this is the right one.'
-    default:
-      return line.amount === null && line.productId
-        ? 'No amount in the recipe. Enter one below, or nothing is taken off.'
-        : null
-  }
-}
+/**
+ * Whether the suggested item is too uncertain to take off unasked: several fit, or it is expired
+ * meat or fish. Expired with no amount is left out, as entering the amount settles it.
+ */
+const needsPick = (suggested: PlanLine) =>
+  suggested.ambiguous || (suggested.expiredOn !== null && suggested.amount !== null)
+
+/** Whether an item still has to be picked (or skipped) for a line that needs it. */
+const isUnpicked = (suggested: PlanLine, change: LineChange | undefined) =>
+  needsPick(suggested) && !change?.skip && change?.productId === undefined
+
+/** Whether a line needs a choice from the person, going by what was suggested for it. */
+const needsLook = (suggested: PlanLine) =>
+  needsPick(suggested) ||
+  suggested.flag === 'missing' ||
+  suggested.flag === 'similar' ||
+  (suggested.productId !== null && suggested.amount === null)
 
 /**
- * The second step of logging a cook: each ingredient with the item it will come
- * off and how much. Nothing is subtracted until "Confirm"; lines can be changed or skipped.
+ * The second step of logging a cook: what comes off the pantry. Ingredients that need a choice are
+ * open cards at the top; the rest are closed rows. Nothing is subtracted until "Confirm".
  */
 export function CookConfirm({
   recipe,
@@ -98,33 +103,45 @@ export function CookConfirm({
   onConfirm,
   onBack,
 }: Props) {
-  const [changes, setChanges] = useState<Record<number, LineChange | undefined>>({})
+  const [changes, setChanges] = useState<Changes>({})
+  const [openRow, setOpenRow] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const { busy, run } = useOneAtATime()
 
-  const lines = useMemo(
-    () => planCook(recipe, batches, units, matches, changes, staples),
-    [recipe, batches, units, matches, changes, staples],
-  )
+  // Kept from when the step opened, so a line never moves between the lists while someone types,
+  // even when another member changes the stock.
+  const [suggested] = useState(() => planCook(recipe, batches, units, matches, {}, staples))
+  const lines = useMemo(() => {
+    // An item still to be picked takes nothing off, and leaves the stock to the other lines.
+    const settled = suggested.map((line, i) =>
+      isUnpicked(line, changes[i]) ? { skip: true } : changes[i],
+    )
+    return planCook(recipe, batches, units, matches, { ...settled }, staples)
+  }, [recipe, batches, units, matches, changes, staples, suggested])
   // Every in-stock product, once, for the pickers.
   const products = useMemo(() => {
     const byId = new Map<string, string>()
     for (const b of batches) if (b.quantity > 0) byId.set(b.productId, b.product.name)
-    return [...byId].sort((a, b) => a[1].localeCompare(b[1]))
+    return new Map([...byId].sort((a, b) => a[1].localeCompare(b[1])))
   }, [batches])
+
+  const indexes = suggested.map((_, i) => i)
+  const cards = indexes.filter((i) => needsLook(suggested[i]))
+  const rows = indexes.filter((i) => !needsLook(suggested[i]))
+  const isSorted = (i: number) =>
+    !isUnpicked(suggested[i], changes[i]) && (lines[i].skipped || lines[i].amount !== null)
+  const toSort = cards.filter((i) => !isSorted(i)).length
+  const everySkipped = indexes.length > 0 && indexes.every((i) => changes[i]?.skip)
 
   function change(index: number, next: LineChange) {
     setChanges((c) => ({ ...c, [index]: { ...c[index], ...next } }))
   }
 
   function skipAll() {
-    const everySkipped = lines.every((l) => l.skipped)
+    setOpenRow(null)
     setChanges((c) =>
       Object.fromEntries(
-        lines.map((_, i) => [
-          i,
-          { ...c[i], skip: !everySkipped, ...(everySkipped ? {} : { override: undefined }) },
-        ]),
+        indexes.map((i) => [i, { ...c[i], skip: !everySkipped, override: undefined }]),
       ),
     )
   }
@@ -137,11 +154,6 @@ export function CookConfirm({
     return first?.unit ?? 'count'
   }
 
-  /** The unit's name for labels, such as "cups" or "g". */
-  function unitLabel(code: string) {
-    return units.find((u) => u.code === code)?.label ?? code
-  }
-
   const confirm = () =>
     run(async () => {
       setError(null)
@@ -152,80 +164,164 @@ export function CookConfirm({
       }
     })
 
+  /** The item picker, with an amount field when the recipe's own amount can't be used. */
+  function fields(i: number) {
+    const line = lines[i]
+    const unpicked = isUnpicked(suggested[i], changes[i])
+    const picked = unpicked ? NONE : line.skipped ? SKIP : (line.productId ?? NONE)
+    const override = changes[i]?.override
+    const asksAmount =
+      !line.skipped &&
+      line.productId !== null &&
+      line.flag !== 'missing' &&
+      (line.amount === null || override !== undefined)
+    // The items that fit come first.
+    const options = new Map([
+      ...line.candidates
+        .filter((c) => products.has(c.productId))
+        .map((c) => [c.productId, c.name] as const),
+      ...products,
+    ])
+    return (
+      <div className={asksAmount ? 'cook-fields with-amount' : 'cook-fields'}>
+        <label>
+          Take off
+          <select
+            value={picked}
+            aria-label={`Item to take off for ${line.ingredient.name}`}
+            onChange={(e) =>
+              change(
+                i,
+                e.target.value === SKIP
+                  ? { skip: true, override: undefined }
+                  : { skip: false, productId: e.target.value, override: undefined },
+              )
+            }
+          >
+            {picked === NONE && <option value={NONE}>Choose an item</option>}
+            <option value={SKIP}>Skip this one</option>
+            {[...options].map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {asksAmount && (
+          <AmountField
+            key={line.productId}
+            name={line.ingredient.name}
+            unit={unitLabel(overrideUnit(line), units)}
+            initial={override?.amount}
+            onChange={(amount) =>
+              change(i, {
+                override: amount ? { amount, unit: overrideUnit(line) } : undefined,
+              })
+            }
+          />
+        )}
+      </div>
+    )
+  }
+
+  function cardStatus(i: number) {
+    const line = lines[i]
+    if (isUnpicked(suggested[i], changes[i])) return pickReason(suggested[i])
+    if (line.skipped) return 'Skipped. Nothing comes off.'
+    const amount = takesOff(line, units)
+    if (amount === null) return missingReason(line, overrideUnit(line), units)
+    const notes = takesOffNotes(line, changes[i]?.override !== undefined, units)
+    return [`Takes off ${amount}.`, ...notes].join(' ')
+  }
+
+  /** A row's second line, only when it says something the first doesn't. */
+  function rowDetail(i: number) {
+    const line = lines[i]
+    if (line.skipped) return ''
+    if (line.staple) return 'Always in stock'
+    if (line.productId === null) return ''
+    const from = fromItem(line, products.get(line.productId))
+    const notes =
+      line.amount === null
+        ? [missingReason(line, overrideUnit(line), units)]
+        : takesOffNotes(line, changes[i]?.override !== undefined, units)
+    if (from === null) return notes.join(' ')
+    return notes.length > 0 ? `${from}. ${notes.join(' ')}` : from
+  }
+
   return (
     <section className="item-form cook-confirm" aria-label="Confirm ingredients">
-      <h2>Take off the pantry</h2>
-      <p className="hint">
-        Check what comes off. Nothing changes until you confirm, and skipped lines stay as they are.
-      </p>
+      <div>
+        <div className="cook-confirm-head">
+          <h2>Take off the pantry</h2>
+          {lines.length > 0 && (
+            <button type="button" className="quiet" disabled={busy} onClick={skipAll}>
+              {everySkipped ? 'Undo skip all' : 'Skip all'}
+            </button>
+          )}
+        </div>
+        <p className="cook-confirm-hint">Nothing comes off until you confirm.</p>
+      </div>
       {lines.length === 0 && <p className="empty">This recipe has no ingredients.</p>}
-      <ul className="cook-lines">
-        {lines.map((line, index) => {
-          const note = lineNote(line, units)
-          const needsAmount = !line.skipped && line.productId && line.amount === null
-          return (
-            <li key={index} className={line.flag ? `line-${line.flag}` : undefined}>
-              <label>
-                {line.ingredient.amount !== null && line.ingredient.unit
-                  ? `${formatAmount(line.ingredient.amount, line.ingredient.unit, units)} `
-                  : line.ingredient.amount !== null
-                    ? `${line.ingredient.amount} `
-                    : ''}
-                {line.ingredient.name}
-                <select
-                  value={line.skipped ? SKIP : (line.productId ?? SKIP)}
-                  onChange={(e) =>
-                    e.target.value === SKIP
-                      ? change(index, { skip: true, override: undefined })
-                      : change(index, {
-                          skip: false,
-                          productId: e.target.value,
-                          override: undefined,
-                        })
-                  }
-                >
-                  <option value={SKIP}>Skip this one</option>
-                  {products.map(([id, name]) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {!line.skipped && line.amount !== null && line.unit && (
-                <span className="meta">
-                  Takes off {formatAmount(line.amount, line.unit, units)}
-                </span>
-              )}
-              {needsAmount && (
-                <AmountField
-                  key={line.productId}
-                  name={line.ingredient.name}
-                  unit={unitLabel(overrideUnit(line))}
-                  onChange={(amount) =>
-                    change(index, {
-                      override: amount ? { amount, unit: overrideUnit(line) } : undefined,
-                    })
-                  }
-                />
-              )}
-              {line.expiredOn && (
-                <p className="expired-note">
-                  {describeExpiry(line.expiredOn)}. Skip it if you used something else.
-                </p>
-              )}
-              {note && <p className="hint">{note}</p>}
-            </li>
-          )
-        })}
-      </ul>
+      {cards.length > 0 && (
+        <div>
+          <h3>{toSort > 0 ? `Needs a look (${toSort})` : 'All checked'}</h3>
+          <ul className="cook-cards">
+            {cards.map((i) => (
+              <li key={i} className={isSorted(i) ? 'sorted' : undefined}>
+                <div className="cook-card-head">
+                  <span className="cook-card-icon">
+                    <Icon name={isSorted(i) ? 'check' : 'warning'} size={20} />
+                  </span>
+                  <div>
+                    <strong>{ingredientText(lines[i].ingredient, units)}</strong>
+                    <div role="status">{cardStatus(i)}</div>
+                  </div>
+                </div>
+                {fields(i)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {rows.length > 0 && (
+        <div>
+          <h3>Ready ({rows.length})</h3>
+          <ul className="cook-rows">
+            {rows.map((i) => {
+              const open = openRow === i
+              const detail = rowDetail(i)
+              const amount = takesOff(lines[i], units)
+              return (
+                <li key={i}>
+                  <button
+                    type="button"
+                    className="cook-row"
+                    aria-expanded={open}
+                    onClick={() => setOpenRow(open ? null : i)}
+                  >
+                    <span className="cook-row-main">
+                      <span className="cook-row-name">{lines[i].ingredient.name}</span>{' '}
+                      {detail && <span className="cook-row-detail">{detail}</span>}
+                    </span>{' '}
+                    <span className={amount ? 'cook-row-amount' : 'cook-row-amount none'}>
+                      {amount ?? (lines[i].skipped ? 'Skipped' : 'Nothing')}
+                    </span>
+                    <span className="cook-row-chevron">
+                      <Icon name="chevronDown" size={20} />
+                    </span>
+                  </button>
+                  {open && fields(i)}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
       <ErrorMessage>{error}</ErrorMessage>
       <div className="actions sheet-footer">
         <button type="button" className="primary" disabled={busy} onClick={() => void confirm()}>
           Confirm and save cook
-        </button>
-        <button type="button" disabled={busy} onClick={skipAll}>
-          {lines.length > 0 && lines.every((l) => l.skipped) ? 'Undo skip all' : 'Skip all'}
         </button>
         <button type="button" disabled={busy} onClick={onBack}>
           Back

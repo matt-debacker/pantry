@@ -124,7 +124,7 @@ describe('RecipeView', () => {
     expect(props.onCook).toHaveBeenCalledWith(expect.anything(), [])
   })
 
-  it('shows expired meat as expired, warns when cooking and still takes it off', async () => {
+  it('shows expired meat as expired, and takes it off only once it is picked', async () => {
     const chicken = { name: 'chicken thighs', amount: 2, unit: 'cups', note: null }
     const shown = { ...recipe, ingredients: [chicken] }
     const { props, user } = await setup([], shown, 1, 'Chicken thighs', -4)
@@ -134,7 +134,14 @@ describe('RecipeView', () => {
 
     await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
     await user.click(screen.getByRole('button', { name: 'Next' }))
-    expect(await screen.findByText(/^Expired 4 days ago\. Skip it/)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Chicken thighs expired 4 days ago. Pick it if you used it, or nothing comes off.',
+    )
+    await user.selectOptions(
+      screen.getByLabelText('Item to take off for chicken thighs'),
+      'Chicken thighs',
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Takes off 2 cups. Expired 4 days ago.')
     await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
     expect(props.onCook).toHaveBeenCalledWith(expect.anything(), [
       expect.objectContaining({ ingredientKey: 'chicken thighs', amount: 2, unit: 'cups' }),
@@ -172,8 +179,8 @@ describe('RecipeView', () => {
     expect(props.onCook).not.toHaveBeenCalled()
 
     const confirm = screen.getByRole('region', { name: 'Confirm ingredients' })
-    expect(within(confirm).getByText('Takes off 2 cups')).toBeInTheDocument()
-    expect(within(confirm).getByText(/Nothing in stock matches/)).toBeInTheDocument()
+    expect(within(confirm).getByRole('button', { name: 'flour 2 cups' })).toBeInTheDocument()
+    expect(within(confirm).getByText('Not in stock, so nothing comes off.')).toBeInTheDocument()
     await user.click(within(confirm).getByRole('button', { name: 'Confirm and save cook' }))
 
     expect(props.onCook).toHaveBeenCalledTimes(1)
@@ -191,7 +198,8 @@ describe('RecipeView', () => {
     await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await user.click(screen.getByRole('button', { name: 'Skip all' }))
-    expect(screen.getAllByText('Skipped: nothing is taken off.')).toHaveLength(2)
+    expect(screen.getByText('Skipped. Nothing comes off.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'flour Skipped' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Back' }))
     expect(screen.getByRole('form', { name: 'Log a cook' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Next' }))
@@ -272,7 +280,7 @@ describe('RecipeView', () => {
     })
     await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
     await user.click(screen.getByRole('button', { name: 'Next' }))
-    const amount = screen.getByLabelText('Amount to take off for flour')
+    const amount = screen.getByLabelText('Amount to take off for flour, in cups')
     await user.type(amount, '0.5')
     expect(amount).toHaveValue(0.5)
     await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
@@ -358,7 +366,7 @@ describe('RecipeView', () => {
 
     await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
     await user.click(screen.getByRole('button', { name: 'Next' }))
-    expect(screen.getByText('You always have this, so nothing is taken off.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'eggs Always in stock Nothing' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
     expect(props.onCook).toHaveBeenCalledWith(expect.anything(), [
       expect.objectContaining({ ingredientKey: 'flour' }),
