@@ -116,6 +116,31 @@ describe('SupabaseInventoryStore products', () => {
   })
 })
 
+describe('SupabaseInventoryStore reference', () => {
+  const reading = (error: unknown) => {
+    const builder = query({ data: [], error })
+    builder.order = vi.fn(() => builder)
+    return builder
+  }
+
+  it('reads units and categories once', async () => {
+    const from = vi.fn(() => reading(null))
+    const store = new SupabaseInventoryStore({ from } as unknown as SupabaseClient)
+
+    await Promise.all([store.loadReference(), store.loadReference()])
+    await store.loadReference()
+    expect(from.mock.calls).toEqual([['units'], ['categories']])
+  })
+
+  it('reads them again after a failure', async () => {
+    const from = vi.fn(() => reading(null)).mockReturnValueOnce(reading({ message: 'Offline' }))
+    const store = new SupabaseInventoryStore({ from } as unknown as SupabaseClient)
+
+    await expect(store.loadReference()).rejects.toThrow()
+    await expect(store.loadReference()).resolves.toEqual({ units: [], categories: [] })
+  })
+})
+
 describe('SupabaseInventoryStore subscribe', () => {
   // Two screens listen at once (a recipe over the recipe list), so a shared name would
   // hand back the already-subscribed channel and throw.

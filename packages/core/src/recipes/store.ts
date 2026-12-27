@@ -59,8 +59,13 @@ export interface RecipeStore {
   removeShoppingItems(ids: string[]): Promise<void>
   /** Puts removed lines back as they were, bought or not, for Undo. */
   restoreShoppingItems(items: ShoppingItem[]): Promise<void>
-  /** Calls back when another device changes data. Returns an unsubscribe function. */
+  /**
+   * Calls back when another device changes anything but the shopping list. Returns an
+   * unsubscribe function.
+   */
   subscribe?(onChange: () => void): () => void
+  /** The same, for the shopping list, so a change to it reloads nothing else. */
+  subscribeShoppingList?(onChange: () => void): () => void
 }
 
 /** Checks an amount and unit pair the way the database does. */

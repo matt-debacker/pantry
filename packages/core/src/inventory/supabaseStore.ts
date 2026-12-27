@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { InventoryStore } from './store'
-import type { Batch, BatchInput, Location, Product, ProductInput, Unit } from './types'
+import type { Batch, BatchInput, Location, Product, ProductInput, Reference, Unit } from './types'
 import { unwrap } from '../lib/supabaseError'
 
 interface UnitRow {
@@ -107,12 +107,23 @@ function batchRow(input: Partial<BatchInput>) {
  */
 export class SupabaseInventoryStore implements InventoryStore {
   private readonly client: SupabaseClient
+  private reference?: Promise<Reference>
 
   constructor(client: SupabaseClient) {
     this.client = client
   }
 
-  async loadReference() {
+  /** Units and categories only change with the database's setup, so they are read once. */
+  loadReference() {
+    this.reference ??= this.readReference().catch((err: unknown) => {
+      // Try again next time, rather than keep the failure.
+      this.reference = undefined
+      throw err
+    })
+    return this.reference
+  }
+
+  private async readReference(): Promise<Reference> {
     const [units, categories] = await Promise.all([
       this.client.from('units').select('*').order('sort_order'),
       this.client.from('categories').select('*').order('sort_order'),
