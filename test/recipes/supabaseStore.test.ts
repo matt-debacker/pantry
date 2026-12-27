@@ -220,6 +220,36 @@ describe('SupabaseRecipeStore', () => {
     expect(builder.in).toHaveBeenLastCalledWith('id', ['i2'])
   })
 
+  it('restores removed lines with their ids, bought time and date', async () => {
+    const builder = query({ data: null, error: null })
+    const from = vi.fn(() => builder)
+    const store = new SupabaseRecipeStore({ from } as unknown as SupabaseClient)
+
+    await store.restoreShoppingItems([
+      {
+        id: 'i1',
+        name: 'Milk',
+        amount: 2,
+        unit: 'L',
+        recipeId: null,
+        checkedAt: '2026-01-02T00:00:00Z',
+        addedBy: 'someone',
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    ])
+    expect(builder.insert).toHaveBeenCalledWith([
+      {
+        id: 'i1',
+        name: 'Milk',
+        amount: 2,
+        unit: 'L',
+        recipe_id: null,
+        checked_at: '2026-01-02T00:00:00Z',
+        created_at: '2026-01-01T00:00:00Z',
+      },
+    ])
+  })
+
   it('deletes recipes and cooks by id', async () => {
     const builder = query({ data: null, error: null })
     const from = vi.fn(() => builder)

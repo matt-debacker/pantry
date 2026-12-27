@@ -263,6 +263,24 @@ export class SupabaseRecipeStore implements RecipeStore {
     unwrap(await this.client.from('shopping_list_items').delete().in('id', ids))
   }
 
+  async restoreShoppingItems(items: ShoppingItem[]) {
+    if (items.length === 0) return
+    unwrap(
+      await this.client.from('shopping_list_items').insert(
+        // The database stamps added_by with whoever undid.
+        items.map((item) => ({
+          id: item.id,
+          name: item.name,
+          amount: item.amount,
+          unit: item.unit,
+          recipe_id: item.recipeId,
+          checked_at: item.checkedAt,
+          created_at: item.createdAt,
+        })),
+      ),
+    )
+  }
+
   subscribe(onChange: () => void) {
     // A unique name, so a second subscription (StrictMode, two screens) gets its own channel.
     const channel = this.client.channel(`recipe-changes-${crypto.randomUUID()}`)

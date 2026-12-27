@@ -1,6 +1,6 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { ErrorMessage } from './ErrorMessage'
-import { useCoveredHeight } from './useCoveredHeight'
+import { Toast } from './Toast'
 
 /**
  * An error that floats above the tab bar, or above the keyboard while that is open, for actions
@@ -14,14 +14,13 @@ export function ErrorToast({
   children: ReactNode
   onDismiss: () => void
 }) {
-  const covered = useCoveredHeight()
   if (!children) return null
   return (
-    <div className="toast" style={{ '--covered-height': `${covered}px` } as CSSProperties}>
+    <Toast>
       <ErrorMessage>{children}</ErrorMessage>
       <button type="button" className="quiet danger-text" onClick={onDismiss}>
         Dismiss
       </button>
-    </div>
+    </Toast>
   )
 }

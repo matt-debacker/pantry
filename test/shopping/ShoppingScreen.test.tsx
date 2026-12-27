@@ -65,6 +65,30 @@ describe('ShoppingScreen', () => {
     expect(screen.queryByRole('list', { name: 'Bought' })).not.toBeInTheDocument()
   })
 
+  it('brings cleared lines back, still bought, with Undo', async () => {
+    const { store, user } = await setup([
+      { name: 'egg', amount: 2, unit: null, recipeId: 'pancakes' },
+      { name: 'egg', amount: 1, unit: null, recipeId: null },
+      { name: 'milk', amount: null, unit: null, recipeId: null },
+    ])
+    await user.click(await screen.findByRole('checkbox', { name: /3 egg/ }))
+    await screen.findByRole('list', { name: 'Bought' })
+    await user.click(screen.getByRole('checkbox', { name: 'milk' }))
+    await screen.findByText('Everything is bought.')
+    const before = await store.listShoppingList()
+
+    await user.click(screen.getByRole('button', { name: 'Clear bought' }))
+    expect(await screen.findByText('Removed 2 bought items.')).toBeInTheDocument()
+    expect(await store.listShoppingList()).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('list', { name: 'Bought' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    const after = await store.listShoppingList()
+    expect(after).toHaveLength(before.length)
+    expect(after).toEqual(expect.arrayContaining(before))
+  })
+
   it('checks and removes a merged line as one', async () => {
     const { store, user } = await setup([
       { name: 'egg', amount: 2, unit: null, recipeId: 'pancakes' },

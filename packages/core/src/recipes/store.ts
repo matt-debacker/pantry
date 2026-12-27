@@ -57,6 +57,8 @@ export interface RecipeStore {
   /** Marks lines bought (checked true) or back to buy. */
   checkShoppingItems(ids: string[], checked: boolean): Promise<void>
   removeShoppingItems(ids: string[]): Promise<void>
+  /** Puts removed lines back as they were, bought or not, for Undo. */
+  restoreShoppingItems(items: ShoppingItem[]): Promise<void>
   /** Calls back when another device changes data. Returns an unsubscribe function. */
   subscribe?(onChange: () => void): () => void
 }
@@ -336,6 +338,10 @@ export class LocalRecipeStore extends LocalStore implements RecipeStore {
       'shoppingList',
       this.read<ShoppingItem>('shoppingList').filter((item) => !removed.has(item.id)),
     )
+  }
+
+  async restoreShoppingItems(items: ShoppingItem[]) {
+    this.write('shoppingList', [...this.read<ShoppingItem>('shoppingList'), ...items])
   }
 
   /** Applies `change` to the listed lines. Like the database, lines already gone are skipped. */
