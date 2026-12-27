@@ -65,6 +65,8 @@ interface Props {
   fromList?: ListPrefill
   /** Shows a button under the heading to fill the form from a scan instead. */
   onScanInstead?: () => void
+  /** Why the last change to the pantry failed; shown once this form has tried to save. */
+  saveError: string | null
   onSubmit: (form: StockForm) => void | Promise<void>
   onCancel: () => void
 }
@@ -78,6 +80,7 @@ export function BatchForm({
   scan,
   fromList,
   onScanInstead,
+  saveError,
   onSubmit,
   onCancel,
 }: Props) {
@@ -117,6 +120,8 @@ export function BatchForm({
   )
   const [error, setError] = useState<string | null>(null)
   const { busy: saving, run } = useOneAtATime()
+  /** Until this form has tried to save, `saveError` is about something else, such as the list. */
+  const [tried, setTried] = useState(false)
   /** Set when saving without a category; shown at the field, since the form's end is off screen. */
   const [categoryMissing, setCategoryMissing] = useState(false)
   const categorySelect = useRef<HTMLSelectElement>(null)
@@ -193,6 +198,7 @@ export function BatchForm({
     if (checkPack && unitFactor(pack.unit, pack.contentsUnit, reference.units) !== null)
       return setError('Those units already convert, so the package size isn’t needed.')
     setError(null)
+    setTried(true)
     await run(async () =>
       onSubmit({
         name: name.trim(),
@@ -370,9 +376,9 @@ export function BatchForm({
         </p>
       )}
 
-      <ErrorMessage>{error}</ErrorMessage>
-
       <div className="actions sheet-footer">
+        {/* Pinned with the buttons, so it's in view however far the sheet is scrolled. */}
+        <ErrorMessage>{error ?? (tried && saveError)}</ErrorMessage>
         <button type="submit" className="primary" disabled={saving}>
           {saving ? 'Saving…' : initial ? 'Save changes' : 'Add item'}
         </button>

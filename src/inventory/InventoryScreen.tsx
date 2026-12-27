@@ -99,13 +99,13 @@ export function InventoryScreen({
 
       {view.name === 'add' && (
         <Sheet label="Add item" onClose={toList} closeOn="buttons" className="form-sheet">
-          {errorLine}
           <BatchForm
             key={view.scan?.barcode ?? 'manual'}
             reference={reference}
             products={products}
             lastUnits={lastUnits}
             scan={view.scan}
+            saveError={error}
             onSubmit={async (form) => {
               const added = await inventory.addStock(form)
               if (added) showAdded(added)
@@ -122,7 +122,6 @@ export function InventoryScreen({
           closeOn="buttons"
           className="form-sheet"
         >
-          {errorLine}
           <BatchForm
             reference={reference}
             products={products}
@@ -135,6 +134,7 @@ export function InventoryScreen({
               location: view.batch.location,
               expiryDate: view.batch.expiryDate,
             }}
+            saveError={error}
             onSubmit={async (form) => {
               if (await inventory.editStock(view.batch, form)) toList()
             }}

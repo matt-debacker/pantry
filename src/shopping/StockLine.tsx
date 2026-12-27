@@ -29,14 +29,13 @@ export function StockLine({
   const [scanning, setScanning] = useState(false)
   const [scan, setScan] = useState<ScanPrefill | undefined>()
   const { reference } = inventory
-  const error = <ErrorMessage>{inventory.error}</ErrorMessage>
 
   if (!reference) return null
   if (scanning) {
     return (
       <ScanFlow
         store={store}
-        error={error}
+        error={<ErrorMessage>{inventory.error}</ErrorMessage>}
         onPrefill={(next) => {
           setScan(next)
           setScanning(false)
@@ -47,7 +46,6 @@ export function StockLine({
   }
   return (
     <Sheet label="Add to pantry" onClose={onClose} closeOn="buttons" className="form-sheet">
-      {error}
       <BatchForm
         // A scan starts the form again from what it found.
         key={scan?.barcode ?? 'list'}
@@ -57,6 +55,7 @@ export function StockLine({
         scan={scan}
         fromList={{ name: line.name, quantity: line.amount, unit: line.unit }}
         onScanInstead={scan ? undefined : () => setScanning(true)}
+        saveError={inventory.error}
         onSubmit={async (form) => {
           const added = await inventory.addStock(form)
           if (!added) return
