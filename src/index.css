@@ -1317,7 +1317,10 @@ ol.recipes {
 .toast {
   position: fixed;
   inset: auto var(--space-4)
-    calc(var(--tab-bar-space) - var(--space-2) + env(safe-area-inset-bottom));
+    max(
+      var(--tab-bar-space) - var(--space-2) + env(safe-area-inset-bottom),
+      var(--covered-height, 0px) + var(--space-2)
+    );
   z-index: 15;
   display: flex;
   align-items: center;

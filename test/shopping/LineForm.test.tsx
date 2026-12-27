@@ -28,7 +28,12 @@ const line = (items: ShoppingItem[]): ShoppingLine => ({
 describe('LineForm', () => {
   it('saves only the rows it opened with when another merges in meanwhile', async () => {
     const onSave = vi.fn()
-    const props = { recipeTitles: new Map(), units: BUILT_IN_UNITS, onDelete: vi.fn() }
+    const props = {
+      recipeTitles: new Map(),
+      units: BUILT_IN_UNITS,
+      saveError: null,
+      onDelete: vi.fn(),
+    }
     const { rerender } = render(
       <LineForm {...props} line={line([item('a', 2)])} onSave={onSave} onCancel={vi.fn()} />,
     )
@@ -52,6 +57,7 @@ describe('LineForm', () => {
         line={line([item('a', 2)])}
         recipeTitles={new Map()}
         units={BUILT_IN_UNITS}
+        saveError={null}
         onSave={onSave}
         onDelete={vi.fn()}
         onCancel={vi.fn()}

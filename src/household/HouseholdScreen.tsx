@@ -10,6 +10,7 @@ import type {
   Member,
 } from '@shelftotable/core/household/householdSettingsClient'
 import { ErrorMessage } from '../ui/ErrorMessage'
+import { ErrorToast } from '../ui/ErrorToast'
 import { useAttempt } from '../ui/useAttempt'
 import { errorText } from '../lib/errorText'
 
@@ -40,6 +41,8 @@ export function HouseholdScreen({
   const [draftName, setDraftName] = useState<string | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [invites, setInvites] = useState<Invite[]>([])
+  // Kept apart, so a reload that works doesn't hide that the last change failed.
+  const [loadError, setLoadError] = useState<string | null>(null)
   const { busy, error, setError, attempt } = useAttempt()
   const [link, setLink] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -62,14 +65,14 @@ export function HouseholdScreen({
           shown && i.some((invite) => inviteLink(invite.code) === shown) ? shown : null,
         )
         setLoaded(true)
-        setError(null)
+        setLoadError(null)
       },
-      (err: unknown) => active && setError(errorText(err, 'Could not load the household')),
+      (err: unknown) => active && setLoadError(errorText(err, 'Could not load the household')),
     )
     return () => {
       active = false
     }
-  }, [client, household.id, reload, setError])
+  }, [client, household.id, reload])
 
   useEffect(() => {
     const stopLive = client.subscribe(household.id, load)
@@ -186,7 +189,8 @@ export function HouseholdScreen({
           </button>
         </form>
       )}
-      <ErrorMessage>{error}</ErrorMessage>
+      <ErrorMessage>{loadError}</ErrorMessage>
+      <ErrorToast onDismiss={() => setError(null)}>{error}</ErrorToast>
 
       <h3>Members</h3>
       <ul className="members">
