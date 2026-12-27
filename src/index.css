@@ -1681,7 +1681,7 @@ button.quiet.danger-text {
 
 .expired-note {
   color: var(--danger);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
