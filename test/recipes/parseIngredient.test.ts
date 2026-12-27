@@ -2,6 +2,7 @@ import { BUILT_IN_UNITS } from '@shelftotable/core/inventory/reference'
 import {
   parseIngredientLine,
   parseIngredientLines,
+  parseTypedItem,
   splitCombined,
 } from '@shelftotable/core/recipes/parseIngredient'
 
@@ -159,7 +160,7 @@ describe('parseIngredientLine', () => {
     expect(parse('1,5 kg potatoes').amount).toBe(1.5)
   })
 
-  it.each(['1 (14 oz) can diced tomatoes', '0 cups sugar'])(
+  it.each(['1 (14 oz) can diced tomatoes', '0 cups sugar', '2% milk'])(
     'puts a line it cannot read cleanly, %j, whole into the name',
     (line) => {
       expect(parse(line)).toEqual({ amount: null, unit: null, name: line, note: null })
@@ -217,5 +218,42 @@ describe('salt and pepper on one line', () => {
       plain('black pepper'),
       plain('chopped basil'),
     ])
+  })
+})
+
+describe('parseTypedItem', () => {
+  const typed = (text: string) => parseTypedItem(text, BUILT_IN_UNITS)
+
+  it.each([
+    ['2 lb apples', 2, 'lb', 'apples'],
+    [' 1½  pounds of ground beef ', 1.5, 'lb', 'ground beef'],
+    ['500g flour', 500, 'g', 'flour'],
+    ['1 dozen eggs', 1, 'dozen', 'eggs'],
+    ['2 packs gum', 2, 'packs', 'gum'],
+    ['1 pack gum', 1, 'packs', 'gum'],
+    ['6 bagels', 6, null, 'bagels'],
+    ['2-3 avocados', 3, null, 'avocados'],
+  ])('reads %j', (text, amount, unit, name) => {
+    expect(typed(text)).toEqual({ amount, unit, name })
+  })
+
+  it('keeps words that recipe import would move to a note', () => {
+    expect(typed('2 large eggs, free range')).toMatchObject({
+      amount: 2,
+      name: 'large eggs, free range',
+    })
+  })
+
+  it.each([
+    'Bread',
+    'Chopped tomatoes, no salt',
+    '2% milk',
+    '7up',
+    '80/20 ground beef',
+    '12 pack coke',
+    '8-ounce steak',
+    '2',
+  ])('leaves %j as typed', (text) => {
+    expect(typed(` ${text} `)).toEqual({ name: text, amount: null, unit: null })
   })
 })
