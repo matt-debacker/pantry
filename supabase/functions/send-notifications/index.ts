@@ -9,7 +9,7 @@ declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void }
 const supabase = adminClient()
 
 const deps: Deps = {
-  ...(await createPushSender(supabase)),
+  ...createPushSender(supabase),
   claimUnsent: async () =>
     unwrap<UnsentNotification[]>(await supabase.rpc('claim_unsent_notifications')) ?? [],
 }

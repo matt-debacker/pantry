@@ -20,7 +20,6 @@ const config: ApnsConfig = {
 const message = {
   title: 'Shelf To Table: 1 expired',
   body: 'Expired: Milk',
-  url: '/',
   topic: 'expiry-digest',
 }
 const decode = (part: string) => JSON.parse(Buffer.from(part, 'base64url').toString())
@@ -78,7 +77,6 @@ describe('apnsPayload', () => {
   it('shows the digest as an alert and keeps its link', () => {
     expect(JSON.parse(apnsPayload(message))).toEqual({
       aps: { alert: { title: message.title, body: message.body }, sound: 'default' },
-      url: '/',
     })
   })
 })

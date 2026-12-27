@@ -7,7 +7,7 @@ import { handleDigest, type Deps, type DueDigest } from './handler.ts'
 const supabase = adminClient()
 
 const deps: Deps = {
-  ...(await createPushSender(supabase)),
+  ...createPushSender(supabase),
   claimDueDigests: async () => unwrap<DueDigest[]>(await supabase.rpc('claim_due_digests')) ?? [],
   releaseDigest: async (digest) => {
     unwrap(

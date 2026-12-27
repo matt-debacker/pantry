@@ -21,10 +21,10 @@ export interface DigestRunSummary {
   sent: number
   failed: number
   removed: number
-  /** Members whose every browser failed, left for the next run to retry. */
+  /** Members whose every phone failed, left for the next run to retry. */
   retrying: number
-  /** Members due a push digest who have no browser signed up, so got nothing. */
-  noBrowser: number
+  /** Members due a push digest who have no phone signed up, so got nothing. */
+  noPhone: number
   /** Members who chose email only, which isn't built yet. */
   skipped: number
 }
@@ -32,8 +32,8 @@ export interface DigestRunSummary {
 const wantsPush = (digest: DueDigest) => digest.channel !== 'email'
 
 /**
- * One hourly run: claims the due digests and pushes each to every browser its
- * member has allowed. Safe to call any number of times, since a member is
+ * One hourly run: claims the due digests and pushes each to every iPhone its
+ * member has signed up. Safe to call any number of times, since a member is
  * claimed at most once a day. Delivery is at most once: if the run dies after
  * claiming, that day's digest is lost rather than risking two.
  */
@@ -50,7 +50,7 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
     throw error
   }
 
-  // A household has a handful of browsers, so all pushes go out at once.
+  // A household has a handful of phones, so all pushes go out at once.
   const sends = await Promise.all(
     pushDigests.map(async (digest) => {
       const message = digestMessage(digest.items, digest.local_date)
@@ -66,15 +66,13 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
   )
   const results = sends.flatMap((send) => send.results)
 
-  // Retry a member when a browser failed and none took it. Withdrawn browsers
+  // Retry a member when a phone failed and none took it. Withdrawn phones
   // and refused messages won't do better next hour, so they don't count.
   const toRetry = sends
     .filter(({ results }) => results.some(({ result }) => result === 'failed'))
     .filter(({ results }) => !results.some(({ result }) => result === 'sent'))
     .map(({ digest }) => digest)
-  const gone = results
-    .filter(({ result }) => result === 'gone')
-    .map(({ target }) => target.endpoint)
+  const gone = results.filter(({ result }) => result === 'gone').map(({ target }) => target.token)
 
   // Cleanup and retries are independent: one failing doesn't stop the other,
   // and the run still reports the failure.
@@ -91,7 +89,7 @@ export async function runDigest(deps: Deps): Promise<DigestRunSummary> {
     failed: results.filter(({ result }) => result === 'failed' || result === 'rejected').length,
     removed: gone.length,
     retrying: toRetry.length,
-    noBrowser: sends.filter(({ results }) => results.length === 0).length,
+    noPhone: sends.filter(({ results }) => results.length === 0).length,
     skipped: digests.length - pushDigests.length,
   }
 }

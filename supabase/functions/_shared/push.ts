@@ -1,40 +1,28 @@
-/** What the phone or browser shows. */
+/** What the phone shows. Tapping it opens the app's Notifications screen. */
 export interface PushMessage {
   title: string
   body: string
-  /** Opened when the notification is tapped in a browser; the iPhone app opens its Notifications screen. */
-  url: string
-  /** A newer message replaces an undelivered older one on the same topic. At most 32 letters, digits, - or _. */
+  /** A newer message replaces an undelivered older one on the same topic. At most 64 bytes. */
   topic: string
 }
 
+/** An iPhone signed up for notifications. */
 export interface PushTarget {
-  /** A web push address, or an iPhone's device token when `kind` is 'apns'. */
-  endpoint: string
+  /** The app's push token on that phone. */
+  token: string
   user_id: string
-  p256dh: string
-  auth: string
-  /** Defaults to 'web'. */
-  kind?: 'web' | 'apns'
 }
 
 /**
- * `gone`: the browser or phone withdrew the subscription for good.
- * `failed`: worth another try (push service down, rate limited, network).
- * `rejected`: the push service refused this message, so trying again won't help.
+ * `gone`: the phone no longer takes notifications from the app.
+ * `failed`: worth another try (Apple down, rate limited, network).
+ * `rejected`: Apple refused this message, so trying again won't help.
  */
 export type PushResult = 'sent' | 'gone' | 'failed' | 'rejected'
 
-/** Sorts a push service's error status into a PushResult. */
-export function pushResultForStatus(status: number): Exclude<PushResult, 'sent'> {
-  if (status === 404 || status === 410) return 'gone'
-  if (status === 429 || status >= 500) return 'failed'
-  return 'rejected'
-}
-
-/** Finds people's browsers and phones, and sends to them. */
+/** Finds people's iPhones, and sends to them. */
 export interface PushSender {
   pushTargets: (userIds: string[]) => Promise<PushTarget[]>
   sendPush: (target: PushTarget, message: PushMessage) => Promise<PushResult>
-  removePushTargets: (endpoints: string[]) => Promise<void>
+  removePushTargets: (tokens: string[]) => Promise<void>
 }

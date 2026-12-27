@@ -24,5 +24,5 @@ export function digestMessage(digest: DigestItem[], localDate: string): PushMess
       : soon === 0
         ? `${items(expired)} expired`
         : `${items(expired)} expired, ${soon} ${expireSoon}`
-  return { title, body: 'Tap to see the list.', url: '/', topic: 'expiry-digest' }
+  return { title, body: 'Tap to see the list.', topic: 'expiry-digest' }
 }

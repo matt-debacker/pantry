@@ -13,7 +13,7 @@ const CORS_HEADERS = {
 }
 
 /**
- * Pushes every notification that hasn't been yet, to all its member's phones and browsers. Each is
+ * Pushes every notification that hasn't been yet, to all its member's phones. Each is
  * tried once: one that fails is still on the Notifications screen.
  */
 export async function sendUnsent(deps: Deps): Promise<void> {
@@ -25,14 +25,14 @@ export async function sendUnsent(deps: Deps): Promise<void> {
       targets
         .filter((target) => target.user_id === notification.user_id)
         .map(async (target) => ({
-          endpoint: target.endpoint,
+          token: target.token,
           result: await deps
             .sendPush(target, notificationMessage(notification))
             .catch((): PushResult => 'failed'),
         })),
     ),
   )
-  const gone = results.filter(({ result }) => result === 'gone').map(({ endpoint }) => endpoint)
+  const gone = results.filter(({ result }) => result === 'gone').map(({ token }) => token)
   if (gone.length) await deps.removePushTargets([...new Set(gone)])
 }
 

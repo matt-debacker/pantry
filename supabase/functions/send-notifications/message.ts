@@ -17,7 +17,7 @@ export type UnsentNotification = {
 export function notificationMessage(notification: UnsentNotification): PushMessage {
   const { kind, data } = notification
   // The same invite makes both kinds, for different people, so its id is enough.
-  const common = { url: '/', topic: notification.source_key.replaceAll('-', '') }
+  const common = { topic: notification.source_key.replaceAll('-', '') }
   return kind === 'household_invite'
     ? {
         ...common,

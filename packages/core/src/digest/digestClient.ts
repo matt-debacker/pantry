@@ -10,19 +10,10 @@ export interface DigestSettings {
   timeZone: string
 }
 
-/** What a browser hands back when it allows push: where to send, and the keys. */
-export interface BrowserPushSubscription {
-  endpoint: string
-  p256dh: string
-  auth: string
-}
-
 export interface DigestClient {
   /** The signed-in member's settings, or null before they have saved any. */
   settings(): Promise<DigestSettings | null>
   save(settings: DigestSettings): Promise<void>
-  /** Remembers this browser for the digest, taking it over from anyone else who used it. */
-  savePushSubscription(subscription: BrowserPushSubscription): Promise<void>
   /** Remembers this phone (the iOS app's push token) for the digest, taking it over from anyone else who used it. */
   saveDeviceToken(token: string): Promise<void>
   /** Stops the digest on this phone. The member's other phones keep getting it. */
@@ -45,9 +36,6 @@ export function supabaseDigestClient(client: SupabaseClient): DigestClient {
           .from('digest_settings')
           .upsert({ enabled, send_hour: sendHour, time_zone: timeZone }, { onConflict: 'user_id' }),
       )
-    },
-    async savePushSubscription({ endpoint, p256dh, auth }) {
-      unwrap(await client.rpc('save_push_subscription', { endpoint, p256dh, auth }))
     },
     async saveDeviceToken(token) {
       unwrap(await client.rpc('save_device_token', { token }))

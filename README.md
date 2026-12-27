@@ -27,6 +27,8 @@ cp .env.example .env.local   # then fill in your Supabase URL and anon key (see 
 
 The app runs without Supabase configured, keeping data on the device, and shows a notice until the env vars are set.
 
+If a browser keeps showing an old version of the app, clear the site data for `localhost:5173`. Earlier builds installed a service worker that can outlive them.
+
 ## Scripts
 
 | Command                | What it does                        |

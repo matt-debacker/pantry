@@ -15,7 +15,7 @@ const SANDBOX = 'https://api.sandbox.push.apple.com'
 const JWT_LIFETIME_SECONDS = 50 * 60
 const ONE_DAY_SECONDS = 24 * 60 * 60
 
-/** The settings from the function's secrets, or null when APNs isn't set up (web push still works). */
+/** The settings from the function's secrets, or null when APNs isn't set up. */
 export function apnsConfigFromEnv(get: (name: string) => string): ApnsConfig | null {
   const keyPem = keyPemFromSecret(get('APNS_KEY_P8'))
   const keyId = get('APNS_KEY_ID').trim()
@@ -32,11 +32,10 @@ export const apnsJwt = (config: ApnsConfig, nowSeconds: number) =>
 export function apnsPayload(message: PushMessage): string {
   return JSON.stringify({
     aps: { alert: { title: message.title, body: message.body }, sound: 'default' },
-    url: message.url,
   })
 }
 
-/** Sorts Apple's error response into a PushResult, like pushResultForStatus does for web push. */
+/** Sorts Apple's error response into a PushResult. */
 export function apnsResultForResponse(
   status: number,
   reason: string | undefined,

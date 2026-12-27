@@ -19,13 +19,7 @@ const joined: UnsentNotification = {
   source_key: '0b7c2a52-6f0e-4a86-9d8e-0f6a5f1f2a11',
   data: { name: 'Gus', household_name: 'The Smiths' },
 }
-const target = (user_id: string, endpoint: string): PushTarget => ({
-  user_id,
-  endpoint,
-  p256dh: '',
-  auth: '',
-  kind: 'apns',
-})
+const target = (user_id: string, token: string): PushTarget => ({ user_id, token })
 
 function fakeDeps(waiting: UnsentNotification[], targets: PushTarget[], result?: PushResult) {
   return {
@@ -57,8 +51,8 @@ describe('notificationMessage', () => {
     )
   })
 
-  it('has a topic web push accepts', () => {
-    expect(notificationMessage(invite).topic).toMatch(/^[\w-]{1,32}$/)
+  it('has a topic Apple accepts', () => {
+    expect(notificationMessage(invite).topic).toMatch(/^[\w-]{1,64}$/)
   })
 })
 

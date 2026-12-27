@@ -1,6 +1,4 @@
-import { platform } from '../platform'
 import { useEffect, useState } from 'react'
-import { pushSupport, subscribeThisBrowser, type PushSupport } from './browserPush'
 import { registerPhone } from './registerPhone'
 import type { DigestClient, DigestSettings } from '@shelftotable/core/digest/digestClient'
 import { ErrorMessage } from '../ui/ErrorMessage'
@@ -13,22 +11,8 @@ const hourLabel = (hour: number) =>
 
 const localTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
-const SUPPORT_NOTES: Record<Exclude<PushSupport, 'ready'>, string> = {
-  install:
-    'On iPhone and iPad, add Shelf To Table to your Home Screen first: tap Share, then Add to Home Screen. Open Shelf To Table from there to turn this on.',
-  unsupported: "This browser can't show notifications. Try Chrome, Edge, Firefox or Safari.",
-  unconfigured: "Notifications aren't set up for this copy of Shelf To Table yet.",
-}
-
 /** The signed-in member's daily expiry digest: on or off, and when it arrives. */
-export function DigestSettingsSection({
-  client,
-  support = pushSupport(),
-}: {
-  client: DigestClient
-  /** Passed in by tests; the app reads it from the browser. */
-  support?: PushSupport
-}) {
+export function DigestSettingsSection({ client }: { client: DigestClient }) {
   const [settings, setSettings] = useState<DigestSettings | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -92,18 +76,14 @@ export function DigestSettingsSection({
     )
   }
 
-  async function subscribeHere() {
-    if (platform.nativePush) await registerPhone(client)
-    else await client.savePushSubscription(await subscribeThisBrowser())
-  }
-
-  async function save(changes: Partial<DigestSettings>, subscribe: boolean) {
+  async function save(changes: Partial<DigestSettings>) {
     const next = { ...settings!, ...changes, timeZone: localTimeZone() }
     setBusy(true)
     setError(null)
     setStatus(null)
     try {
-      if (subscribe) await subscribeHere()
+      // Turning on needs the phone's permission first.
+      if (changes.enabled) await registerPhone(client)
       await client.save(next)
       setSettings(next)
       setStatus(
@@ -118,12 +98,6 @@ export function DigestSettingsSection({
     }
   }
 
-  const canSubscribe = support === 'ready'
-  // Turning on needs this browser's permission first, from the same tap. It
-  // always saves this browser, even one already signed up, since someone else
-  // may have signed it up; saving again reuses its subscription.
-  const turnOn = () => void save({ enabled: true }, canSubscribe)
-
   return (
     <section className="digest">
       <h3>Daily expiry digest</h3>
@@ -131,15 +105,12 @@ export function DigestSettingsSection({
         One notification a day when food has expired or expires in the next 3 days. Tap it, or the
         bell at the top, for the list. Nothing is sent on days with nothing to report.
       </p>
-      {support !== 'ready' && <p className="notice">{SUPPORT_NOTES[support]}</p>}
       <label className="digest-toggle">
         <input
           type="checkbox"
           checked={settings.enabled}
-          disabled={busy || (!settings.enabled && !canSubscribe)}
-          onChange={(event) =>
-            event.target.checked ? turnOn() : void save({ enabled: false }, false)
-          }
+          disabled={busy}
+          onChange={(event) => void save({ enabled: event.target.checked })}
         />
         Send me a daily digest
       </label>
@@ -149,7 +120,7 @@ export function DigestSettingsSection({
           <select
             value={settings.sendHour}
             disabled={busy}
-            onChange={(event) => void save({ sendHour: Number(event.target.value) }, false)}
+            onChange={(event) => void save({ sendHour: Number(event.target.value) })}
           >
             {HOURS.map((hour) => (
               <option key={hour} value={hour}>

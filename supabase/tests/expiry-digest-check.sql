@@ -1,6 +1,6 @@
--- Expiry digest check: settings and push subscriptions stay private to each
--- member, and claim_due_digests sends each member at most one digest a day, at
--- their hour in their time zone, only when something is expiring.
+-- Expiry digest check: settings stay private to each member, and
+-- claim_due_digests sends each member at most one digest a day, at their hour in
+-- their time zone, only when something is expiring.
 -- Run after the migrations, like rls-check.sql.
 
 \set ON_ERROR_STOP on
@@ -28,24 +28,14 @@ insert into batches (product_id, quantity, unit, location, expiry_date)
     ('Jam', 0, '2030-01-02')) as b (name, quantity, expiry_date) on b.name = p.name;
 insert into digest_settings (enabled, send_hour, time_zone)
   values (true, 8, 'America/New_York');
-select save_push_subscription('https://fcm.googleapis.com/fcm/send/d1', 'key', 'secret');
 
 select pg_temp.expect_error(
   $q$insert into digest_settings (user_id, time_zone) values ('d1d1d1d1-0000-0000-0000-0000000000d1', 'Mars/Olympus')$q$,
   'digest_settings_time_zone_check');
 
 select pg_temp.expect_error(
-  $q$select save_push_subscription('https://evil.example/fcm.googleapis.com/', 'k', 'a')$q$,
-  'push_subscriptions_endpoint_check');
-select pg_temp.expect_error(
   $q$insert into digest_settings (user_id, time_zone) values ('d1d1d1d1-0000-0000-0000-0000000000d1', 'UTC+5')$q$,
   'digest_settings_time_zone_check');
-select save_push_subscription('https://web.push.apple.com/QGx', 'key', 'secret');
-select save_push_subscription('https://updates.push.services.mozilla.com/wpush/v2/x', 'key', 'secret');
-do $$ begin
-  assert (select count(*) from push_subscriptions) = 3, 'Apple, Mozilla and Google push services accepted';
-end $$;
-delete from push_subscriptions where endpoint not like 'https://fcm%';
 
 -- D2 shares nothing with D1 and has an empty pantry ---------------------------
 set request.jwt.claim.sub = 'd2d2d2d2-0000-0000-0000-0000000000d2';
@@ -54,7 +44,6 @@ insert into digest_settings (enabled, send_hour, time_zone) values (true, 6, 'UT
 
 do $$ begin
   assert (select count(*) from digest_settings) = 1, 'D2 sees only its own settings';
-  assert not exists (select 1 from push_subscriptions), 'D2 sees no one else''s browser';
 end $$;
 select pg_temp.expect_no_rows($q$update digest_settings set enabled = false
   where user_id = 'd1d1d1d1-0000-0000-0000-0000000000d1'$q$);
@@ -63,19 +52,6 @@ select pg_temp.expect_error($q$insert into digest_settings (user_id)
 select pg_temp.expect_error($q$select claim_due_digests()$q$, 'permission denied');
 select pg_temp.expect_error($q$select expiring_items(auth.uid(), current_date)$q$, 'permission denied');
 select pg_temp.expect_error($q$select release_digest(auth.uid(), current_date)$q$, 'permission denied');
-select pg_temp.expect_error(
-  $q$insert into push_subscriptions (endpoint, p256dh, auth) values ('https://fcm.googleapis.com/fcm/send/x', 'k', 'a')$q$,
-  'row-level security');
-
--- D2 signs in on D1's browser: the subscription moves to D2.
-select save_push_subscription('https://fcm.googleapis.com/fcm/send/d1', 'new-key', 'new-secret');
-do $$ begin
-  assert (select p256dh from push_subscriptions) = 'new-key', 'D2 now owns the browser';
-end $$;
-set request.jwt.claim.sub = 'd1d1d1d1-0000-0000-0000-0000000000d1';
-do $$ begin
-  assert not exists (select 1 from push_subscriptions), 'D1 no longer does';
-end $$;
 
 -- The hourly job ----------------------------------------------------------------
 reset role;
@@ -123,7 +99,7 @@ do $$ begin
          = 'd2d2d2d2-0000-0000-0000-0000000000d2', 'only D2 the next morning';
 end $$;
 
--- Releasing a claim (no browser took it) lets the next run try again, once.
+-- Releasing a claim (no phone took it) lets the next run try again, once.
 select release_digest('d2d2d2d2-0000-0000-0000-0000000000d2', '2030-01-11');
 do $$ begin
   assert (select count(*) from claim_due_digests('2030-01-11 07:00+00')) = 1, 'retried after release';

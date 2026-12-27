@@ -30,10 +30,6 @@ export interface Platform {
   restart(): void
   /** Small key-value storage for filters, pending invites and the offline stores. */
   storage(): Storage
-  /** True on an iPhone or iPad, where web push has extra conditions. */
-  isAppleMobile(): boolean
-  /** True when running from the Home Screen (or a native shell) instead of a browser tab. */
-  isInstalled(): boolean
   /**
    * Opens a sign-in page (Google) somewhere that can come back to the app, when the page
    * can't simply replace this one. Absent on the web, where the page is just navigated to.
@@ -48,7 +44,7 @@ export interface Platform {
    * opened while it runs. The web never has any. Returns a function that stops listening.
    */
   onOpenUrl(handler: (address: string) => void): () => void
-  /** Notifications through the phone's own push service. Absent on the web, which uses web push. */
+  /** Notifications through the phone's own push service. Absent in a browser. */
   nativePush?: {
     /** Asks to show notifications, if the phone hasn't asked yet, and returns its push token. */
     register(): Promise<string>
