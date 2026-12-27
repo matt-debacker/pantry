@@ -7,7 +7,7 @@ import type {
 import type { Household } from '@shelftotable/core/household/householdClient'
 import type { AppleCredential } from '../platform/platform'
 import { ErrorMessage } from '../ui/ErrorMessage'
-import { errorText } from '../lib/errorText'
+import { useAttempt } from '../ui/useAttempt'
 
 const NO_HOUSEHOLD: HouseholdShare = { shared: false, ownRecipes: 0 }
 
@@ -32,29 +32,16 @@ export function DeleteAccountSection({
   // What deleting would leave behind; null until the person asks to delete.
   const [share, setShare] = useState<HouseholdShare | null>(null)
   const [alsoRecipes, setAlsoRecipes] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function run(action: () => Promise<void>, fallback: string) {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-    } catch (err) {
-      setError(errorText(err, fallback))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { busy, error, setError, attempt } = useAttempt()
 
   const open = () =>
-    run(async () => {
+    attempt(async () => {
       setAlsoRecipes(false)
       setShare(household ? await client.householdShare(household.id, userId) : NO_HOUSEHOLD)
     }, 'Could not check your household')
 
   const confirm = () =>
-    run(async () => {
+    attempt(async () => {
       let appleCode: string | undefined
       if (askApple) {
         const credential = await askApple()

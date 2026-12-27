@@ -26,6 +26,9 @@ vi.mock('../src/lib/supabase', () => ({
       },
       signOut: async () => {
         mocks.calls.push('signOut')
+        // As in Supabase, someone who signed in meanwhile stays signed in.
+        if (mocks.session !== alex) return { error: null }
+        mocks.session = null
         mocks.listener('SIGNED_OUT', null)
         return { error: null }
       },
@@ -59,10 +62,30 @@ describe('The digest on a signed-out phone', () => {
   it('takes the phone off the account before the session ends, then silences it', async () => {
     render(<App />)
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
-    expect(mocks.calls).toEqual(['forgetPhone'])
-    await act(async () => mocks.finishForgetting())
+    // The screen doesn't wait for the server.
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
-    expect(mocks.calls).toEqual(['forgetPhone', 'signOut', 'silencePhone'])
+    expect(mocks.calls).toEqual(['forgetPhone', 'silencePhone'])
+    await act(async () => mocks.finishForgetting())
+    expect(mocks.calls).toEqual(['forgetPhone', 'silencePhone', 'signOut'])
+  })
+
+  it('stays on the sign-in screen when the old sign-in is renewed on the way out', async () => {
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    act(() => mocks.listener('TOKEN_REFRESHED', alex))
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+    await act(async () => mocks.finishForgetting())
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+  })
+
+  it('lets in someone who signed in before signing out had finished', async () => {
+    const sam = { user: { id: 'u2', email: 'sam@example.com' } }
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }))
+    mocks.session = sam
+    act(() => mocks.listener('SIGNED_IN', sam))
+    await act(async () => mocks.finishForgetting())
+    expect(await screen.findByText('sam@example.com')).toBeInTheDocument()
   })
 
   it('silences a phone whose session ended some other way', async () => {

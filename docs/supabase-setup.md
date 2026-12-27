@@ -69,13 +69,7 @@ References: [Passwordless email sign-in](https://supabase.com/docs/guides/auth/p
 
 Recipe import from a link runs in the `import-recipe` Edge Function (`supabase/functions/import-recipe/`), because the browser can't fetch other sites' pages. It needs no secrets: `SUPABASE_URL` and `SUPABASE_ANON_KEY` are provided by Supabase.
 
-To deploy it without the Supabase CLI:
-
-1. In the Supabase dashboard, open **Edge Functions > Deploy a new function > Via Editor**.
-2. Name it `import-recipe`.
-3. Add the three files from `supabase/functions/import-recipe/` (`index.ts`, `handler.ts`, `extract.ts`) with the same names, then **Deploy function**.
-
-With the CLI it is `supabase functions deploy import-recipe`. Redeploy after any change to those files.
+This function shares files with others through `_shared/`, so deploy it with the CLI. In Terminal, in the repo folder, run `npx supabase@latest login`, then `npx supabase@latest functions deploy import-recipe --use-api --remote=<project-ref>`. Redeploy after any change to its files or `_shared/http.ts`.
 
 ### Daily expiry digest
 
