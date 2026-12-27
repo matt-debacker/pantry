@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => {
     fire: (url: string) => urlListener({ url }),
     close: vi.fn(async () => {}),
     open: vi.fn(async (_options: { url: string }) => {}),
+    unregister: vi.fn(async () => {}),
     push: {
       permission: 'granted',
       answers: true,
@@ -36,6 +37,7 @@ vi.mock('@capacitor/push-notifications', () => ({
       mocks.push.handlers[name] = cb
       return { remove: async () => {} }
     },
+    unregister: mocks.unregister,
     register: async () => {
       if (mocks.push.answers) mocks.push.handlers.registration?.({ value: 'device-token' } as never)
     },
@@ -93,6 +95,11 @@ describe('nativePlatform', () => {
   it('registers for push and returns the device token', async () => {
     mocks.push.permission = 'granted'
     expect(await nativePlatform.nativePush?.register()).toBe('device-token')
+  })
+
+  it('unregisters from push', async () => {
+    await nativePlatform.nativePush?.unregister()
+    expect(mocks.unregister).toHaveBeenCalled()
   })
 
   it('shares one registration between callers that ask at the same time', async () => {

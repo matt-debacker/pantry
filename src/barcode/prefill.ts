@@ -17,7 +17,6 @@ export function toPrefill(result: BarcodeResult): ScanPrefill {
         packageUnit,
         pack: pack ?? null,
         note: 'Found in your saved items.',
-        savedName: name,
       }
     }
     case 'suggested':

@@ -48,4 +48,32 @@ describe('LineForm', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Save changes' }))
     expect(onSave).toHaveBeenCalledWith([{ id: 'a', edit: { name: 'egg', amount: 2, unit: null } }])
   })
+
+  it('saves once when tapped twice, then can save again if the sheet stays open', async () => {
+    let finish: () => void = () => {}
+    const onSave = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)))
+    render(
+      <LineForm
+        line={line([item('a', 2)])}
+        recipeTitles={new Map()}
+        units={BUILT_IN_UNITS}
+        onSave={onSave}
+        onDelete={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Item'), 's')
+    await user.dblClick(screen.getByRole('button', { name: 'Save changes' }))
+    expect(onSave).toHaveBeenCalledTimes(1)
+    for (const name of ['Saving…', 'Cancel', 'Delete']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled()
+    }
+
+    // The screen closes the sheet only when the save worked, so a failed one ends up here.
+    finish()
+    expect(await screen.findByRole('button', { name: 'Save changes' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    expect(screen.getByLabelText('Item')).toHaveValue('eggs')
+  })
 })

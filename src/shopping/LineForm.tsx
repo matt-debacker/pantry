@@ -5,6 +5,7 @@ import type { ShoppingItemChange } from '@shelftotable/core/recipes/types'
 import { UnitSelect } from '../ui/UnitSelect'
 import type { ShoppingLine } from '@shelftotable/core/shopping/lines'
 import { ErrorMessage } from '../ui/ErrorMessage'
+import { useOneAtATime } from '../ui/useOneAtATime'
 
 /**
  * Edits a shopping list line: one name and unit, and an amount for each recipe on a merged line
@@ -38,6 +39,7 @@ export function LineForm({
     items.map((item) => (item.amount === null ? '' : String(item.amount))),
   )
   const [error, setError] = useState<string | null>(null)
+  const { busy: saving, run } = useOneAtATime()
 
   const amountLabel = (index: number) => {
     if (items.length === 1) return 'Amount'
@@ -45,7 +47,7 @@ export function LineForm({
     return `Amount for ${(recipeId && recipeTitles.get(recipeId)) || 'extra'}`
   }
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) return setError('Enter what to buy.')
     const parsed = amounts.map(amountToSave)
@@ -56,11 +58,13 @@ export function LineForm({
       return setError('Enter every amount, or set the unit to no unit.')
     }
     setError(null)
-    void onSave(
-      items.map((item, index) => ({
-        id: item.id,
-        edit: { name, amount: parsed[index], unit: unit || null },
-      })),
+    await run(async () =>
+      onSave(
+        items.map((item, index) => ({
+          id: item.id,
+          edit: { name, amount: parsed[index], unit: unit || null },
+        })),
+      ),
     )
   }
 
@@ -90,13 +94,13 @@ export function LineForm({
       </label>
       <ErrorMessage>{error ?? saveError}</ErrorMessage>
       <div className="actions sheet-footer">
-        <button type="submit" className="primary">
-          Save changes
+        <button type="submit" className="primary" disabled={saving}>
+          {saving ? 'Saving…' : 'Save changes'}
         </button>
-        <button type="button" onClick={onCancel}>
+        <button type="button" disabled={saving} onClick={onCancel}>
           Cancel
         </button>
-        <button type="button" className="quiet danger-text" onClick={onDelete}>
+        <button type="button" className="quiet danger-text" disabled={saving} onClick={onDelete}>
           Delete
         </button>
       </div>

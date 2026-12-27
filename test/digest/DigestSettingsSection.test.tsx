@@ -22,6 +22,7 @@ function fakeClient(saved: DigestSettings | null = null): DigestClient {
     save: vi.fn(async () => {}),
     savePushSubscription: vi.fn(async () => {}),
     saveDeviceToken: vi.fn(async () => {}),
+    removeDeviceToken: vi.fn(async () => {}),
   }
 }
 
@@ -40,7 +41,9 @@ describe('DigestSettingsSection', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Send me a daily digest' }))
     expect(client.savePushSubscription).toHaveBeenCalledWith(here)
     expect(client.save).toHaveBeenCalledWith({ enabled: true, sendHour: 8, timeZone: zone })
-    expect(await screen.findByRole('status')).toHaveTextContent('arrives around 8')
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      /^Your digest arrives around 8.AM, on days something is expiring\.$/,
+    )
     expect(screen.getByRole('combobox', { name: 'Time' })).toHaveValue('8')
   })
 
