@@ -102,7 +102,8 @@ function MainScreens({
     <>
       <header className="screen-header">
         <h1>{TITLES[shown]}</h1>
-        {subtitle}
+        {/* The Household tab starts with the household's name itself. */}
+        {shown !== 'household' && subtitle}
       </header>
       {shown === 'pantry' && <InventoryScreen request={request} />}
       {(shown === 'recipes' || unsaved) && (

@@ -219,7 +219,12 @@ export function HouseholdScreen({
 
       <h3>Invites</h3>
       <p className="hint">Each link works once and expires after 7 days.</p>
-      <button type="button" className="primary" disabled={busy} onClick={() => void createInvite()}>
+      <button
+        type="button"
+        className="primary create-invite"
+        disabled={busy}
+        onClick={() => void createInvite()}
+      >
         Create invite link
       </button>
       {link && (
@@ -230,7 +235,11 @@ export function HouseholdScreen({
           </button>
         </div>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p role="status" className="invite-notice">
+          {notice}
+        </p>
+      )}
       <ul className="invites">
         {invites.map((invite) => (
           <li key={invite.id}>
