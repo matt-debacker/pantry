@@ -15,11 +15,11 @@ const name = z.string().min(1).max(200)
 const date = z.iso.date()
 const unitCode = z.string().min(1).max(40)
 
-/** Fixed choices rather than free text, so the function can't be used to ask Claude anything else. */
-export const STYLES = ['quick', 'vegetarian', 'one_pan'] as const
-export type Style = (typeof STYLES)[number]
+/** Styles can be the person's own words, so they are kept too short and few to ask much else. */
+export const MAX_STYLES = 20
+export const MAX_STYLE_LENGTH = 30
 
-/** What the app sends: only pantry items, unit codes and fixed choices. Unknown fields are refused. */
+/** What the app sends: only pantry items, unit codes, styles and past titles. Unknown fields are refused. */
 export const suggestRequestSchema = z.strictObject({
   /** The person's own date, to judge what expires soon. */
   today: date,
@@ -37,7 +37,7 @@ export const suggestRequestSchema = z.strictObject({
     .max(MAX_PANTRY_ITEMS),
   /** The unit codes a recipe can use. */
   units: z.array(unitCode).min(1).max(MAX_UNITS),
-  styles: z.array(z.enum(STYLES)).max(STYLES.length),
+  styles: z.array(z.string().trim().min(1).max(MAX_STYLE_LENGTH)).max(MAX_STYLES),
   avoid: z.array(name).max(MAX_AVOID),
 })
 

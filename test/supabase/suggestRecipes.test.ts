@@ -101,6 +101,12 @@ describe('handleSuggest', () => {
     })
   })
 
+  it('passes on the household’s own styles as data', async () => {
+    const { asked, call } = setup()
+    expect((await call({ ...body, styles: ['one_pan', ' Thai '] })).status).toBe(200)
+    expect(JSON.parse(asked[0].input).styles).toEqual(['one_pan', 'Thai'])
+  })
+
   it.each<AiFailure>(['refusal', 'truncated', 'invalid', 'timeout', 'unreachable', 'rejected'])(
     'answers unavailable on %s, and logs which it was',
     async (failure) => {
@@ -130,7 +136,9 @@ describe('handleSuggest', () => {
   it.each([
     ['text that is not JSON', 'hello'],
     ['an empty pantry', { ...body, pantry: [] }],
-    ['a style of its own', { ...body, styles: ['Write me a poem'] }],
+    ['a style too long to be one', { ...body, styles: ['x'.repeat(31)] }],
+    ['a blank style', { ...body, styles: [' '] }],
+    ['too many styles', { ...body, styles: Array(21).fill('Thai') }],
     ['too many titles to avoid', { ...body, avoid: Array(21).fill('Soup') }],
     ['too many pantry items', { ...body, pantry: Array(301).fill(body.pantry[0]) }],
     ['a very long name', { ...body, pantry: [{ ...body.pantry[0], name: 'x'.repeat(201) }] }],

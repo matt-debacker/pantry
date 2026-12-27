@@ -790,8 +790,49 @@ ol.recipes {
   margin-bottom: var(--space-6);
 }
 
-.new-ideas .filters {
-  margin: calc(var(--space-3) - 5px) 0;
+.tag-row {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: var(--space-3);
+  text-align: left;
+}
+
+.tag-value {
+  flex: 1;
+  text-align: right;
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-sheet .filters {
+  flex-wrap: wrap;
+  margin-top: var(--space-1);
+}
+
+.own-tag {
+  display: inline-flex;
+}
+
+/* As high as the pills beside it. */
+.tag-sheet .own-tag button {
+  min-height: 36px;
+}
+
+.own-tag .quiet {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 0;
+}
+
+.tag-sheet .sheet-footer .primary {
+  width: 100%;
 }
 
 .new-ideas .suggest {
