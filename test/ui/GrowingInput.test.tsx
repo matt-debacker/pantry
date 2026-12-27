@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { GrowingInput } from '../../src/ui/GrowingInput'
 
@@ -37,10 +37,30 @@ describe('GrowingInput', () => {
     expect(field).toHaveValue('rice')
   })
 
+  it.each([
+    ['while composing', { isComposing: true }],
+    ['just after composing, as in Safari', { keyCode: 229 }],
+  ])('leaves Return to the keyboard %s', (_, init) => {
+    const { field, onSubmit } = setup('ごはん')
+    const event = createEvent.keyDown(field, { key: 'Enter', ...init })
+    fireEvent(field, event)
+    expect(event.defaultPrevented).toBe(false)
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   it('joins pasted lines into one', async () => {
     const { field, user } = setup()
     await user.click(field)
     await user.paste('canned\r\ntomatoes')
     expect(field).toHaveValue('canned tomatoes')
+  })
+
+  it('keeps the cursor after lines pasted into the middle', async () => {
+    const { field, user } = setup('red onions')
+    await user.click(field)
+    ;(field as HTMLTextAreaElement).setSelectionRange(4, 4)
+    await user.paste('or\nwhite ')
+    expect(field).toHaveValue('red or white onions')
+    expect((field as HTMLTextAreaElement).selectionStart).toBe('red or white '.length)
   })
 })
