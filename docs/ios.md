@@ -4,6 +4,7 @@ The iOS app is the web app inside a [Capacitor](https://capacitorjs.com/) shell.
 
 - **App name:** Shelf To Table
 - **Bundle ID:** `com.mattdebacker.shelftotable` (permanent once the app is on the App Store)
+- **Devices:** iPhone only, in portrait. There is no iPad or landscape layout.
 - **Needs:** a Mac with Xcode, and an Apple Developer account for TestFlight and the App Store.
 
 ## Run it
