@@ -941,8 +941,24 @@ describe('InventoryScreen pantry view', () => {
   }
   const peas: ItemInput = { ...milk, name: 'Peas', category: 'frozen', location: 'freezer' }
 
-  it('shows one compact row per product, sectioned by category with counts', async () => {
-    await setup([rice, milk, cheese])
+  it('puts the soonest expiry first across categories, starting with expired items', async () => {
+    await setup([
+      { ...rice, name: 'Garlic', category: 'produce', expiryDate: daysFromNow(20) },
+      { ...rice, expiryDate: null },
+      { ...milk, name: 'Yogurt', expiryDate: daysFromNow(-2) },
+      { ...milk, expiryDate: daysFromNow(30) },
+    ])
+    const list = await screen.findByRole('region', { name: 'Soonest expiry' })
+    expect(list).toHaveTextContent('Soonest expiry · 4')
+    const rows = within(list).getAllByRole('heading', { level: 4 })
+    expect(rows.map((row) => row.textContent)).toEqual(['Yogurt', 'Garlic', 'Milk', 'Rice'])
+  })
+
+  it('shows one compact row per product, sectioned by category when sorted by name', async () => {
+    const { user } = await setup([rice, milk, cheese])
+    const sheet = await openFilters(user)
+    await user.click(sheet.getByRole('radio', { name: 'Name' }))
+    await user.click(sheet.getByRole('button', { name: 'Done' }))
     expect(await screen.findByRole('region', { name: 'Dairy' })).toHaveTextContent('Dairy · 2')
     expect(screen.getByRole('region', { name: 'Dry goods' })).toHaveTextContent('Dry goods · 1')
     // Compact rows hide the batch actions until opened.
@@ -1099,12 +1115,12 @@ describe('InventoryScreen pantry view', () => {
 
   it('shows where each item lives and badges only urgent expiry dates', async () => {
     await setup([{ ...milk, expiryDate: daysFromNow(1) }, rice])
-    const dairy = await screen.findByRole('region', { name: 'Dairy' })
-    expect(dairy.querySelector('.tile-fridge')).not.toBeNull()
-    expect(within(dairy).getByText('Tomorrow')).toHaveClass('badge', 'expiry-soon')
-    const dry = screen.getByRole('region', { name: 'Dry goods' })
-    expect(dry.querySelector('.tile-pantry')).not.toBeNull()
-    expect(dry.querySelector('.badge')).toBeNull()
+    const row = (name: string) => screen.getByRole('heading', { name }).closest('li')!
+    await screen.findByRole('heading', { name: 'Milk' })
+    expect(row('Milk').querySelector('.tile-fridge')).not.toBeNull()
+    expect(within(row('Milk')).getByText('Tomorrow')).toHaveClass('badge', 'expiry-soon')
+    expect(row('Rice').querySelector('.tile-pantry')).not.toBeNull()
+    expect(row('Rice').querySelector('.badge')).toBeNull()
   })
 
   it('opens the product in the list when a Use soon entry is tapped', async () => {

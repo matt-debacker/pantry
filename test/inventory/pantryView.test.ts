@@ -6,6 +6,7 @@ import {
   DEFAULT_FILTERS,
   groupByProduct,
   describeAmount,
+  listSections,
   loadFilters,
   loadUseSoonOpen,
   matchesQuery,
@@ -114,6 +115,31 @@ describe('toSections', () => {
       'canned',
       'zzz',
     ])
+  })
+})
+
+describe('listSections', () => {
+  const rows = groupByProduct([
+    batch('Garlic', 1, 'count', { category: 'produce', expiryDate: '2026-02-01' }),
+    batch('Apple', 1, 'count', { category: 'produce' }),
+    batch('Yogurt', 1, 'count', { category: 'dairy', expiryDate: '2026-01-01' }),
+  ])
+  const names = (sort: 'expiry' | 'name') =>
+    listSections(rows, sort, ['produce', 'dairy']).map((s) => [
+      s.category,
+      s.rows.map((r) => r.name),
+    ])
+  it('keeps the whole list in one section by expiry', () => {
+    expect(names('expiry')).toEqual([[null, ['Yogurt', 'Garlic', 'Apple']]])
+  })
+  it('splits the list into categories by name', () => {
+    expect(names('name')).toEqual([
+      ['produce', ['Apple', 'Garlic']],
+      ['dairy', ['Yogurt']],
+    ])
+  })
+  it('has no sections when nothing matches', () => {
+    expect(listSections([], 'expiry', [])).toEqual([])
   })
 })
 
