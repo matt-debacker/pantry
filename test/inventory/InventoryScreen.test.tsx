@@ -932,6 +932,81 @@ describe('InventoryScreen add sheet', () => {
   })
 })
 
+describe('InventoryScreen after adding an item', () => {
+  /** Adds an item named like something the category guess knows, in its usual place. */
+  async function add(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(screen.getByRole('button', { name: 'Open add form' }))
+    const form = within(screen.getByRole('form', { name: 'Add item' }))
+    await user.type(form.getByLabelText('Name'), name)
+    await user.click(form.getByRole('button', { name: 'Add item' }))
+  }
+
+  it('says what was added, in a live region that was there before', async () => {
+    const { user } = await setup([rice])
+    await screen.findByRole('heading', { name: 'Rice' })
+    await user.click(screen.getByRole('button', { name: 'Open add form' }))
+    const region = document.querySelector('[aria-live="polite"]')
+    expect(region).toBeEmptyDOMElement()
+    const form = within(screen.getByRole('form', { name: 'Add item' }))
+    // The saved item's own spelling is used.
+    await user.type(form.getByLabelText('Name'), 'rice')
+    await user.click(form.getByRole('button', { name: 'Add item' }))
+    expect(await screen.findByText('Added Rice.')).toBeInTheDocument()
+    expect(region).toHaveTextContent('Added Rice.')
+  })
+
+  it('clears a search that would hide the item, and scrolls to it', async () => {
+    const scrolled: string[] = []
+    Element.prototype.scrollIntoView = function () {
+      scrolled.push(this.id)
+    }
+    try {
+      const { store, user } = await setup([rice, milk])
+      await user.type(await screen.findByLabelText('Search items'), 'ric')
+      await add(user, 'Chicken breast')
+      expect(await screen.findByRole('heading', { name: 'Chicken breast' })).toBeInTheDocument()
+      expect(screen.getByLabelText('Search items')).toHaveValue('')
+      const product = (await store.listProducts()).find((p) => p.name === 'Chicken breast')!
+      expect(scrolled).toEqual([`row-${product.id}`])
+      expect(document.getElementById(`row-${product.id}`)).toHaveClass('just-added')
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    }
+  })
+
+  it('keeps a search and filters that show the item', async () => {
+    const { user } = await setup([rice, milk])
+    await user.type(await screen.findByLabelText('Search items'), 'chick')
+    await user.click(screen.getByRole('button', { name: /^Fridge/ }))
+    await add(user, 'Chicken breast')
+    expect(await screen.findByRole('heading', { name: 'Chicken breast' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Search items')).toHaveValue('chick')
+    expect(screen.getByRole('button', { name: /^Fridge/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('takes off a location or category filter that would hide the item', async () => {
+    const { user } = await setup([rice, milk, { ...rice, name: 'Soap', category: 'other' }])
+    await user.click(await screen.findByRole('button', { name: /^Pantry/ }))
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    await user.click(screen.getByRole('button', { name: 'Other' }))
+    await user.click(screen.getByRole('button', { name: 'Done' }))
+    await add(user, 'Chicken breast')
+    expect(await screen.findByRole('heading', { name: 'Chicken breast' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
+  })
+
+  it('says nothing was added, and keeps the search, when saving fails', async () => {
+    const { store, user } = await setup([rice])
+    await user.type(await screen.findByLabelText('Search items'), 'ric')
+    vi.spyOn(store, 'addBatch').mockRejectedValueOnce(new Error('Network down'))
+    await add(user, 'Chicken breast')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network down')
+    expect(screen.queryByText(/^Added/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Search items')).toHaveValue('ric')
+  })
+})
+
 describe('InventoryScreen pantry view', () => {
   const cheese: ItemInput = {
     ...milk,

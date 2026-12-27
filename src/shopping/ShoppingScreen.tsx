@@ -372,7 +372,10 @@ export function ShoppingScreen({
           line={stocking}
           store={store}
           inventory={stocked}
-          onAdded={() => recipes.removeShoppingItems(itemIds([stocking]))}
+          onAdded={(batch) => {
+            offerUndo(`Added ${batch.product.name} to the pantry.`)
+            return recipes.removeShoppingItems(itemIds([stocking]))
+          }}
           onClose={closeSheet}
         />
       )}

@@ -33,6 +33,8 @@ type Item = StockedBatch
 
 interface Props {
   items: Item[]
+  /** The batch just added here, to bring into view even when a filter would hide it. */
+  added?: Item | null
   /** The search text. */
   query: string
   onQuery: (query: string) => void
@@ -47,6 +49,7 @@ interface Props {
 
 export function BatchList({
   items,
+  added = null,
   query,
   onQuery,
   units,
@@ -96,6 +99,23 @@ export function BatchList({
 
   const update = (change: Partial<Filters>) =>
     setFilters((prev) => ({ ...prev, category, ...change }))
+  // A new item only takes off the filters that would hide it.
+  const [handled, setHandled] = useState(added)
+  // The product to highlight, until its animation ends.
+  const [highlighted, setHighlighted] = useState<string | null>(null)
+  if (added && added !== handled) {
+    setHandled(added)
+    setHighlighted(added.productId)
+    update({
+      location: filters.location === added.location ? added.location : 'all',
+      category: category === added.product.category ? category : 'all',
+    })
+  }
+  // In the middle, clear of the message and the tab bar at the bottom.
+  useEffect(() => {
+    if (added)
+      document.getElementById(`row-${added.productId}`)?.scrollIntoView?.({ block: 'center' })
+  }, [added])
   const filtered = filters.location !== 'all' || category !== 'all' || query.trim() !== ''
 
   return (
@@ -210,7 +230,16 @@ export function BatchList({
                   <li
                     key={row.productId}
                     id={`row-${row.productId}`}
-                    className={open ? 'group open' : 'group'}
+                    className={[
+                      'group',
+                      open && 'open',
+                      highlighted === row.productId && 'just-added',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    onAnimationEnd={(e) => {
+                      if (e.target === e.currentTarget) setHighlighted(null)
+                    }}
                   >
                     <div className="row-head">
                       <span className={`tile tile-${row.locations[0]}`}>

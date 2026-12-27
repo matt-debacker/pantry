@@ -157,22 +157,22 @@ export function useInventory(store: InventoryStore) {
           changes.packageUnit = scan.packageUnit
         }
       }
-      if (Object.keys(changes).length > 0) await store.updateProduct(existing.id, changes)
+      if (Object.keys(changes).length > 0) return store.updateProduct(existing.id, changes)
     }
     return existing
   }
 
-  /** Saves a new batch, and returns the product it belongs to. */
-  async function addBatch(form: StockForm, products?: Product[]): Promise<Product> {
+  /** Saves a new batch, and returns it with the product it belongs to. */
+  async function addBatch(form: StockForm, products?: Product[]): Promise<StockedBatch> {
     const product = await resolveProduct(form, undefined, products)
-    await store.addBatch({
+    const batch = await store.addBatch({
       productId: product.id,
       quantity: form.quantity,
       unit: form.unit,
       location: form.location,
       expiryDate: form.expiryDate,
     })
-    return product
+    return { ...batch, product }
   }
 
   return {
@@ -181,7 +181,14 @@ export function useInventory(store: InventoryStore) {
     batches: stocked,
     lastUnits,
     ...status,
-    addStock: (form: StockForm) => run(() => addBatch(form)),
+    /** Adds a batch and returns it, or null when that failed. */
+    addStock: async (form: StockForm): Promise<StockedBatch | null> => {
+      let added: StockedBatch | null = null
+      await run(async () => {
+        added = await addBatch(form)
+      })
+      return added
+    },
     /**
      * Adds several batches, going on past any that fail, and says which were saved. `error` is
      * then the first failure's.
@@ -194,8 +201,8 @@ export function useInventory(store: InventoryStore) {
         let products = state.products
         for (const form of forms) {
           try {
-            const product = await addBatch(form, products)
-            if (!products.includes(product)) products = [...products, product]
+            const { product } = await addBatch(form, products)
+            products = [...products.filter((p) => p.id !== product.id), product]
             saved.push(true)
           } catch (err) {
             failures.push(err)
