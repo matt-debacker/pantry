@@ -165,17 +165,12 @@ export function RecipeView(props: Props) {
                 {loading ? '…' : statusText(s)}
               </span>
               {!loading && s.status === 'similar' && (
-                <button
-                  type="button"
-                  className="quiet"
-                  aria-label={`Add ${s.ingredient.name} to shopping list`}
-                  disabled={busy || isListed([wholeIngredient(recipe, s.ingredient)])}
-                  onClick={() => void addItems([wholeIngredient(recipe, s.ingredient)])}
-                >
-                  {isListed([wholeIngredient(recipe, s.ingredient)])
-                    ? 'On the list'
-                    : 'Add to list'}
-                </button>
+                <AddAnyway
+                  name={s.ingredient.name}
+                  listed={isListed([wholeIngredient(recipe, s.ingredient)])}
+                  busy={busy}
+                  onAdd={() => void addItems([wholeIngredient(recipe, s.ingredient)])}
+                />
               )}
             </li>
           ))}
@@ -283,6 +278,21 @@ export function RecipeView(props: Props) {
         </ul>
       )}
     </article>
+  )
+}
+
+/** Lists an ingredient although something similar is in stock. */
+function AddAnyway(props: { name: string; listed: boolean; busy: boolean; onAdd: () => void }) {
+  return (
+    <button
+      type="button"
+      className="quiet"
+      aria-label={`Add ${props.name} to shopping list`}
+      disabled={props.busy || props.listed}
+      onClick={props.onAdd}
+    >
+      {props.listed ? 'On the list' : 'Add to list'}
+    </button>
   )
 }
 
