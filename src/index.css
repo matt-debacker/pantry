@@ -2054,6 +2054,18 @@ div.household-bar {
   box-shadow: var(--shadow-raised);
 }
 
+.group.just-added {
+  animation: just-added 2.5s ease-out;
+}
+
+@keyframes just-added {
+  0%,
+  50% {
+    border-color: var(--herb);
+    background: var(--herb-soft);
+  }
+}
+
 .group .row-head {
   display: grid;
   grid-template-columns: 44px 1fr auto;

@@ -3,6 +3,7 @@ import { ScanFlow } from '../barcode/ScanFlow'
 import { BatchForm, type ScanPrefill } from '../inventory/BatchForm'
 import { Sheet } from '../ui/Sheet'
 import type { InventoryStore } from '@shelftotable/core/inventory/store'
+import type { StockedBatch } from '@shelftotable/core/inventory/types'
 import type { useInventory } from '../inventory/useInventory'
 import type { ShoppingLine } from '@shelftotable/core/shopping/lines'
 import { ErrorMessage } from '../ui/ErrorMessage'
@@ -10,7 +11,7 @@ import { ErrorMessage } from '../ui/ErrorMessage'
 /**
  * Adds a bought line to the pantry: the usual add form, filled in from the line, with the
  * category's default expiry date. "Scan barcode instead" fills it from a scan, keeping the
- * list's amount. `onAdded` runs once the batch is saved, to take the line off the list.
+ * list's amount. `onAdded` gets the batch once it's saved, to take the line off the list.
  */
 export function StockLine({
   line,
@@ -22,7 +23,7 @@ export function StockLine({
   line: ShoppingLine
   store: InventoryStore
   inventory: ReturnType<typeof useInventory>
-  onAdded: () => Promise<unknown>
+  onAdded: (batch: StockedBatch) => Promise<unknown>
   onClose: () => void
 }) {
   const [scanning, setScanning] = useState(false)
@@ -57,10 +58,11 @@ export function StockLine({
         fromList={{ name: line.name, quantity: line.amount, unit: line.unit }}
         onScanInstead={scan ? undefined : () => setScanning(true)}
         onSubmit={async (form) => {
-          if (!(await inventory.addStock(form))) return
+          const added = await inventory.addStock(form)
+          if (!added) return
           // Saved: close before taking the line off, so a failed removal can't lead to a second add.
           onClose()
-          await onAdded()
+          await onAdded(added)
         }}
         onCancel={onClose}
       />
