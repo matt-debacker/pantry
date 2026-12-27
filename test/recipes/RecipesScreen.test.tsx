@@ -134,6 +134,13 @@ describe('RecipesScreen', () => {
     expect(alert.parentElement).toHaveClass('toast')
     await user.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    // An error left on the recipe doesn't follow into its form, where it would look like a failed save.
+    vi.spyOn(store, 'addToShoppingList').mockRejectedValueOnce(new Error('Offline'))
+    await user.click(screen.getByRole('button', { name: 'Add missing to shopping list' }))
+    await screen.findByRole('alert')
+    await user.click(screen.getByRole('button', { name: 'Edit recipe' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('keeps the form open with the error when saving fails, and keeps a recipe when delete is cancelled', async () => {

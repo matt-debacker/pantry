@@ -933,6 +933,7 @@ ol.recipes {
   color: var(--warn);
 }
 
+.ingredient-stock .stock-expired,
 .ingredient-stock .stock-missing {
   background: var(--danger-soft);
   color: var(--danger);
@@ -1628,8 +1629,15 @@ button.quiet.danger-text {
   gap: var(--space-1);
 }
 
-.cook-lines .hint {
+.cook-lines .hint,
+.expired-note {
   margin: 0;
+}
+
+.expired-note {
+  color: var(--danger);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 /* Shopping list */
