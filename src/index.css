@@ -995,14 +995,60 @@ div.household-bar {
   font-weight: 500;
 }
 
+/* The name gets a line of its own, with amount, unit and note under it. */
 .ingredient-row {
   display: grid;
-  grid-template-columns: 4rem 6rem 1fr auto;
+  grid-template-columns: 4rem 6rem minmax(0, 1fr) auto;
   gap: 0.4rem;
+  align-items: start;
 }
 
-.ingredient-row input[aria-label^='Note'] {
+.ingredient-name {
   grid-column: 1 / 4;
+}
+
+.ingredient-note {
+  grid-column: 3 / -1;
+}
+
+.ingredient-remove {
+  grid-area: 1 / 4;
+  min-height: 48px;
+}
+
+/* The smallest iPhones, or a zoomed display: the note goes on its own line. */
+@media (max-width: 350px) {
+  .ingredient-note {
+    grid-column: 1 / -1;
+  }
+}
+
+/* An invisible copy of the text shares the field's grid cell and sets its height. */
+.growing-input {
+  display: grid;
+  min-width: 0;
+}
+
+.growing-input::after,
+.growing-input textarea {
+  grid-area: 1 / 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.growing-input::after {
+  /* The space keeps room for the cursor after a trailing space. */
+  content: attr(data-value) ' ';
+  padding: 12px calc(0.85rem + 1px);
+  visibility: hidden;
+}
+
+.growing-input textarea {
+  /* Centers a single line in the field's 48px, like the inputs beside it. */
+  padding-block: 11px;
+  overflow: hidden;
+  resize: none;
 }
 
 .recipe-form textarea,
