@@ -3,8 +3,10 @@ import type { AddRequest } from '../nav/AddSheet'
 import { useHouseholdData } from '../household/useHouseholdData'
 import { cookSummary } from '@shelftotable/core/recipes/format'
 import type { ImportResult } from '@shelftotable/core/recipes/importClient'
+import type { PhotoImportResult } from '@shelftotable/core/recipes/photoClient'
 import type { RecipeIdea } from '@shelftotable/core/recipes/ideas'
 import { ImportLinkForm } from './ImportLinkForm'
+import { ImportPhotoForm } from './ImportPhotoForm'
 import { monogram, stockSummary, tintFor } from '@shelftotable/core/recipes/look'
 import { NewIdeas } from './NewIdeas'
 import { RecipeForm, type UnsavedRecipe } from './RecipeForm'
@@ -23,14 +25,16 @@ import { tabPanelProps } from '../ui/tabPanelProps'
 
 type View =
   | { name: 'list' }
-  | { name: 'add'; imported?: RecipeInput & { sourceUrl: string }; idea?: RecipeIdea }
+  | { name: 'add'; imported?: RecipeInput; idea?: RecipeIdea }
   | { name: 'import' }
+  | { name: 'importPhoto' }
   | { name: 'show'; id: string }
   | { name: 'edit'; recipe: Recipe }
 
 export function RecipesScreen({
   request,
   importRecipe,
+  importPhoto,
   ideas,
   onOpenAiSetting,
   onUnsaved,
@@ -41,13 +45,15 @@ export function RecipesScreen({
   request?: AddRequest | null
   /** Reads the recipe at a link; left out where importing isn't available. */
   importRecipe?: (url: string, units: Unit[]) => Promise<ImportResult>
+  /** Reads the recipe in a photo; left out where importing isn't available. */
+  importPhoto?: (photo: string, units: Unit[]) => Promise<PhotoImportResult>
   /** New recipes from Claude. */
   ideas: RecipeIdeas
-  /** Goes to the Household tab, where new recipes are turned on. */
+  /** Goes to the Household tab, where AI is turned on. */
   onOpenAiSetting?: () => void
   /** Told whether the open form holds a recipe that would be lost by closing this screen. */
   onUnsaved?: (unsaved: UnsavedRecipe | null) => void
-  /** Told whether a saved recipe is open, to read or edit. */
+  /** Told whether a saved recipe is open, to read or edit, or a photo is being imported. */
   onRecipeOpen?: (open: boolean) => void
   /** Goes up each time the person asks for the full list, which closes a recipe being read. */
   listTaps?: number
@@ -77,7 +83,7 @@ export function RecipesScreen({
     setHandledTaps(listTaps)
     if (view.name === 'show') toList()
   }
-  const recipeOpen = view.name === 'show' || view.name === 'edit'
+  const recipeOpen = ['show', 'edit', 'importPhoto'].includes(view.name)
   useEffect(() => {
     onRecipeOpen?.(recipeOpen)
     return () => onRecipeOpen?.(false)
@@ -138,6 +144,19 @@ export function RecipesScreen({
         importRecipe={importRecipe && ((url) => importRecipe(url, units))}
         onImported={(imported) => openForm({ name: 'add', imported })}
         onOpen={(id) => setView({ name: 'show', id })}
+        onAddByHand={() => openForm({ name: 'add' })}
+        onCancel={toList}
+      />
+    )
+  }
+
+  if (view.name === 'importPhoto') {
+    return (
+      <ImportPhotoForm
+        ideas={ideas}
+        importPhoto={importPhoto && ((photo) => importPhoto(photo, units))}
+        onImported={(imported) => openForm({ name: 'add', imported })}
+        onOpenSetting={onOpenAiSetting}
         onAddByHand={() => openForm({ name: 'add' })}
         onCancel={toList}
       />
@@ -276,5 +295,6 @@ export function RecipesScreen({
 function viewFor(request: AddRequest | null | undefined): View | null {
   if (request?.action === 'recipe') return { name: 'add' }
   if (request?.action === 'importRecipe') return { name: 'import' }
+  if (request?.action === 'importPhoto') return { name: 'importPhoto' }
   return null
 }

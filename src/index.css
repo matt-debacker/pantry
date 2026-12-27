@@ -1068,6 +1068,105 @@ div.household-bar {
   margin: var(--space-2) 0 0;
 }
 
+/* Read out by VoiceOver, never shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Importing a recipe from a photo. */
+.photo-import {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.photo-import :is(h2, p) {
+  margin: 0;
+}
+
+.cookbook-page {
+  display: grid;
+  place-items: center;
+  height: 200px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunk);
+}
+
+.cookbook-page svg {
+  width: 116px;
+  height: 166px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-raised);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.photo-preview {
+  width: 100%;
+  height: min(380px, 50vh);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunk);
+  object-fit: cover;
+  object-position: top;
+}
+
+.photo-preview.failed {
+  height: min(260px, 35vh);
+}
+
+.photo-status {
+  font-weight: 600;
+}
+
+.stacked-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.stacked-actions button {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+}
+
+/* On the form that checks an imported recipe. */
+.photo-card {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+.photo-card img {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  object-position: top;
+}
+
+.photo-card-title,
+.photo-card .hint {
+  display: block;
+}
+
+.photo-card-title {
+  color: var(--herb);
+}
+
+.photo-card .hint {
+  font-weight: 400;
+}
+
 /* The photo a saved recipe was imported from. */
 .recipe-photo {
   display: inline-flex;

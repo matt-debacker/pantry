@@ -69,8 +69,8 @@ describe('New recipe ideas', () => {
   it('asks nothing until it is turned on and the button is pressed', async () => {
     const { suggest, user } = await open({ on: false })
     await user.click(await screen.findByRole('button', { name: 'Go to Household' }))
-    const toggle = await screen.findByRole('checkbox', { name: 'Suggest new recipes' })
-    expect(screen.getByText(/to Anthropic/)).toBeInTheDocument()
+    const toggle = await screen.findByRole('checkbox', { name: 'Use AI for recipes' })
+    expect(screen.getByText(/sends Anthropic/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Suggest something new' })).not.toBeInTheDocument()
 
     await user.click(toggle)
@@ -269,8 +269,8 @@ describe('New recipe ideas', () => {
     const { suggest, user } = await open({ on: false })
     suggest.setOn.mockRejectedValue(new Error('Offline'))
     await user.click(await screen.findByRole('button', { name: 'Go to Household' }))
-    await user.click(await screen.findByRole('checkbox', { name: 'Suggest new recipes' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'Use AI for recipes' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not change the AI setting')
-    expect(screen.getByRole('checkbox', { name: 'Suggest new recipes' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Use AI for recipes' })).not.toBeChecked()
   })
 })

@@ -49,6 +49,7 @@ import { AddSheet, type AddAction, type AddRequest } from './nav/AddSheet'
 import { TabBar, type Tab } from './nav/TabBar'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import { importRecipeFromLink } from '@shelftotable/core/recipes/importClient'
+import { importRecipeFromPhoto } from '@shelftotable/core/recipes/photoClient'
 import { supabaseSuggestClient } from '@shelftotable/core/recipes/suggestClient'
 import { AiSetting } from './recipes/AiSetting'
 import { useRecipeIdeas } from './recipes/useRecipeIdeas'
@@ -89,7 +90,8 @@ function MainScreens({
   // While there is one, the Recipes tab stays open behind the others, so the form is still there
   // on return.
   const [unsaved, setUnsaved] = useState<UnsavedRecipe | null>(null)
-  // Likewise while a recipe is open, so it is still there after a look at another tab.
+  // Likewise while a recipe is open or a photo is being read, so it is still there after a look at
+  // another tab.
   const [recipeOpen, setRecipeOpen] = useState(false)
   // Bumped to close the open recipe.
   const [listTaps, setListTaps] = useState(0)
@@ -119,7 +121,10 @@ function MainScreens({
     goTo(home)
     // Another form would take the place of the recipe being written. New recipe goes back to a
     // half-filled new one, so it has nothing to ask.
-    const replaces = action === 'importRecipe' || (action === 'recipe' && unsaved !== 'new')
+    const replaces =
+      action === 'importRecipe' ||
+      action === 'importPhoto' ||
+      (action === 'recipe' && unsaved !== 'new')
     const question =
       unsaved === 'imported'
         ? 'Discard the imported recipe? It isn’t saved yet.'
@@ -153,6 +158,7 @@ function MainScreens({
           <RecipesScreen
             request={request}
             importRecipe={importRecipe}
+            importPhoto={importPhoto}
             ideas={ideas}
             onOpenAiSetting={() => select('household')}
             onUnsaved={setUnsaved}
@@ -182,6 +188,10 @@ const client = supabase
 /** Recipe import from a link, which needs the Supabase Edge Function. */
 const importRecipe = client
   ? (url: string, units: Unit[]) => importRecipeFromLink(client, url, units)
+  : undefined
+/** Recipe import from a photo, which needs the Supabase Edge Function. */
+const importPhoto = client
+  ? (photo: string, units: Unit[]) => importRecipeFromPhoto(client, photo, units)
   : undefined
 
 const DELETED = 'Your account is deleted.'

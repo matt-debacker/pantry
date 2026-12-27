@@ -4,6 +4,7 @@ import { amountToSave } from '@shelftotable/core/recipes/format'
 import { UnitSelect } from '../ui/UnitSelect'
 import type { Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
 import { ErrorMessage } from '../ui/ErrorMessage'
+import { PhotoViewer } from './PhotoViewer'
 import { useOneAtATime } from '../ui/useOneAtATime'
 
 interface IngredientDraft {
@@ -16,7 +17,7 @@ interface IngredientDraft {
 
 /**
  * What would be lost by closing the form: typing in a blank new recipe ('new') or in one that
- * started filled in ('changed'), or a recipe read from a link that isn't saved yet ('imported').
+ * started filled in ('changed'), or a recipe read from a link or photo that isn't saved yet ('imported').
  */
 export type UnsavedRecipe = 'new' | 'changed' | 'imported'
 
@@ -24,8 +25,8 @@ interface Props {
   units: Unit[]
   /** The recipe being edited; leave out to add a new one. */
   initial?: Recipe
-  /** A recipe read from a link, to check and save as a new one. */
-  imported?: RecipeInput & { sourceUrl: string }
+  /** A recipe read from a link or photo, to check and save as a new one. */
+  imported?: RecipeInput
   /** A recipe Claude wrote, to check and save as a new one. */
   idea?: RecipeInput
   onSubmit: (input: RecipeInput) => void | Promise<void>
@@ -78,6 +79,7 @@ export function RecipeForm({
   )
   const [steps, setSteps] = useState(start?.steps.join('\n') ?? '')
   const [error, setError] = useState<string | null>(null)
+  const [viewing, setViewing] = useState(false)
   const { busy: saving, run } = useOneAtATime()
 
   const now = contents(title, ingredients, steps)
@@ -116,6 +118,7 @@ export function RecipeForm({
           note: row.note || null,
         })),
         sourceUrl: imported?.sourceUrl,
+        photo: imported?.photo,
       }),
     )
   }
@@ -131,7 +134,21 @@ export function RecipeForm({
   return (
     <form className="item-form recipe-form" onSubmit={submit} aria-label={heading} noValidate>
       <h2>{heading}</h2>
-      {imported && (
+      {imported?.photo && (
+        <>
+          <button type="button" className="photo-card" onClick={() => setViewing(true)}>
+            <img src={imported.photo} alt="" />
+            <span>
+              <span className="photo-card-title">View photo</span>
+              <span className="hint">Compare the amounts and steps with it before you save.</span>
+            </span>
+          </button>
+          <p className="hint">
+            Cups and ounces are changed to metric, so those amounts won’t match the photo.
+          </p>
+        </>
+      )}
+      {imported && !imported.photo && (
         <p className="hint">
           Check the amounts and units. A line the app couldn't split is kept whole in its name.
         </p>
@@ -209,6 +226,13 @@ export function RecipeForm({
           </button>
         )}
       </div>
+      {viewing && imported?.photo && (
+        <PhotoViewer
+          title={title.trim() || 'Recipe photo'}
+          src={imported.photo}
+          onClose={() => setViewing(false)}
+        />
+      )}
     </form>
   )
 }

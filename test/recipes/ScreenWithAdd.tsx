@@ -3,6 +3,7 @@ import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import type { AddAction, AddRequest } from '../../src/nav/AddSheet'
 import type { ImportResult } from '@shelftotable/core/recipes/importClient'
+import type { PhotoImportResult } from '@shelftotable/core/recipes/photoClient'
 import { AiSetting } from '../../src/recipes/AiSetting'
 import { useRecipeIdeas } from '../../src/recipes/useRecipeIdeas'
 import type { SuggestClient } from '@shelftotable/core/recipes/suggestClient'
@@ -11,18 +12,20 @@ import { RecipesScreen } from '../../src/recipes/RecipesScreen'
 import type { RecipeStore } from '@shelftotable/core/recipes/store'
 
 /**
- * The Recipes screen with stand-ins for the Add sheet's New recipe and Import from link picks, and
+ * The Recipes screen with stand-ins for the Add sheet's New recipe and import picks, and
  * for the Household tab's AI setting.
  */
 export function ScreenWithAdd({
   store,
   inventory,
   importRecipe,
+  importPhoto,
   suggest,
 }: {
   store: RecipeStore
   inventory: InventoryStore
   importRecipe?: (url: string, units: Unit[]) => Promise<ImportResult>
+  importPhoto?: (photo: string, units: Unit[]) => Promise<PhotoImportResult>
   suggest?: SuggestClient
 }) {
   const ideas = useRecipeIdeas(suggest)
@@ -37,9 +40,13 @@ export function ScreenWithAdd({
       <button type="button" onClick={() => pick('importRecipe')}>
         Import from link
       </button>
+      <button type="button" onClick={() => pick('importPhoto')}>
+        Import from photo
+      </button>
       <RecipesScreen
         request={request}
         importRecipe={importRecipe}
+        importPhoto={importPhoto}
         ideas={ideas}
         onOpenAiSetting={() => setInHousehold(true)}
       />

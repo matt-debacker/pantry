@@ -114,7 +114,7 @@ describe('App household screen', () => {
     await user.click(await screen.findByRole('button', { name: 'Recipes' }))
     await user.click(await screen.findByRole('tab', { name: 'What can I cook?' }))
     await user.click(await screen.findByRole('button', { name: 'Go to Household' }))
-    const toggle = await screen.findByRole('checkbox', { name: 'Suggest new recipes' })
+    const toggle = await screen.findByRole('checkbox', { name: 'Use AI for recipes' })
     expect(toggle).not.toBeChecked()
     await user.click(toggle)
     expect(setAi).toHaveBeenCalledWith(true)
