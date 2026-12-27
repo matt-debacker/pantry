@@ -6,6 +6,7 @@ import { LocalRecipeStore } from '@shelftotable/core/recipes/store'
 import type { ShoppingItemInput } from '@shelftotable/core/recipes/types'
 import { HouseholdData } from '../../src/household/HouseholdData'
 import { ShoppingScreen } from '../../src/shopping/ShoppingScreen'
+import { holdNextCall } from '../holdCall'
 
 // The real scanner needs a camera; this one "scans" a code nobody knows.
 vi.mock('../../src/barcode/ScannerScreen', () => ({
@@ -148,6 +149,26 @@ describe('Adding a bought line to the pantry', () => {
     await user.click(screen.getByRole('button', { name: 'Add item' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await inventory.listBatches()).toHaveLength(1)
+  })
+
+  it('adds the item once when tapped twice during a slow save', async () => {
+    const { store, inventory, user } = await setup({
+      name: 'jam',
+      amount: null,
+      unit: null,
+      recipeId: null,
+    })
+    const { release } = holdNextCall(inventory, 'addBatch')
+    show(store, inventory)
+    await user.click(await screen.findByRole('button', { name: 'Add jam to pantry' }))
+    await user.dblClick(screen.getByRole('button', { name: 'Add item' }))
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    // Scanning now would open a fresh form that could add the item again.
+    expect(screen.getByRole('button', { name: 'Scan barcode instead' })).toBeDisabled()
+
+    release()
+    expect(await screen.findByText(/The list is empty/)).toBeInTheDocument()
     expect(await inventory.listBatches()).toHaveLength(1)
   })
 

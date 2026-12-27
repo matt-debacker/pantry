@@ -108,7 +108,7 @@ export function DigestSettingsSection({
       setSettings(next)
       setStatus(
         next.enabled
-          ? `Your digest arrives around ${hourLabel(next.sendHour)} ${next.timeZone} time, on days something is expiring.`
+          ? `Your digest arrives around ${hourLabel(next.sendHour)}, on days something is expiring.`
           : 'Daily digest turned off.',
       )
     } catch (err) {

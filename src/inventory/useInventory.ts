@@ -43,7 +43,7 @@ const samePack = (a: PackContents | null, b: PackContents | null) =>
     a.contentsUnit === b.contentsUnit)
 
 /** Finds a product by barcode, preferring the household's own over shared ones. */
-function findByCode(products: Product[], barcode: string): Product | undefined {
+export function findByCode(products: Product[], barcode: string): Product | undefined {
   const matches = products.filter((p) => p.barcode === barcode)
   return matches.find((p) => p.householdId !== null) ?? matches[0]
 }
@@ -52,6 +52,28 @@ function findByCode(products: Product[], barcode: string): Product | undefined {
 export function findProduct(products: Product[], name: string): Product | undefined {
   const matches = products.filter((p) => key(p.name) === key(name))
   return matches.find((p) => p.householdId !== null) ?? matches[0]
+}
+
+/**
+ * The product a name stands for in a form opened from `origin` (the item being edited or
+ * scanned): still `origin` while the name matches it, else whichever product has that name.
+ */
+export function productForName(
+  products: Product[],
+  origin: Product | undefined,
+  name: string,
+): Product | undefined {
+  return origin && key(origin.name) === key(name) ? origin : findProduct(products, name)
+}
+
+/**
+ * Whether saving `origin` under this name renames it. Another item's name means that item
+ * instead, and shared products are read-only.
+ */
+export function isRename(products: Product[], origin: Product, name: string): boolean {
+  const newName = name.trim()
+  if (origin.householdId === null || !newName || newName === origin.name.trim()) return false
+  return (productForName(products, origin, newName) ?? origin) === origin
 }
 
 interface State {
@@ -91,22 +113,18 @@ export function useInventory(store: InventoryStore) {
   }, [state])
 
   /**
-   * Returns the product for the form: the one with the scanned barcode, else the
-   * one with its name, else a new household product. A household product takes
-   * the form's category, is renamed when the person edited a scanned item's
-   * name, and picks up a scanned barcode it didn't have. (A product holds one
-   * barcode, so one found by name that already has another keeps its own.)
+   * Returns the product for the form: the one being edited or with the scanned
+   * barcode, else the one with its name, else a new household product. A
+   * household product takes the form's category, is renamed when the person
+   * edited its name, and picks up a scanned barcode it didn't have. (A product
+   * holds one barcode, so one found by name that already has another keeps its
+   * own.) A shared product given a new name becomes the household's own.
    */
-  async function resolveProduct(form: StockForm): Promise<string> {
+  async function resolveProduct(form: StockForm, edited?: Product): Promise<string> {
     const { scan } = form
-    let byCode = scan && findByCode(state.products, scan.barcode)
-    const renamed = byCode !== undefined && key(byCode.name) !== key(form.name)
-    // Renamed to another item's name: it's that item. Renamed shared products are
-    // read-only, so they become the household's own.
-    if (renamed && (byCode?.householdId === null || findProduct(state.products, form.name))) {
-      byCode = undefined
-    }
-    const existing = byCode ?? findProduct(state.products, form.name)
+    const origin = edited ?? (scan && findByCode(state.products, scan.barcode))
+    const renamed = origin !== undefined && isRename(state.products, origin, form.name)
+    const existing = renamed ? origin : productForName(state.products, origin, form.name)
     if (!existing) {
       const created = await store.addProduct({
         name: form.name.trim(),
@@ -124,7 +142,7 @@ export function useInventory(store: InventoryStore) {
     if (existing.householdId !== null) {
       const changes: Partial<ProductInput> = {}
       if (existing.category !== form.category) changes.category = form.category
-      if (existing === byCode && renamed) changes.name = form.name.trim()
+      if (renamed) changes.name = form.name.trim()
       if (form.pack !== undefined && !samePack(existing.pack ?? null, form.pack)) {
         changes.pack = form.pack
       }
@@ -160,7 +178,7 @@ export function useInventory(store: InventoryStore) {
       }),
     editStock: (batch: StockedBatch, form: StockForm) =>
       run(async () => {
-        const productId = await resolveProduct(form)
+        const productId = await resolveProduct(form, batch.product)
         await store.updateBatch(batch.id, {
           productId,
           quantity: form.quantity,

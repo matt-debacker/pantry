@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
 import { guessCategoryFromName } from '@shelftotable/core/inventory/guessCategory'
 import { PackField, type PackDraft } from './PackField'
@@ -13,9 +13,17 @@ import {
   type Product,
   type Reference,
 } from '@shelftotable/core/inventory/types'
-import { findProduct, type ScanDetails, type StockForm } from './useInventory'
+import {
+  findByCode,
+  findProduct,
+  isRename,
+  productForName,
+  type ScanDetails,
+  type StockForm,
+} from './useInventory'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { UnitSelect } from '../ui/UnitSelect'
+import { useOneAtATime } from '../ui/useOneAtATime'
 
 /** What a scan filled in. Every field can still be changed before saving. */
 export interface ScanPrefill extends ScanDetails {
@@ -26,8 +34,6 @@ export interface ScanPrefill extends ScanDetails {
   note: string
   /** What one package holds, read from the label or the saved item; prefills the pack field. */
   pack: PackContents | null
-  /** The saved item's name, when the code was already saved. */
-  savedName?: string
 }
 
 export interface ListPrefill {
@@ -44,12 +50,14 @@ interface Props {
   lastUnits?: Record<string, string>
   /** The batch being edited; leave out to add a new one. */
   initial?: StockForm
+  /** The item that batch belongs to, which a new name renames. */
+  editedProduct?: Product
   /** Details from a barcode scan, for a new batch. */
   scan?: ScanPrefill
   /** A bought shopping list line, for a new batch: its name, and amount when it has one. */
   fromList?: ListPrefill
-  /** Shown under the heading, such as a button to scan instead. */
-  action?: ReactNode
+  /** Shows a button under the heading to fill the form from a scan instead. */
+  onScanInstead?: () => void
   onSubmit: (form: StockForm) => void | Promise<void>
   onCancel: () => void
 }
@@ -59,13 +67,17 @@ export function BatchForm({
   products,
   lastUnits = {},
   initial,
+  editedProduct,
   scan,
   fromList,
-  action,
+  onScanInstead,
   onSubmit,
   onCancel,
 }: Props) {
   const inventoryUnits = reference.units.filter((u) => u.forInventory)
+
+  /** The saved item this form was opened from, by editing its batch or scanning its barcode. */
+  const origin = editedProduct ?? (scan && findByCode(products, scan.barcode))
 
   // A scan's name wins over the list's; a barcode nobody knows yet keeps the list's name.
   const startName = initial?.name ?? (scan?.name || fromList?.name || '')
@@ -79,7 +91,7 @@ export function BatchForm({
     const product = findProduct(products, productName)
     return offered(product && lastUnits[product.id])
   }
-  const scannedUnit = scan && lastUnitFor(scan.savedName ?? scan.name)
+  const scannedUnit = scan && lastUnitFor(scan.name)
   // A list amount comes in its own unit (no unit is a count); without one, the product's last unit.
   const listUnit =
     fromList &&
@@ -111,6 +123,7 @@ export function BatchForm({
     initial ? (initial.expiryDate ?? '') : null,
   )
   const [error, setError] = useState<string | null>(null)
+  const { busy: saving, run } = useOneAtATime()
   /** Set when saving without a category; shown at the field, since the form's end is off screen. */
   const [categoryMissing, setCategoryMissing] = useState(false)
   const categorySelect = useRef<HTMLSelectElement>(null)
@@ -119,12 +132,12 @@ export function BatchForm({
     pack
       ? { unit: pack.unit, amount: String(pack.amount), contentsUnit: pack.contentsUnit }
       : { unit: 'boxes', amount: '', contentsUnit: 'bags' }
-  const startProduct = findProduct(products, initial?.name ?? scan?.savedName ?? scan?.name ?? '')
+  const startProduct = origin ?? findProduct(products, scan?.name ?? '')
   const [pack, setPack] = useState(draftOf(startProduct?.pack ?? scan?.pack))
   // Like the unit, the pack follows the name until the user changes it.
   const [packTouched, setPackTouched] = useState(Boolean(initial || startProduct?.pack))
 
-  const known = findProduct(products, name)
+  const known = productForName(products, origin, name)
   const shared = known !== undefined && known.householdId === null
 
   // A shared product's category is read-only. Empty when nothing settles it, so the person has
@@ -150,7 +163,7 @@ export function BatchForm({
 
   function changeName(next: string) {
     setName(next)
-    const match = findProduct(products, next)
+    const match = productForName(products, origin, next)
     // Untouched, the unit follows the name. A pack the user already filled in
     // keeps the batch in packs; otherwise the product's last unit, its pack unit
     // (a box of tea is stocked in boxes), or the default again.
@@ -185,28 +198,30 @@ export function BatchForm({
     if (checkPack && unitFactor(pack.unit, pack.contentsUnit, reference.units) !== null)
       return setError('Those units already convert, so the package size isn’t needed.')
     setError(null)
-    await onSubmit({
-      name: name.trim(),
-      category,
-      quantity: amount,
-      unit,
-      location,
-      expiryDate: expiryDate || null,
-      // Shared products are read-only, so their pack is left alone.
-      ...(!shared && {
-        pack: pack.amount
-          ? { unit: pack.unit, amount: packAmount, contentsUnit: pack.contentsUnit }
-          : null,
+    await run(async () =>
+      onSubmit({
+        name: name.trim(),
+        category,
+        quantity: amount,
+        unit,
+        location,
+        expiryDate: expiryDate || null,
+        // Shared products are read-only, so their pack is left alone.
+        ...(!shared && {
+          pack: pack.amount
+            ? { unit: pack.unit, amount: packAmount, contentsUnit: pack.contentsUnit }
+            : null,
+        }),
+        ...(scan && {
+          scan: {
+            barcode: scan.barcode,
+            brand: scan.brand,
+            packageSize: scan.packageSize,
+            packageUnit: scan.packageUnit,
+          },
+        }),
       }),
-      ...(scan && {
-        scan: {
-          barcode: scan.barcode,
-          brand: scan.brand,
-          packageSize: scan.packageSize,
-          packageUnit: scan.packageUnit,
-        },
-      }),
-    })
+    )
   }
 
   const packageText = (size: number, code: string | null) => {
@@ -220,7 +235,11 @@ export function BatchForm({
     <form className="item-form" onSubmit={submit} aria-label={heading} noValidate>
       <h2>{heading}</h2>
       {scan && <p className="hint">{scan.note}</p>}
-      {action}
+      {onScanInstead && (
+        <button type="button" className="scan-instead" disabled={saving} onClick={onScanInstead}>
+          Scan barcode instead
+        </button>
+      )}
 
       <label>
         Name
@@ -237,9 +256,9 @@ export function BatchForm({
           <option key={p.id} value={p.name} />
         ))}
       </datalist>
-      {scan?.savedName && name.trim() && !findProduct(products, name) && (
+      {origin && isRename(products, origin, name) && (
         <p className="hint">
-          Saving renames “{scan.savedName}” to “{name.trim()}” everywhere.
+          Saving renames “{origin.name}” to “{name.trim()}” everywhere.
         </p>
       )}
       {scan && (scan.brand || scan.packageSize) && (
@@ -357,10 +376,11 @@ export function BatchForm({
       <ErrorMessage>{error}</ErrorMessage>
 
       <div className="actions sheet-footer">
-        <button type="submit" className="primary">
-          {initial ? 'Save changes' : 'Add item'}
+        <button type="submit" className="primary" disabled={saving}>
+          {saving ? 'Saving…' : initial ? 'Save changes' : 'Add item'}
         </button>
-        <button type="button" onClick={onCancel}>
+        {/* Leaving can't stop a save under way, so an item "cancelled" and added again would double. */}
+        <button type="button" disabled={saving} onClick={onCancel}>
           Cancel
         </button>
       </div>

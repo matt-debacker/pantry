@@ -9,9 +9,7 @@
 	<key>CFBundleDisplayName</key>
         <string>Shelf To Table</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Shelf To Table uses the camera to scan barcodes and to photograph recipes.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Shelf To Table can read a photo of a recipe from your library.</string>
+	<string>Shelf To Table uses the camera to scan barcodes.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -71,15 +69,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
-	</array>
-	<key>UISupportedInterfaceOrientations~ipad</key>
-	<array>
-		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationPortraitUpsideDown</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
