@@ -2,14 +2,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { DigestSettingsSection } from '../../src/digest/DigestSettingsSection'
-import {
-  forgetPhone,
-  registerPhoneIfDigestIsOn,
-  silencePhone,
-} from '../../src/digest/registerPhone'
+import { forgetPhone, registerPhoneIfWanted, silencePhone } from '../../src/digest/registerPhone'
 import type { DigestClient, DigestSettings } from '@shelftotable/core/digest/digestClient'
 
-const push = vi.hoisted(() => ({ register: vi.fn(), unregister: vi.fn() }))
+const push = vi.hoisted(() => ({
+  register: vi.fn(),
+  unregister: vi.fn(),
+  permission: vi.fn(),
+}))
 vi.mock('../../src/platform', () => ({
   platform: { nativePush: push, storage: () => window.localStorage },
 }))
@@ -21,7 +21,6 @@ function fakeClient(saved: DigestSettings | null = null): DigestClient {
   return {
     settings: vi.fn(async () => saved),
     save: vi.fn(async () => {}),
-    savePushSubscription: vi.fn(async () => {}),
     saveDeviceToken: vi.fn(async () => {}),
     removeDeviceToken: vi.fn(async () => {}),
   }
@@ -30,22 +29,22 @@ function fakeClient(saved: DigestSettings | null = null): DigestClient {
 beforeEach(() => {
   window.localStorage.clear()
   push.register.mockReset().mockResolvedValue('device-token')
+  push.permission.mockReset().mockResolvedValue('prompt')
 })
 
 describe('DigestSettingsSection in the iOS app', () => {
-  it('saves the phone’s push token instead of a browser subscription', async () => {
+  it('saves the phone’s push token when the digest is turned on', async () => {
     const client = fakeClient()
-    render(<DigestSettingsSection client={client} support="ready" />)
+    render(<DigestSettingsSection client={client} />)
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Send me a daily digest' }))
     expect(client.saveDeviceToken).toHaveBeenCalledWith('device-token')
-    expect(client.savePushSubscription).not.toHaveBeenCalled()
     expect(client.save).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }))
   })
 
   it('shows the blocked message when the person says no', async () => {
     push.register.mockRejectedValueOnce(blocked)
     const client = fakeClient()
-    render(<DigestSettingsSection client={client} support="ready" />)
+    render(<DigestSettingsSection client={client} />)
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Send me a daily digest' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('blocked')
     expect(client.save).not.toHaveBeenCalled()
@@ -53,14 +52,14 @@ describe('DigestSettingsSection in the iOS app', () => {
 
   it('leaves the phone alone while the digest is off', async () => {
     const client = fakeClient({ ...on, enabled: false })
-    render(<DigestSettingsSection client={client} support="ready" />)
+    render(<DigestSettingsSection client={client} />)
     await screen.findByRole('checkbox', { name: 'Send me a daily digest' })
     expect(push.register).not.toHaveBeenCalled()
   })
 
   it('saves the phone by itself when the digest is already on, with no extra button', async () => {
     const client = fakeClient(on)
-    render(<DigestSettingsSection client={client} support="ready" />)
+    render(<DigestSettingsSection client={client} />)
     await waitFor(() => expect(client.saveDeviceToken).toHaveBeenCalledWith('device-token'))
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -69,7 +68,7 @@ describe('DigestSettingsSection in the iOS app', () => {
   it('says notifications are blocked while the digest is on, until they are allowed', async () => {
     push.register.mockRejectedValueOnce(blocked)
     const client = fakeClient(on)
-    render(<DigestSettingsSection client={client} support="ready" />)
+    render(<DigestSettingsSection client={client} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('blocked')
     expect(screen.getByRole('checkbox', { name: 'Send me a daily digest' })).toBeChecked()
     // Back from the phone's Settings, where they allowed notifications.
@@ -85,7 +84,7 @@ describe('DigestSettingsSection in the iOS app', () => {
     push.register.mockRejectedValueOnce(blocked)
     const client = fakeClient(on)
     vi.mocked(client.save).mockRejectedValue(new Error('Network down'))
-    render(<DigestSettingsSection client={client} support="ready" />)
+    render(<DigestSettingsSection client={client} />)
     await screen.findByText(/blocked/)
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Time' }), '18')
     expect(await screen.findByText(/Network down/)).toBeInTheDocument()
@@ -93,22 +92,31 @@ describe('DigestSettingsSection in the iOS app', () => {
   })
 })
 
-describe('registerPhoneIfDigestIsOn', () => {
+describe('registerPhoneIfWanted', () => {
   it('saves the phone to the account that has the digest on', async () => {
     const client = fakeClient(on)
-    await registerPhoneIfDigestIsOn(client)
+    await registerPhoneIfWanted(client)
     expect(client.saveDeviceToken).toHaveBeenCalledWith('device-token')
   })
 
   it.each([[null], [{ ...on, enabled: false }]])(
-    'asks for nothing when the digest is off (%o)',
+    'asks for nothing when the digest is off and iOS hasn’t asked yet (%o)',
     async (saved) => {
       const client = fakeClient(saved)
-      await registerPhoneIfDigestIsOn(client)
+      await registerPhoneIfWanted(client)
       expect(push.register).not.toHaveBeenCalled()
       expect(client.saveDeviceToken).not.toHaveBeenCalled()
     },
   )
+})
+
+describe('registerPhoneIfWanted, once the phone allows notifications', () => {
+  it('saves the phone for invites, even with the digest off', async () => {
+    push.permission.mockResolvedValue('granted')
+    const client = fakeClient(null)
+    await registerPhoneIfWanted(client)
+    expect(client.saveDeviceToken).toHaveBeenCalledWith('device-token')
+  })
 })
 
 describe('signing out', () => {
@@ -119,7 +127,7 @@ describe('signing out', () => {
 
   it('takes the phone it saved off the account, once', async () => {
     const client = fakeClient(on)
-    await registerPhoneIfDigestIsOn(client)
+    await registerPhoneIfWanted(client)
     await forgetPhone(client)
     await forgetPhone(client)
     expect(client.removeDeviceToken).toHaveBeenCalledTimes(1)
@@ -135,7 +143,7 @@ describe('signing out', () => {
   it('carries on when the server can’t be reached or doesn’t answer', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const client = fakeClient(on)
-    await registerPhoneIfDigestIsOn(client)
+    await registerPhoneIfWanted(client)
     vi.mocked(client.removeDeviceToken).mockRejectedValueOnce(new Error('offline'))
     await expect(forgetPhone(client)).resolves.toBeUndefined()
 

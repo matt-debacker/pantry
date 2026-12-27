@@ -19,10 +19,10 @@ vi.mock('../src/lib/supabase', () => ({
   },
 }))
 
-const registerPhoneIfDigestIsOn = vi.hoisted(() => vi.fn(async () => {}))
+const registerPhoneIfWanted = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock('../src/digest/registerPhone', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/digest/registerPhone')>()),
-  registerPhoneIfDigestIsOn,
+  registerPhoneIfWanted,
 }))
 
 vi.mock('@shelftotable/core/inventory/supabaseStore', async () => {
@@ -54,7 +54,7 @@ vi.mock('@shelftotable/core/household/householdSettingsClient', () => ({
 describe('App household screen', () => {
   afterEach(() => current.mockResolvedValue(smiths))
 
-  it('shows the new name in the header after renaming', async () => {
+  it('shows the household name once on its tab, and the new one after renaming', async () => {
     const user = userEvent.setup()
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Household' }))
@@ -64,9 +64,8 @@ describe('App household screen', () => {
     await user.type(input, 'The Joneses')
     current.mockResolvedValue({ id: 'h1', name: 'The Joneses' })
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(
-      await screen.findByText('The Joneses', { selector: '.household-name' }),
-    ).toBeInTheDocument()
+    // findByText fails if there is more than one.
+    expect(await screen.findByText('The Joneses')).toBeInTheDocument()
     // Still the same household, so it stays on the Household tab.
     expect(screen.getByRole('button', { name: 'Household' })).toHaveAttribute(
       'aria-current',
@@ -102,12 +101,12 @@ describe('App household screen', () => {
   })
 
   it('registers the phone for the digest once signed in, and carries on if that fails', async () => {
-    registerPhoneIfDigestIsOn.mockClear().mockRejectedValueOnce(new Error('Blocked'))
+    registerPhoneIfWanted.mockClear().mockRejectedValueOnce(new Error('Blocked'))
     render(<App />)
     expect(
       await screen.findByText('The Smiths', { selector: '.household-name' }),
     ).toBeInTheDocument()
-    expect(registerPhoneIfDigestIsOn).toHaveBeenCalledTimes(1)
+    expect(registerPhoneIfWanted).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 

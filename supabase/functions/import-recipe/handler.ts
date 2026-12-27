@@ -1,4 +1,5 @@
 import { extractRecipe, type ImportedRecipe } from './extract.ts'
+import { preflightReply, replier } from '../_shared/http.ts'
 
 /** Why an import failed, for the app to show the right message. */
 export type ImportError = 'invalid_url' | 'signed_out' | 'unreachable' | 'blocked' | 'no_recipe'
@@ -13,12 +14,6 @@ export interface Deps {
   resolveHost: (host: string) => Promise<string[]>
   /** Whether the request's Authorization header belongs to a signed-in user. */
   isSignedIn: (authorization: string) => Promise<boolean>
-}
-
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
 const STATUS: Record<ImportError, number> = {
@@ -36,17 +31,11 @@ const TIMEOUT_MS = 10_000
 const USER_AGENT =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15'
 
-function reply(body: ImportResponse): Response {
-  const status = 'error' in body ? STATUS[body.error] : 200
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
-  })
-}
+const reply = replier<ImportResponse, ImportError>(STATUS)
 
 /** Handles POST { url }: fetches the page and returns its recipe, or why it couldn't. */
 export async function handleImport(request: Request, deps: Deps): Promise<Response> {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
+  if (request.method === 'OPTIONS') return preflightReply()
 
   const authorization = request.headers.get('Authorization')
   const signedIn = authorization ? await deps.isSignedIn(authorization).catch(() => null) : false

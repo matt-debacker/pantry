@@ -29,6 +29,8 @@ interface Props {
   /** A recipe Claude wrote, to check and save as a new one. */
   idea?: RecipeInput
   onSubmit: (input: RecipeInput) => void | Promise<void>
+  /** Why the last save or delete failed. */
+  saveError: string | null
   onCancel: () => void
   onDelete?: () => void
   /** Told when there starts or stops being something to lose; null when there's nothing. */
@@ -64,6 +66,7 @@ export function RecipeForm({
   imported,
   idea,
   onSubmit,
+  saveError,
   onCancel,
   onDelete,
   onUnsaved,
@@ -192,7 +195,7 @@ export function RecipeForm({
         <textarea rows={6} value={steps} onChange={(e) => setSteps(e.target.value)} />
       </label>
 
-      <ErrorMessage>{error}</ErrorMessage>
+      <ErrorMessage>{error ?? saveError}</ErrorMessage>
       <div className="actions">
         <button type="submit" className="primary" disabled={saving}>
           Save recipe

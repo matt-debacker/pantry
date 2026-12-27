@@ -45,15 +45,6 @@ describe('supabaseDigestClient', () => {
     ).rejects.toThrow('violates check constraint')
   })
 
-  it('saves a browser’s push subscription through the function', async () => {
-    const rpc = vi.fn(async () => ({ data: null, error: null }))
-    const subscription = { endpoint: 'https://push.example/1', p256dh: 'key', auth: 'secret' }
-    await supabaseDigestClient(
-      clientWith(query({ data: null, error: null }), rpc),
-    ).savePushSubscription(subscription)
-    expect(rpc).toHaveBeenCalledWith('save_push_subscription', subscription)
-  })
-
   it('saves an iPhone push token through the function', async () => {
     const rpc = vi.fn(async () => ({ data: null, error: null }))
     await supabaseDigestClient(clientWith(query({ data: null, error: null }), rpc)).saveDeviceToken(

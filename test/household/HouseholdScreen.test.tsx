@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import { HouseholdScreen } from '../../src/household/HouseholdScreen'
@@ -164,6 +164,30 @@ describe('HouseholdScreen', () => {
     setup(fakeClient({ members: vi.fn(async () => Promise.reject(new Error('Offline'))) }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
     expect(screen.getByRole('button', { name: 'Leave household' })).toBeDisabled()
+  })
+
+  it('floats a failed "Leave household" until it is dismissed, even after a reload', async () => {
+    let reload = () => {}
+    const client = fakeClient({
+      leave: vi.fn(async () => Promise.reject(new Error('Offline'))),
+      subscribe: vi.fn((_, onChange) => {
+        reload = onChange
+        return () => {}
+      }),
+    })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { onLeft, user } = setup(client)
+    await screen.findByText('Sam')
+    await user.click(screen.getByRole('button', { name: 'Leave household' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Offline')
+    expect(alert.parentElement).toHaveClass('toast')
+    expect(onLeft).not.toHaveBeenCalled()
+
+    await act(async () => reload())
+    expect(alert).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('counts members again before warning about leaving', async () => {

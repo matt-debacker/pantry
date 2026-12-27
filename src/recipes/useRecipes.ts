@@ -87,7 +87,6 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
       return ok ? saved[0] : null
     },
     removeRecipe: (id: string) => run(() => store.removeRecipe(id)),
-    logCook: (input: CookInput) => run(() => store.logCook(input)),
     /** Cooks a recipe: logs it, remembers the matches and subtracts the uses from stock. */
     cookRecipe: (input: CookInput, uses: CookUse[]) => run(() => store.cookRecipe(input, uses)),
     addStaple: (name: string) => run(() => store.addStaple(name)),

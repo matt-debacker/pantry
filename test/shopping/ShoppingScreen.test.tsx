@@ -242,4 +242,37 @@ describe('ShoppingScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
     expect(screen.getByLabelText('Item to buy')).toHaveValue('bread')
   })
+
+  it('floats a failed tick over the list until it is dismissed', async () => {
+    const { store, user } = await setup([
+      { name: 'milk', amount: null, unit: null, recipeId: null },
+    ])
+    vi.spyOn(store, 'checkShoppingItems').mockRejectedValueOnce(new Error('Offline'))
+    await user.click(await screen.findByRole('checkbox', { name: 'milk' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Offline')
+    expect(alert.parentElement).toHaveClass('toast')
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows a failed edit once, in its sheet, without an older error from the list', async () => {
+    const { store, user } = await setup([
+      { name: 'milk', amount: null, unit: null, recipeId: null },
+    ])
+    vi.spyOn(store, 'checkShoppingItems').mockRejectedValueOnce(new Error('Offline'))
+    await user.click(await screen.findByRole('checkbox', { name: 'milk' }))
+    await screen.findByRole('alert')
+    await user.click(screen.getByRole('button', { name: 'Edit milk' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    vi.spyOn(store, 'editShoppingItems').mockRejectedValueOnce(new Error('Network down'))
+    const sheet = screen.getByRole('dialog', { name: 'Edit item' })
+    await user.click(within(sheet).getByRole('button', { name: 'Save changes' }))
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('Network down')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+
+    await user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })

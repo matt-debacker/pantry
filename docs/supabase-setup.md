@@ -69,22 +69,15 @@ References: [Passwordless email sign-in](https://supabase.com/docs/guides/auth/p
 
 Recipe import from a link runs in the `import-recipe` Edge Function (`supabase/functions/import-recipe/`), because the browser can't fetch other sites' pages. It needs no secrets: `SUPABASE_URL` and `SUPABASE_ANON_KEY` are provided by Supabase.
 
-To deploy it without the Supabase CLI:
-
-1. In the Supabase dashboard, open **Edge Functions > Deploy a new function > Via Editor**.
-2. Name it `import-recipe`.
-3. Add the three files from `supabase/functions/import-recipe/` (`index.ts`, `handler.ts`, `extract.ts`) with the same names, then **Deploy function**.
-
-With the CLI it is `supabase functions deploy import-recipe`. Redeploy after any change to those files.
+This function shares files with others through `_shared/`, so deploy it with the CLI. In Terminal, in the repo folder, run `npx supabase@latest login`, then `npx supabase@latest functions deploy import-recipe --use-api --remote=<project-ref>`. Redeploy after any change to its files or `_shared/http.ts`.
 
 ### Daily expiry digest
 
-The `expiry-digest` function (`supabase/functions/expiry-digest/`) sends each member's daily web push digest. Supabase Cron calls it every hour; each member gets at most one digest a day, at the hour they chose, and none when nothing is expiring.
+The `expiry-digest` function (`supabase/functions/expiry-digest/`) sends each member's daily digest to their iPhones. Supabase Cron calls it every hour; each member gets at most one digest a day, at the hour they chose, and none when nothing is expiring.
 
-1. **Make the push keys** (once). In Terminal on your Mac, in the repo folder, run `npm run vapid-keys`. It prints `VAPID_PUBLIC_KEY=…` and `VAPID_PRIVATE_KEY=…`. Keep the private key out of chat and commits. If the keys are ever replaced, every member has to turn notifications on again.
-2. **Add the secrets.** In the dashboard, open **Edge Functions > Secrets** and add `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` with those values. Optionally add `VAPID_SUBJECT`, a `mailto:` address or `https://` link push services can use to contact you; it defaults to the repo's GitHub page. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by Supabase.
-3. **Deploy it.** This function shares files with others through `_shared/`, so use the CLI. In Terminal, in the repo folder, run `npx supabase@latest login`, then `npx supabase@latest functions deploy expiry-digest --use-api --remote=<project-ref>`.
-4. **Schedule it.** In **SQL Editor**, run this with your project's URL and anon (publishable) key, the same values as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local`:
+1. **Add the secrets** for Apple's push service, as in the next section. `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by Supabase.
+2. **Deploy it.** This function shares files with others through `_shared/`, so use the CLI. In Terminal, in the repo folder, run `npx supabase@latest login`, then `npx supabase@latest functions deploy expiry-digest --use-api --remote=<project-ref>`.
+3. **Schedule it.** In **SQL Editor**, run this with your project's URL and anon (publishable) key, the same values as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `.env.local`:
 
    ```sql
    create extension if not exists pg_cron;
@@ -100,22 +93,27 @@ The `expiry-digest` function (`supabase/functions/expiry-digest/`) sends each me
           timeout_milliseconds := 30000) $$);
    ```
 
-   To check it: `select * from net._http_response order by created desc limit 5;` shows each run's answer, such as `{"members":1,"sent":1,"failed":0,"removed":0,"retrying":0,"noBrowser":0,"skipped":0}`. If the answers are `401`, open the function's **Details** and turn off **Verify JWT**; that is safe here, because a call only sends digests that are already due. To stop the schedule: `select cron.unschedule('expiry-digest');`.
+   To check it: `select * from net._http_response order by created desc limit 5;` shows each run's answer, such as `{"members":1,"sent":1,"failed":0,"removed":0,"retrying":0,"noPhone":0,"skipped":0}`. If the answers are `401`, open the function's **Details** and turn off **Verify JWT**; that is safe here, because a call only sends digests that are already due. To stop the schedule: `select cron.unschedule('expiry-digest');`.
 
-### iPhone app notifications (optional)
+### iPhone app notifications
 
-The iOS app gets the digest through Apple's push service instead of web push. Skip this if you only use the website.
+The digest reaches iPhones through Apple's push service.
 
 1. **Run the migration** `supabase/migrations/20261219000000_device_tokens.sql` (it adds the `device_tokens` table and `save_device_token` function), the same way as the other migrations.
 2. **Make an APNs key.** In [Apple Developer > Certificates, Identifiers & Profiles > Keys](https://developer.apple.com/account/resources/authkeys/list), create a key with **Apple Push Notifications service (APNs)** enabled and download the `.p8` file (Apple only lets you download it once). Note its **Key ID** and your **Team ID** (Membership details).
 3. **Add the secrets** in **Edge Functions > Secrets**: `APNS_KEY_P8` (the whole contents of the `.p8` file), `APNS_KEY_ID`, `APNS_TEAM_ID`, and optionally `APNS_BUNDLE_ID` (defaults to `com.mattdebacker.shelftotable`). TestFlight and App Store builds need a key that covers **Production**; builds run from Xcode need **Sandbox**. Choose **Sandbox & Production** if Apple offers it, otherwise **Production**. The function takes a single key, so with a Production-only key, notifications don't reach builds run from Xcode.
 4. **Redeploy `expiry-digest`** the same way as before.
 
-Without the APNs secrets the function still sends web push and leaves iPhone tokens alone.
+Without the APNs secrets the function sends no notifications and leaves iPhone tokens alone.
 
-The web app needs the same public key as `VITE_VAPID_PUBLIC_KEY` in `.env.local` (and in the host's environment variables) so browsers can subscribe.
+Members turn the digest on under **Household > Daily expiry digest**, which asks the phone for permission and saves the hour in their own time zone. In a browser the setting can be changed, but no notifications arrive there.
 
-Members turn the digest on under **Household > Daily expiry digest**, which asks the browser for permission and saves the hour in their own time zone. On iPhone and iPad, web push only works once Shelf To Table is added to the Home Screen (iOS 16.4 or later) and opened from there. `npm run dev` doesn't run the service worker, so to try notifications locally use `npm run build && npm run preview -- --port 5173` (port 5173 keeps sign-in working).
+### Invite notifications
+
+The `send-notifications` function (`supabase/functions/send-notifications/`) pushes household invites to the person invited, and tells a household when someone joins. The app calls it right after either. It uses the same secrets as the daily digest, so set that up first.
+
+1. **Run the migration** `supabase/migrations/20261229000000_invite_notifications.sql`, the same way as the other migrations.
+2. **Deploy it** with the CLI. In Terminal, in the repo folder, run `npx supabase@latest functions deploy send-notifications --use-api --remote=<project-ref>`. Leave **Verify JWT** on.
 
 ### Account deletion
 

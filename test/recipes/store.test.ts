@@ -156,8 +156,14 @@ describe('LocalRecipeStore', () => {
   it('logs cooks newest first and checks the rating', async () => {
     const store = freshStore()
     const recipe = await store.saveRecipe(null, pancakes)
-    await store.logCook({ recipeId: recipe.id, cookedOn: '2026-12-01', rating: 4, notes: ' Good ' })
-    await store.logCook({ recipeId: recipe.id, cookedOn: '2026-12-05', rating: null, notes: '' })
+    await store.cookRecipe(
+      { recipeId: recipe.id, cookedOn: '2026-12-01', rating: 4, notes: ' Good ' },
+      [],
+    )
+    await store.cookRecipe(
+      { recipeId: recipe.id, cookedOn: '2026-12-05', rating: null, notes: '' },
+      [],
+    )
 
     const cooks = await store.listCooks()
     expect(cooks.map((c) => [c.cookedOn, c.rating, c.notes])).toEqual([
@@ -165,10 +171,13 @@ describe('LocalRecipeStore', () => {
       ['2026-12-01', 4, 'Good'],
     ])
     await expect(
-      store.logCook({ recipeId: recipe.id, cookedOn: '2026-12-01', rating: 6, notes: null }),
+      store.cookRecipe({ recipeId: recipe.id, cookedOn: '2026-12-01', rating: 6, notes: null }, []),
     ).rejects.toThrow('1 to 5')
     await expect(
-      store.logCook({ recipeId: 'missing', cookedOn: '2026-12-01', rating: null, notes: null }),
+      store.cookRecipe(
+        { recipeId: 'missing', cookedOn: '2026-12-01', rating: null, notes: null },
+        [],
+      ),
     ).rejects.toThrow('Recipe not found')
 
     await store.removeCook(cooks[0].id)
@@ -178,7 +187,10 @@ describe('LocalRecipeStore', () => {
   it('removes a recipe with its cooks, keeping its list items as one-offs', async () => {
     const store = freshStore()
     const recipe = await store.saveRecipe(null, pancakes)
-    await store.logCook({ recipeId: recipe.id, cookedOn: '2026-12-01', rating: 5, notes: null })
+    await store.cookRecipe(
+      { recipeId: recipe.id, cookedOn: '2026-12-01', rating: 5, notes: null },
+      [],
+    )
     await store.addToShoppingList([{ name: 'egg', amount: 1, unit: null, recipeId: recipe.id }])
     await store.removeRecipe(recipe.id)
     expect(await store.listRecipes()).toEqual([])

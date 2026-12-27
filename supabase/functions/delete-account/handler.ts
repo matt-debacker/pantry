@@ -3,6 +3,7 @@ import type {
   DeleteAccountError,
   DeleteAccountRequest,
 } from '../_shared/deleteAccount.ts'
+import { preflightReply, replier } from '../_shared/http.ts'
 
 export interface Person {
   id: string
@@ -22,12 +23,6 @@ export interface Deps {
   revokeApple: (code: string, appleUserId: string) => Promise<boolean>
 }
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-
 const STATUS: Record<DeleteAccountError, number> = {
   invalid_request: 400,
   signed_out: 401,
@@ -36,12 +31,7 @@ const STATUS: Record<DeleteAccountError, number> = {
 
 const MAX_CODE_CHARS = 2000
 
-function reply(body: DeleteAccountDone | { error: DeleteAccountError }): Response {
-  return new Response(JSON.stringify(body), {
-    status: 'error' in body ? STATUS[body.error] : 200,
-    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' },
-  })
-}
+const reply = replier<DeleteAccountDone, DeleteAccountError>(STATUS)
 
 async function readRequest(request: Request): Promise<DeleteAccountRequest | null> {
   const body = (await request.json().catch(() => null)) as Partial<DeleteAccountRequest> | null
@@ -58,7 +48,7 @@ async function readRequest(request: Request): Promise<DeleteAccountRequest | nul
  * fully working, and a failure at Apple doesn't stop someone deleting their account.
  */
 export async function handleDeleteAccount(request: Request, deps: Deps): Promise<Response> {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
+  if (request.method === 'OPTIONS') return preflightReply()
   if (request.method !== 'POST') return reply({ error: 'invalid_request' })
   try {
     const authorization = request.headers.get('Authorization')

@@ -1,5 +1,5 @@
 -- Notifications check: each digest's list is saved once for its member, old ones
--- are dropped, and members can only read their own and mark them read.
+-- are dropped, and members can only read, mark read and remove their own.
 -- Run after the migrations, like rls-check.sql.
 
 \set ON_ERROR_STOP on
@@ -40,10 +40,11 @@ begin
   assert saved.created_at = '2030-01-10 08:00+00' and saved.read_at is null, 'new and unread';
 end $$;
 
--- Members read their own and mark them read, nothing else -------------------------
+-- Members only reach their own, and can't change what they say -------------------------
 reset role;
 set role authenticated;
 select pg_temp.expect_no_rows($q$update notifications set read_at = now()$q$);
+select pg_temp.expect_no_rows($q$delete from notifications$q$);
 do $$ begin
   assert not exists (select 1 from notifications), 'E2 sees none of E1''s';
 end $$;
@@ -54,7 +55,6 @@ do $$ begin
   assert (select count(*) from notifications where read_at is not null) = 1, 'E1 read it';
 end $$;
 select pg_temp.expect_error($q$update notifications set data = '{}'$q$, 'permission denied');
-select pg_temp.expect_error($q$delete from notifications$q$, 'permission denied');
 select pg_temp.expect_error($q$insert into notifications (user_id, kind, source_key, data)
   values (auth.uid(), 'expiry_digest', 'x', '{}')$q$, 'permission denied');
 set role anon;
