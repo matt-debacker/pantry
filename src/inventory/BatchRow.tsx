@@ -1,14 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { describeExpiry, expiryStatus } from '@shelftotable/core/inventory/dates'
 import { describeAmount } from './pantryView'
-import { unitFactor, unitLabel } from '@shelftotable/core/inventory/reference'
+import { availableToUse } from '@shelftotable/core/inventory/consume'
+import { formatAmount, unitFactor, unitLabel } from '@shelftotable/core/inventory/reference'
 import { LOCATION_LABELS, type StockedBatch, type Unit } from '@shelftotable/core/inventory/types'
+import { roundTo3Decimals } from '@shelftotable/core/lib/round'
 import { ErrorMessage } from '../ui/ErrorMessage'
 
 type Item = StockedBatch
 
 export interface BatchRowProps {
   item: Item
+  /** Everything in stock, to know how much of this product there is in total. */
+  stock: Item[]
   units: Unit[]
   categoryLabel: string
   onEdit: (item: Item) => void
@@ -17,8 +21,13 @@ export interface BatchRowProps {
   onDelete: (item: Item) => void
 }
 
+/** Keeps "Use it all" from appearing out of sight behind the tab bar. */
+const scrollToButton = (button: HTMLButtonElement | null) =>
+  button?.scrollIntoView?.({ block: 'nearest' })
+
 export function BatchRow({
   item,
+  stock,
   units,
   categoryLabel,
   onEdit,
@@ -37,18 +46,40 @@ export function BatchRow({
   const [amount, setAmount] = useState('')
   const [useUnit, setUseUnit] = useState(useUnits[0])
   const [error, setError] = useState<string | null>(null)
+  // Set when the amount entered was more than there is, until it's corrected or confirmed.
+  const [tooMuch, setTooMuch] = useState(false)
+  // onUseSome takes the amount in the batch's own unit.
+  const toBatchUnit = unitFactor(useUnit, item.unit, units, pack) ?? 1
+  const available = availableToUse(item, stock, units)
+  const availableInUseUnit = available.amount / toBatchUnit
   const status = expiryStatus(item.expiryDate)
 
   function submitUse(event: FormEvent) {
     event.preventDefault()
     const value = Number(amount)
     if (!Number.isFinite(value) || value <= 0) return setError('Enter an amount above 0.')
-    // onUseSome takes the amount in the batch's own unit.
-    const factor = unitFactor(useUnit, item.unit, units, pack) ?? 1
     setError(null)
-    setMode('idle')
+    // Stock is stored and shown to 3 decimals, so only a difference that shows in both the unit
+    // entered and the batch's unit counts: entering exactly the amount shown is never too much.
+    if (
+      roundTo3Decimals(value) > roundTo3Decimals(availableInUseUnit) &&
+      roundTo3Decimals(value * toBatchUnit) > roundTo3Decimals(available.amount)
+    ) {
+      return setTooMuch(true)
+    }
+    submit(value * toBatchUnit)
+  }
+
+  function submit(quantity: number) {
+    closeUse()
     setAmount('')
-    onUseSome(item, value * factor)
+    onUseSome(item, quantity)
+  }
+
+  function closeUse() {
+    setMode('idle')
+    setError(null)
+    setTooMuch(false)
   }
 
   return (
@@ -73,14 +104,23 @@ export function BatchRow({
               min="0"
               step="any"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => {
+                setAmount(e.target.value)
+                setTooMuch(false)
+              }}
               autoFocus
             />
           </label>
           {useUnits.length > 1 && (
             <label>
               Unit used
-              <select value={useUnit} onChange={(e) => setUseUnit(e.target.value)}>
+              <select
+                value={useUnit}
+                onChange={(e) => {
+                  setUseUnit(e.target.value)
+                  setTooMuch(false)
+                }}
+              >
                 {useUnits.map((code) => (
                   <option key={code} value={code}>
                     {unitLabel(code, units)}
@@ -92,10 +132,26 @@ export function BatchRow({
           <button type="submit" className="primary">
             Save
           </button>
-          <button type="button" onClick={() => setMode('idle')}>
+          <button type="button" onClick={closeUse}>
             Cancel
           </button>
           <ErrorMessage>{error}</ErrorMessage>
+          {tooMuch && (
+            <>
+              <ErrorMessage>
+                You only have {formatAmount(availableInUseUnit, useUnit, units)}
+                {available.skipped && ', not counting batches in other units'}.
+              </ErrorMessage>
+              <button
+                type="button"
+                className="use-all"
+                ref={scrollToButton}
+                onClick={() => submit(available.amount)}
+              >
+                Use it all
+              </button>
+            </>
+          )}
         </form>
       )}
 

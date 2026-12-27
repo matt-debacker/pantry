@@ -406,6 +406,100 @@ describe('InventoryScreen', () => {
     expect((await store.listBatches()).map((b) => b.quantity)).toEqual([300])
   })
 
+  describe('when "Used some" is more than there is', () => {
+    const yogurt: ItemInput = { ...milk, name: 'Yogurt', quantity: 32, unit: 'oz' }
+
+    async function enter(user: ReturnType<typeof userEvent.setup>, label: string, amount: string) {
+      const batch = await openBatch(user, label)
+      await user.click(within(batch).getByRole('button', { name: 'Used some' }))
+      await user.type(within(batch).getByLabelText(/^Amount used/), amount)
+      await user.click(within(batch).getByRole('button', { name: 'Save' }))
+      return batch
+    }
+
+    it('says how much there is and lets the amount be corrected', async () => {
+      const { store, user } = await setup([yogurt])
+      const batch = await enter(user, 'Yogurt, 32 oz', '50')
+
+      expect(within(batch).getByRole('alert')).toHaveTextContent('You only have 32 oz.')
+      expect((await store.listBatches())[0].quantity).toBe(32)
+
+      const input = within(batch).getByLabelText('Amount used (oz)')
+      await user.clear(input)
+      expect(within(batch).queryByRole('alert')).not.toBeInTheDocument()
+      await user.type(input, '5')
+      await user.click(within(batch).getByRole('button', { name: 'Save' }))
+      expect(await screen.findByRole('listitem', { name: 'Yogurt, 27 oz' })).toBeInTheDocument()
+    })
+
+    it('uses it all when asked to', async () => {
+      const { store, user } = await setup([yogurt])
+      const batch = await enter(user, 'Yogurt, 32 oz', '50')
+      await user.click(within(batch).getByRole('button', { name: 'Use it all' }))
+
+      expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument()
+      expect(await store.listBatches()).toHaveLength(0)
+    })
+
+    it('forgets the warning when cancelled', async () => {
+      const { store, user } = await setup([yogurt])
+      const batch = await enter(user, 'Yogurt, 32 oz', '50')
+      await user.click(within(batch).getByRole('button', { name: 'Cancel' }))
+      await user.click(within(batch).getByRole('button', { name: 'Used some' }))
+
+      expect(within(batch).queryByRole('alert')).not.toBeInTheDocument()
+      expect((await store.listBatches())[0].quantity).toBe(32)
+    })
+
+    it('counts every batch, including ones the location filter hides', async () => {
+      const { store, user } = await setup([
+        { ...rice, quantity: 1 },
+        { ...rice, quantity: 500, unit: 'g', location: 'freezer' },
+      ])
+      await screen.findByRole('heading', { name: 'Rice' })
+      await user.click(screen.getByRole('button', { name: /^Pantry/ }))
+      const batch = await enter(user, 'Rice, 1 kg', '1.6')
+      expect(within(batch).getByRole('alert')).toHaveTextContent('You only have 1.5 kg.')
+
+      const input = within(batch).getByLabelText('Amount used (kg)')
+      await user.clear(input)
+      await user.type(input, '1.2')
+      await user.click(within(batch).getByRole('button', { name: 'Save' }))
+      await screen.findByText('No items match.')
+      expect((await store.listBatches()).map((b) => b.quantity)).toEqual([300])
+    })
+
+    it('says when batches in other units are not counted', async () => {
+      const { store, user } = await setup([
+        { ...rice, quantity: 1 },
+        { ...rice, quantity: 3, unit: 'cans' },
+      ])
+      const batch = await enter(user, 'Rice, 1 kg', '2')
+      expect(within(batch).getByRole('alert')).toHaveTextContent(
+        'You only have 1 kg, not counting batches in other units.',
+      )
+      await user.click(within(batch).getByRole('button', { name: 'Use it all' }))
+      expect(await screen.findByRole('listitem', { name: 'Rice, 3 cans' })).toBeInTheDocument()
+      expect(await store.listBatches()).toHaveLength(1)
+    })
+
+    it('accepts exactly the amount shown when it was rounded', async () => {
+      // A third of a box of 3 is stored as 0.333, which is 0.999 bags.
+      const { store, user } = await setup([
+        { ...rice, name: 'Tea', quantity: 0.333, unit: 'boxes' },
+      ])
+      const [tea] = await store.listProducts()
+      await store.updateProduct(tea.id, {
+        pack: { unit: 'boxes', amount: 3, contentsUnit: 'bags' },
+      })
+      cleanup()
+      render(<ScreenWithAdd store={store} />)
+      await enter(user, 'Tea, 0.333 boxes (0.999 bags)', '1')
+
+      expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument()
+    })
+  })
+
   it('shows the error and keeps the stock when "Used some" fails', async () => {
     const { store, user } = await setup([rice])
     vi.spyOn(store, 'useSome').mockRejectedValueOnce(new Error('Network down'))
