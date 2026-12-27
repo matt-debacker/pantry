@@ -19,7 +19,7 @@ import { HouseholdScreen } from './household/HouseholdScreen'
 import { supabaseHouseholdSettingsClient } from '@shelftotable/core/household/householdSettingsClient'
 import { supabaseInviteClient } from '@shelftotable/core/household/inviteClient'
 import { DigestSettingsSection } from './digest/DigestSettingsSection'
-import { registerPhoneIfDigestIsOn } from './digest/registerPhone'
+import { forgetPhone, registerPhoneIfDigestIsOn, silencePhone } from './digest/registerPhone'
 import { supabaseDigestClient } from '@shelftotable/core/digest/digestClient'
 import { JoinInviteScreen } from './household/JoinInviteScreen'
 import {
@@ -236,6 +236,11 @@ export default function App({
     // The digest's settings say what went wrong, so a failure needn't interrupt here.
     if (digest && userId) void registerPhoneIfDigestIsOn(digest).catch(() => {})
   }, [digest, userId])
+  // However the session ended: signed out here or elsewhere, expired, or the account deleted.
+  const signedOut = !store && sessionCheck === 'done' && !userId
+  useEffect(() => {
+    if (signedOut) void silencePhone()
+  }, [signedOut])
   const invites = useMemo(
     () => (supabase && userId ? supabaseInviteClient(supabase) : null),
     [userId],
@@ -283,7 +288,8 @@ export default function App({
           clearPendingInvite()
           setPendingInvite(null)
           setLinkError(null)
-          void auth.signOut()
+          // Taking the phone off the account needs the session, so it comes first.
+          void (digest ? forgetPhone(digest) : Promise.resolve()).then(() => auth.signOut())
         }}
       >
         Sign out
