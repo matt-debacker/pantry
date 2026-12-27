@@ -42,7 +42,7 @@ export function CookCards({ cards, shoppingList, onOpen, onAddToList }: Props) {
           const listed = notYetListed(plan.toBuy, shoppingList).length === 0
           const attention = plan.usesUp.length + plan.toBuy.length + plan.mayWork.length > 0
           return (
-            <li key={id}>
+            <li key={id} className="cook-card">
               <button type="button" className="recipe-card" onClick={() => onOpen(id)}>
                 <span className={`monogram tint-${tintFor(id)}`} aria-hidden="true">
                   {monogram(title)}
