@@ -30,6 +30,7 @@ interface ProductRow {
   pack_unit: string | null
   pack_contents_amount: number | string | null
   pack_contents_unit: string | null
+  last_location: Location | null
 }
 
 interface BatchRow {
@@ -43,7 +44,7 @@ interface BatchRow {
 }
 
 const PRODUCT_COLUMNS =
-  'id, household_id, name, brand, category, barcode, package_size, package_unit, pack_unit, pack_contents_amount, pack_contents_unit'
+  'id, household_id, name, brand, category, barcode, package_size, package_unit, pack_unit, pack_contents_amount, pack_contents_unit, last_location'
 const BATCH_COLUMNS = 'id, product_id, quantity, unit, location, expiry_date, created_at'
 
 const toProduct = (row: ProductRow): Product => ({
@@ -63,6 +64,7 @@ const toProduct = (row: ProductRow): Product => ({
           amount: Number(row.pack_contents_amount),
           contentsUnit: row.pack_contents_unit,
         },
+  lastLocation: row.last_location,
 })
 
 const toBatch = (row: BatchRow): Batch => ({

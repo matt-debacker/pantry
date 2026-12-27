@@ -835,6 +835,75 @@ describe('InventoryScreen', () => {
     expect(await store.listBatches()).toHaveLength(0)
   })
 
+  describe('suggested location', () => {
+    async function openForm(seed: ItemInput[] = []) {
+      const { store, user } = await setup(seed)
+      const open = async () => {
+        await user.click(await screen.findByRole('button', { name: 'Open add form' }))
+        const form = within(screen.getByRole('form', { name: 'Add item' }))
+        return {
+          form,
+          name: form.getByLabelText('Name'),
+          category: form.getByLabelText('Category'),
+          place: (name: string) => form.getByRole('radio', { name }),
+        }
+      }
+      return { store, user, open, ...(await open()) }
+    }
+
+    it('is the usual place for the category, guessed or picked', async () => {
+      const { user, name, category, place } = await openForm()
+      expect(place('Pantry')).toBeChecked()
+      await user.type(name, 'Yogurt')
+      expect(place('Fridge')).toBeChecked()
+      await user.selectOptions(category, 'frozen')
+      expect(place('Freezer')).toBeChecked()
+      await user.selectOptions(category, 'canned')
+      expect(place('Pantry')).toBeChecked()
+    })
+
+    it('is where a known item was last kept, whatever its category', async () => {
+      const { user, name, category, place } = await openForm([{ ...milk, location: 'freezer' }])
+      await user.type(name, 'milk')
+      expect(place('Freezer')).toBeChecked()
+      await user.selectOptions(category, 'beverages')
+      expect(place('Freezer')).toBeChecked()
+    })
+
+    it('remembers the place after the item is used up', async () => {
+      const { store, user, form, name, place, open } = await openForm()
+      await user.type(name, 'Bread')
+      await user.click(place('Freezer'))
+      await user.click(form.getByRole('button', { name: 'Add item' }))
+      await screen.findByRole('heading', { name: 'Bread' })
+      const [batch] = await store.listBatches()
+      await store.useSome(batch.id, 1)
+      expect(await store.listBatches()).toHaveLength(0)
+
+      const again = await open()
+      await user.type(again.name, 'Bread')
+      expect(again.place('Freezer')).toBeChecked()
+    })
+
+    it('never replaces a picked place, even one that was already selected', async () => {
+      const { user, name, category, place } = await openForm()
+      await user.click(place('Pantry'))
+      await user.type(name, 'Yogurt')
+      expect(place('Pantry')).toBeChecked()
+      await user.selectOptions(category, 'frozen')
+      expect(place('Pantry')).toBeChecked()
+    })
+
+    it('leaves the place of an item being edited alone', async () => {
+      const { user } = await setup([{ ...milk, location: 'pantry' }])
+      await user.click(await screen.findByRole('button', { name: 'Milk' }))
+      await user.click(screen.getByRole('button', { name: /^Edit/ }))
+      const form = within(screen.getByRole('form', { name: 'Edit Milk' }))
+      await user.selectOptions(form.getByLabelText('Category'), 'frozen')
+      expect(form.getByRole('radio', { name: 'Pantry' })).toBeChecked()
+    })
+  })
+
   it('rejects an empty name', async () => {
     const { user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Open add form' }))

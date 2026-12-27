@@ -30,6 +30,23 @@ describe('LocalInventoryStore.useSome', () => {
   })
 })
 
+describe('LocalInventoryStore last location', () => {
+  it('follows moves, but not other edits, and outlasts the stock', async () => {
+    const { store, batch } = await stocked()
+    const last = async () => (await store.listProducts())[0].lastLocation
+    const { id: _id, createdAt: _createdAt, ...input } = batch
+    const second = await store.addBatch({ ...input, location: 'freezer' })
+    expect(await last()).toBe('freezer')
+    await store.updateBatch(batch.id, { ...input, quantity: 1 })
+    expect(await last()).toBe('freezer')
+    await store.updateBatch(batch.id, { location: 'fridge' })
+    expect(await last()).toBe('fridge')
+    await store.removeBatch(batch.id)
+    await store.removeBatch(second.id)
+    expect(await last()).toBe('fridge')
+  })
+})
+
 describe('LocalInventoryStore products', () => {
   it('stores missing optional fields as null, even when passed as undefined', async () => {
     window.localStorage.clear()

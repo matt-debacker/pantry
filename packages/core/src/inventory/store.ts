@@ -93,14 +93,29 @@ export class LocalInventoryStore extends LocalStore implements InventoryStore {
     return this.read<Batch>('batches')
   }
 
+  /** Matches the remember_location database trigger, so both stores behave the same. */
+  private rememberLocation({ productId, location }: Batch) {
+    this.write(
+      'products',
+      this.read<Product>('products').map((p) =>
+        p.id === productId ? { ...p, lastLocation: location } : p,
+      ),
+    )
+  }
+
   async addBatch(input: BatchInput) {
     const batch: Batch = { ...input, id: crypto.randomUUID(), createdAt: new Date().toISOString() }
     this.write('batches', [...this.read<Batch>('batches'), batch])
+    this.rememberLocation(batch)
     return batch
   }
 
   async updateBatch(id: string, changes: Partial<BatchInput>) {
-    return this.change<Batch>('batches', id, changes)
+    const before = this.read<Batch>('batches').find((batch) => batch.id === id)
+    const batch = this.change<Batch>('batches', id, changes)
+    const moved = batch.location !== before?.location || batch.productId !== before.productId
+    if (moved) this.rememberLocation(batch)
+    return batch
   }
 
   async removeBatch(id: string) {
@@ -112,6 +127,7 @@ export class LocalInventoryStore extends LocalStore implements InventoryStore {
 
   async restoreBatch(batch: Batch) {
     this.write('batches', [...this.read<Batch>('batches'), batch])
+    this.rememberLocation(batch)
   }
 
   async useSome(batchId: string, amount: number) {
