@@ -12,7 +12,7 @@ The iOS app is the web app inside a [Capacitor](https://capacitorjs.com/) shell.
 2. `npm install`
 3. `npm run ios:sync` builds the web app and copies it into the iOS project.
 4. `npm run ios:open` opens the project in Xcode.
-5. In Xcode, select the **App** target, then **Signing & Capabilities**, pick your team, and run on a simulator or an iPhone.
+5. In Xcode, select the **App** target, then **Signing & Capabilities**, check the team is filled in (the project sets it to `654L84328D`), and run on a simulator or an iPhone. If Xcode says it has no account for the team, sign in under **Xcode > Settings > Accounts**.
 
 Run `npm run ios:sync` again after every web change. The files in `ios/App/App/public` and `capacitor.config.json` are generated and ignored by git.
 
@@ -26,10 +26,21 @@ The app owns the address scheme `shelftotable://`.
 
 ## Notifications
 
-Web push does not work in the iOS app, so the app registers with Apple's push service and the `expiry-digest` function sends to that token. The project already has the Push Notifications entitlement (`ios/App/App/App.entitlements`). In Xcode, check **Signing & Capabilities** shows **Push Notifications** after you pick your team. Set up the APNs key and secrets as described in `docs/supabase-setup.md` ("iPhone app notifications"). Push does not work in the simulator, so test on an iPhone.
+Web push does not work in the iOS app, so the app registers with Apple's push service and the `expiry-digest` function sends to that token. The project already has the Push Notifications entitlement (`ios/App/App/App.entitlements`). In Xcode, check **Signing & Capabilities** shows **Push Notifications**. Set up the APNs key and secrets as described in `docs/supabase-setup.md` ("iPhone app notifications"). Push does not work in the simulator, so test on an iPhone.
+
+## Upload to TestFlight
+
+1. In [App Store Connect](https://appstoreconnect.apple.com/apps), create the app once: **+ > New App**, platform iOS, bundle ID `com.mattdebacker.shelftotable`.
+2. Run `npm run ios:sync`, then `npm run ios:open`.
+3. In Xcode, raise **Build** under the **App** target's **General** tab. Every upload needs a number that hasn't been used for that version.
+4. Choose **Any iOS Device (arm64)** as the destination, then **Product > Archive**.
+5. In the Organizer window, choose **Distribute App > App Store Connect**, then upload.
+6. When the build has finished processing, add testers in the app's **TestFlight** tab.
+
+`Info.plist` sets `ITSAppUsesNonExemptEncryption` to `false`, because the app only uses standard encryption such as HTTPS. That skips the export question on every upload; change it if the app ever adds its own encryption.
 
 ## Not done yet
 
-- Universal links, so a tapped `https://` invite opens the app directly. They need the deployed web address, an `apple-app-site-association` file served from it, and your Apple Team ID.
+- Universal links, so a tapped `https://` invite opens the app directly. They need the deployed web address and an `apple-app-site-association` file served from it.
 - App icon and splash screen artwork (the Capacitor defaults are in place).
 - App Store listing and the first TestFlight build.

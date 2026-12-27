@@ -98,7 +98,7 @@ The iOS app gets the digest through Apple's push service instead of web push. Sk
 
 1. **Run the migration** `supabase/migrations/20261219000000_device_tokens.sql` (it adds the `device_tokens` table and `save_device_token` function), the same way as the other migrations.
 2. **Make an APNs key.** In [Apple Developer > Certificates, Identifiers & Profiles > Keys](https://developer.apple.com/account/resources/authkeys/list), create a key with **Apple Push Notifications service (APNs)** enabled and download the `.p8` file (Apple only lets you download it once). Note its **Key ID** and your **Team ID** (Membership details).
-3. **Add the secrets** in **Edge Functions > Secrets**: `APNS_KEY_P8` (the whole contents of the `.p8` file), `APNS_KEY_ID`, `APNS_TEAM_ID`, and optionally `APNS_BUNDLE_ID` (defaults to `com.mattdebacker.shelftotable`). One key works for development, TestFlight and App Store builds.
+3. **Add the secrets** in **Edge Functions > Secrets**: `APNS_KEY_P8` (the whole contents of the `.p8` file), `APNS_KEY_ID`, `APNS_TEAM_ID`, and optionally `APNS_BUNDLE_ID` (defaults to `com.mattdebacker.shelftotable`). TestFlight and App Store builds need a key that covers **Production**; builds run from Xcode need **Sandbox**. Choose **Sandbox & Production** if Apple offers it, otherwise **Production**. The function takes a single key, so with a Production-only key, notifications don't reach builds run from Xcode.
 4. **Redeploy `expiry-digest`** with the new `apns.ts` file and the updated `index.ts` and `handler.ts`.
 
 Without the APNs secrets the function still sends web push and leaves iPhone tokens alone.
