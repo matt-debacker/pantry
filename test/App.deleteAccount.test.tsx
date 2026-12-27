@@ -14,8 +14,13 @@ vi.mock('../src/lib/supabase', () => ({
   isSupabaseConfigured: true,
   supabase: {
     auth: {
+      // Signing out drops the saved sign-in even when the server can't be told.
       getSession: async () => ({
-        data: { session: { user: { id: 'u1', email: 'alex@example.com' } } },
+        data: {
+          session: signOut.mock.calls.length
+            ? null
+            : { user: { id: 'u1', email: 'alex@example.com' } },
+        },
       }),
       onAuthStateChange: (listener: AuthListener) => {
         auth.listener = listener

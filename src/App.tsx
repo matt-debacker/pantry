@@ -19,8 +19,8 @@ import { HouseholdScreen } from './household/HouseholdScreen'
 import { supabaseHouseholdSettingsClient } from '@shelftotable/core/household/householdSettingsClient'
 import { supabaseInviteClient } from '@shelftotable/core/household/inviteClient'
 import { DigestSettingsSection } from './digest/DigestSettingsSection'
-import { registerPhoneIfDigestIsOn } from './digest/registerPhone'
-import { supabaseDigestClient } from '@shelftotable/core/digest/digestClient'
+import { forgetPhone, registerPhoneIfDigestIsOn, silencePhone } from './digest/registerPhone'
+import { supabaseDigestClient, type DigestClient } from '@shelftotable/core/digest/digestClient'
 import { JoinInviteScreen } from './household/JoinInviteScreen'
 import {
   capturePendingInvite,
@@ -41,6 +41,9 @@ import type { UnsavedRecipe } from './recipes/RecipeForm'
 import { RecipesScreen } from './recipes/RecipesScreen'
 import { LocalRecipeStore, type RecipeStore } from '@shelftotable/core/recipes/store'
 import { SupabaseRecipeStore } from '@shelftotable/core/recipes/supabaseStore'
+import { supabaseNotificationsClient } from '@shelftotable/core/notifications/notificationsClient'
+import { NotificationsBell, NotificationsScreen } from './notifications/NotificationsScreen'
+import { useNotifications } from './notifications/useNotifications'
 import { ShoppingScreen } from './shopping/ShoppingScreen'
 import { ErrorMessage } from './ui/ErrorMessage'
 
@@ -73,6 +76,7 @@ function MainScreens({
   )
   // Here rather than on the Recipes tab, so ideas are still there after a look at another tab.
   const ideas = useRecipeIdeas(suggest)
+  const notices = useNotifications(householdId ? notificationsClient : undefined)
   const closeSheet = useCallback(() => setAdding(false), [])
   // A failed change is about the tab it was made on.
   const goTo = (next: Tab) => {
@@ -101,8 +105,11 @@ function MainScreens({
   return (
     <>
       <header className="screen-header">
-        <h1>{TITLES[shown]}</h1>
-        {subtitle}
+        <div>
+          <h1>{TITLES[shown]}</h1>
+          {subtitle}
+        </div>
+        {householdId && <NotificationsBell unread={notices.unreadCount} onOpen={notices.open} />}
       </header>
       {shown === 'pantry' && <InventoryScreen request={request} />}
       {(shown === 'recipes' || unsaved) && (
@@ -128,11 +135,21 @@ function MainScreens({
         onAdd={() => setAdding(true)}
       />
       {adding && <AddSheet tab={shown} onPick={pick} onClose={closeSheet} />}
+      {notices.isOpen && (
+        <NotificationsScreen
+          notifications={notices.notifications}
+          units={inventory.reference?.units ?? []}
+          error={notices.error}
+          onRetry={notices.reload}
+          onClose={notices.close}
+        />
+      )}
     </>
   )
 }
 
 const client = supabase
+const notificationsClient = client ? supabaseNotificationsClient(client) : undefined
 /** Recipe import from a link, which needs the Supabase Edge Function. */
 const importRecipe = client
   ? (url: string, units: Unit[]) => importRecipeFromLink(client, url, units)
@@ -165,6 +182,8 @@ export default function App({
   recipeStore?: RecipeStore
 }) {
   const [session, setSession] = useState<Session | null>(null)
+  // True from leaving the signed-in screens until Supabase has dropped the saved sign-in.
+  const signingOut = useRef(false)
   // Set once an account is deleted, for the sign-in screen that follows.
   const [farewell, setFarewell] = useState<string | null>(null)
   // `unreachable` means there is a saved sign-in, but no answer when renewing it.
@@ -196,6 +215,8 @@ export default function App({
         setSessionCheck('done')
       })
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      // Renewing the old sign-in on the way out mustn't bring its screens back.
+      if (signingOut.current && event !== 'SIGNED_OUT') return
       setSession(next)
       // Supabase keeps trying in the background, so an answer can still come later.
       if (next || event === 'SIGNED_OUT') setSessionCheck('done')
@@ -236,6 +257,11 @@ export default function App({
     // The digest's settings say what went wrong, so a failure needn't interrupt here.
     if (digest && userId) void registerPhoneIfDigestIsOn(digest).catch(() => {})
   }, [digest, userId])
+  // However the session ended: signed out here or elsewhere, expired, or the account deleted.
+  const signedOut = !store && sessionCheck === 'done' && !userId
+  useEffect(() => {
+    if (signedOut) void silencePhone()
+  }, [signedOut])
   const invites = useMemo(
     () => (supabase && userId ? supabaseInviteClient(supabase) : null),
     [userId],
@@ -253,15 +279,25 @@ export default function App({
     return userId ? new SupabaseRecipeStore(supabase) : null
   }, [recipeStore, store, userId])
 
-  const signOutHere = (client: AuthClient) => {
+  /** Pass `phoneOwner` to take this phone off the account too. A deleted account has none left. */
+  const signOutHere = async (client: AuthClient, phoneOwner?: DigestClient | null) => {
     // An unanswered invite belongs to this person, not whoever signs in next.
     clearPendingInvite()
     setPendingInvite(null)
     setLinkError(null)
     // Leave now: offline, Supabase can spend 25 seconds renewing an old sign-in before it's removed.
+    signingOut.current = true
     setSession(null)
+    // Taking the phone off the account needs the saved sign-in, so it comes first.
+    if (phoneOwner) await forgetPhone(phoneOwner)
     // It's removed from this device even if the server can't be told, so there's nothing to report.
-    client.signOut().catch(() => {})
+    await client.signOut().catch(() => {})
+    signingOut.current = false
+    // Someone may have signed in meanwhile, which the listener skipped.
+    const next = (await supabase?.auth.getSession().catch(() => null))?.data.session
+    if (!next) return
+    setFarewell(null)
+    setSession(next)
   }
 
   const deleteAccount = (household: Household | null) =>
@@ -275,7 +311,7 @@ export default function App({
         askApple={usesApple(session) ? platform.askApple : undefined}
         onDeleted={({ appleAccessLeft }) => {
           setFarewell(appleAccessLeft ? DELETED_APPLE_LEFT : DELETED)
-          signOutHere(auth)
+          void signOutHere(auth)
         }}
       />
     )
@@ -283,7 +319,7 @@ export default function App({
   const signOut = session && auth && (
     <div className="account">
       <span className="meta">{session.user.email}</span>
-      <button type="button" onClick={() => signOutHere(auth)}>
+      <button type="button" onClick={() => void signOutHere(auth, digest)}>
         Sign out
       </button>
     </div>
