@@ -940,6 +940,18 @@ div.household-bar {
   gap: 2px;
 }
 
+.recipe-heading {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.recipe-heading .recipe-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .recipe-title {
   font-family: var(--font-serif);
   font-variation-settings: 'SOFT' 50;
@@ -1101,6 +1113,47 @@ div.household-bar {
   gap: var(--space-2);
   align-items: center;
   margin: var(--space-2) 0 0;
+}
+
+/* How a cook turned out: an icon and its name. */
+.tier-winner {
+  --tier-color: var(--herb);
+  --tier-soft: var(--herb-soft);
+}
+
+.tier-ok {
+  --tier-color: var(--ink-muted);
+  --tier-soft: var(--surface-sunk);
+}
+
+.tier-loser {
+  --tier-color: var(--paprika);
+  --tier-soft: var(--paprika-soft);
+}
+
+.tier {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--tier-color);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.tier-badge {
+  height: 22px;
+  padding: 0 9px 0 7px;
+  border-radius: var(--radius-pill);
+  background: var(--tier-soft);
+  font-size: var(--text-xs);
+}
+
+/* Paprika text is too faint on its own soft color. */
+.tier-badge.tier-loser > span {
+  color: var(--ink);
 }
 
 /* Read out by VoiceOver, never shown. */
@@ -1443,15 +1496,6 @@ div.household-bar {
   align-items: center;
 }
 
-.cook-stars {
-  color: var(--honey);
-  letter-spacing: 1px;
-}
-
-.stars-off {
-  color: var(--line);
-}
-
 .cook-log p {
   margin: var(--space-1) 0 0;
 }
@@ -1464,36 +1508,62 @@ div.household-bar {
   margin: 0;
 }
 
-.rating {
-  display: flex;
-  gap: 0.25rem;
+.turnout {
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.rating legend {
-  margin-bottom: 0.25rem;
+.turnout legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
   font-weight: 500;
 }
 
-.star {
-  padding: 0.25rem 0.5rem;
+.turnout .optional {
   color: var(--ink-muted);
-  font-size: var(--text-title-md);
+  font-weight: 400;
 }
 
-.star.on {
-  color: var(--honey);
+.turnout .hint {
+  margin: var(--space-2) 0 0;
 }
 
-.star[aria-pressed] {
-  border-color: transparent;
-  background: none;
+.tier-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
 }
 
-.star[aria-pressed='true'] {
-  border-color: var(--honey);
+.tier-option[aria-pressed] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: center;
+  min-height: 76px;
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.tier-option svg {
+  color: var(--ink-muted);
+}
+
+/* The thicker edge is a shadow, so picking one doesn't shift what's inside. */
+.tier-option[aria-pressed='true'] {
+  border-color: var(--tier-color);
+  background: var(--tier-soft);
+  box-shadow: inset 0 0 0 1px var(--tier-color);
+}
+
+.tier-option[aria-pressed='true'] svg {
+  color: var(--tier-color);
 }
 
 /* Screen title, with the household name under it. */

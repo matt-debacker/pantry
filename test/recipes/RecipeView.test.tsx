@@ -166,7 +166,7 @@ describe('RecipeView', () => {
     expect(date).not.toHaveValue('')
     await user.clear(date)
     await user.type(date, '2026-12-08')
-    await user.click(within(form).getByRole('button', { name: '5 stars' }))
+    await user.click(within(form).getByRole('button', { name: 'Winner' }))
     await user.type(within(form).getByLabelText('Notes'), 'Great')
     await user.click(within(form).getByRole('button', { name: 'Next' }))
     expect(props.onCook).not.toHaveBeenCalled()
@@ -205,28 +205,39 @@ describe('RecipeView', () => {
     await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
     await user.clear(screen.getByLabelText('Date cooked'))
     await user.type(screen.getByLabelText('Date cooked'), '2026-12-08')
-    await user.click(screen.getByRole('button', { name: '4 stars' }))
+    await user.click(screen.getByRole('button', { name: 'Winner' }))
     await user.type(screen.getByLabelText('Notes'), 'Great')
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await user.click(screen.getByRole('button', { name: 'Back' }))
 
     expect(screen.getByLabelText('Date cooked')).toHaveValue('2026-12-08')
-    expect(screen.getByRole('button', { name: '4 stars' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Winner' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByLabelText('Notes')).toHaveValue('Great')
 
     await user.type(screen.getByLabelText('Notes'), ' with rice')
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
     expect(props.onCook).toHaveBeenCalledWith(
-      { recipeId: 'r1', cookedOn: '2026-12-08', rating: 4, notes: 'Great with rice' },
+      { recipeId: 'r1', cookedOn: '2026-12-08', rating: 5, notes: 'Great with rice' },
       expect.any(Array),
     )
 
     // The next cook starts empty.
     await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
     expect(screen.getByLabelText('Date cooked')).not.toHaveValue('2026-12-08')
-    expect(screen.getByRole('button', { name: '4 stars' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Winner' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByLabelText('Notes')).toHaveValue('')
+  })
+
+  it('shows the tier of the latest rated cook, and each cook’s own in the log', async () => {
+    await setup([
+      { ...cook, id: 'c3', cookedOn: '2026-12-20', rating: null },
+      { ...cook, id: 'c2', cookedOn: '2026-12-09', rating: 2 },
+      cook,
+    ])
+    const [header, ...log] = await screen.findAllByText(/^(Winner|Just OK|Loser)$/)
+    expect(header).toHaveTextContent('Loser')
+    expect(log.map((l) => l.textContent)).toEqual(['Loser', 'Winner'])
   })
 
   it('starts empty again after going back and cancelling', async () => {
@@ -243,8 +254,8 @@ describe('RecipeView', () => {
   it('logs a cook once when Confirm is tapped twice, and clears a rating tapped twice', async () => {
     const { props, user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }))
-    await user.click(screen.getByRole('button', { name: '3 stars' }))
-    await user.click(screen.getByRole('button', { name: '3 stars' }))
+    await user.click(screen.getByRole('button', { name: 'Just OK' }))
+    await user.click(screen.getByRole('button', { name: 'Just OK' }))
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await user.dblClick(screen.getByRole('button', { name: 'Confirm and save cook' }))
     expect(props.onCook).toHaveBeenCalledTimes(1)
@@ -295,8 +306,7 @@ describe('RecipeView', () => {
 
   it('lists past cooks and the steps', async () => {
     const { props, user } = await setup([cook])
-    expect(await screen.findByLabelText('4 of 5 stars')).toBeInTheDocument()
-    expect(screen.getByText('Fluffy')).toBeInTheDocument()
+    expect(await screen.findByText('Fluffy')).toBeInTheDocument()
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toContain('Fry')
 
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)

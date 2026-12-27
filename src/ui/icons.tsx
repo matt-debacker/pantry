@@ -1,3 +1,10 @@
+const thumb = (
+  <>
+    <path d="M4 11h3v9H4z" />
+    <path d="M7 11l4-7.5a2.3 2.3 0 0 1 2.3 2.7l-.6 3.3H18a2 2 0 0 1 2 2.4l-1.2 6.4a2 2 0 0 1-2 1.7H7" />
+  </>
+)
+
 /** Shelf To Table's outline icons, drawn on a 24px grid with a 1.75px rounded stroke. */
 const PATHS = {
   jar: (
@@ -81,6 +88,14 @@ const PATHS = {
     <>
       <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" />
       <path d="M10 21h4" />
+    </>
+  ),
+  thumbsUp: thumb,
+  thumbsDown: <g transform="matrix(1 0 0 -1 0 24)">{thumb}</g>,
+  circleDash: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M8 12h8" />
     </>
   ),
   cross: <path d="M6 6l12 12M18 6L6 18" />,

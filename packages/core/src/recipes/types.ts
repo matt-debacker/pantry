@@ -36,7 +36,7 @@ export interface Cook {
   recipeId: string
   /** Local calendar date as YYYY-MM-DD. */
   cookedOn: string
-  /** 1 to 5 stars, or null when not rated. */
+  /** 1 to 5, or null when not rated. Shown as a tier: see tiers.ts. */
   rating: number | null
   notes: string | null
   /** The member who logged it; null in the browser-only store or once they leave. */
