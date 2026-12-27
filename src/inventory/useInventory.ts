@@ -120,13 +120,17 @@ export function useInventory(store: InventoryStore) {
    * holds one barcode, so one found by name that already has another keeps its
    * own.) A shared product given a new name becomes the household's own.
    */
-  async function resolveProduct(form: StockForm, edited?: Product): Promise<string> {
+  async function resolveProduct(
+    form: StockForm,
+    edited?: Product,
+    products = state.products,
+  ): Promise<Product> {
     const { scan } = form
-    const origin = edited ?? (scan && findByCode(state.products, scan.barcode))
-    const renamed = origin !== undefined && isRename(state.products, origin, form.name)
-    const existing = renamed ? origin : productForName(state.products, origin, form.name)
+    const origin = edited ?? (scan && findByCode(products, scan.barcode))
+    const renamed = origin !== undefined && isRename(products, origin, form.name)
+    const existing = renamed ? origin : productForName(products, origin, form.name)
     if (!existing) {
-      const created = await store.addProduct({
+      return store.addProduct({
         name: form.name.trim(),
         category: form.category,
         brand: scan?.brand ?? null,
@@ -137,7 +141,6 @@ export function useInventory(store: InventoryStore) {
           packageUnit: scan.packageUnit,
         }),
       })
-      return created.id
     }
     if (existing.householdId !== null) {
       const changes: Partial<ProductInput> = {}
@@ -147,7 +150,7 @@ export function useInventory(store: InventoryStore) {
         changes.pack = form.pack
       }
       // A barcode belongs to one product, so only attach one nobody has yet.
-      if (scan && !existing.barcode && !findByCode(state.products, scan.barcode)) {
+      if (scan && !existing.barcode && !findByCode(products, scan.barcode)) {
         changes.barcode = scan.barcode
         if (existing.packageSize === null && scan.packageSize !== null) {
           changes.packageSize = scan.packageSize
@@ -156,7 +159,20 @@ export function useInventory(store: InventoryStore) {
       }
       if (Object.keys(changes).length > 0) await store.updateProduct(existing.id, changes)
     }
-    return existing.id
+    return existing
+  }
+
+  /** Saves a new batch, and returns the product it belongs to. */
+  async function addBatch(form: StockForm, products?: Product[]): Promise<Product> {
+    const product = await resolveProduct(form, undefined, products)
+    await store.addBatch({
+      productId: product.id,
+      quantity: form.quantity,
+      unit: form.unit,
+      location: form.location,
+      expiryDate: form.expiryDate,
+    })
+    return product
   }
 
   return {
@@ -165,22 +181,36 @@ export function useInventory(store: InventoryStore) {
     batches: stocked,
     lastUnits,
     ...status,
-    addStock: (form: StockForm) =>
-      run(async () => {
-        const productId = await resolveProduct(form)
-        await store.addBatch({
-          productId,
-          quantity: form.quantity,
-          unit: form.unit,
-          location: form.location,
-          expiryDate: form.expiryDate,
-        })
-      }),
+    addStock: (form: StockForm) => run(() => addBatch(form)),
+    /**
+     * Adds several batches, going on past any that fail, and says which were saved. `error` is
+     * then the first failure's.
+     */
+    addManyStock: async (forms: StockForm[]): Promise<boolean[]> => {
+      const saved: boolean[] = []
+      await run(async () => {
+        const failures: unknown[] = []
+        // One at a time, so a second line of the same new food finds the product the first made.
+        let products = state.products
+        for (const form of forms) {
+          try {
+            const product = await addBatch(form, products)
+            if (!products.includes(product)) products = [...products, product]
+            saved.push(true)
+          } catch (err) {
+            failures.push(err)
+            saved.push(false)
+          }
+        }
+        if (failures.length > 0) throw failures[0]
+      })
+      return saved
+    },
     editStock: (batch: StockedBatch, form: StockForm) =>
       run(async () => {
-        const productId = await resolveProduct(form, batch.product)
+        const product = await resolveProduct(form, batch.product)
         await store.updateBatch(batch.id, {
-          productId,
+          productId: product.id,
           quantity: form.quantity,
           unit: form.unit,
           location: form.location,

@@ -7,6 +7,7 @@ import type { Recipe } from '@shelftotable/core/recipes/types'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 import { Sheet } from '../ui/Sheet'
 import { LineForm } from './LineForm'
+import { PutAwaySheet } from './PutAwaySheet'
 import { StockLine } from './StockLine'
 import {
   addedText,
@@ -37,8 +38,11 @@ export function ShoppingScreen({
 }) {
   const { store, recipes, inventory: stocked } = useHouseholdData()
   const [name, setName] = useState('')
-  // The line being edited or added to the pantry, by key, or the recipe picker.
-  const [sheet, setSheet] = useState<{ edit: string } | { stock: string } | 'recipes' | null>(null)
+  // The line being edited or added to the pantry, by key, the bought lines being added together, or
+  // the recipe picker. Those lines are kept as they were, so one bought meanwhile isn't added unseen.
+  const [sheet, setSheet] = useState<
+    { edit: string } | { stock: string } | { stockAll: ShoppingLine[] } | 'recipes' | null
+  >(null)
   const [status, setStatus] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [tab, setTab] = useState<'buy' | 'bought'>('buy')
@@ -86,6 +90,12 @@ export function ShoppingScreen({
   const stocking = lineFor(
     typeof sheet === 'object' && sheet && 'stock' in sheet ? sheet.stock : undefined,
   )
+  // Lines taken off the list or unticked on another phone leave the sheet too.
+  const boughtIds = new Set(recipes.shoppingList.flatMap((i) => (i.checkedAt ? [i.id] : [])))
+  const stockingAll =
+    typeof sheet === 'object' && sheet && 'stockAll' in sheet
+      ? sheet.stockAll.filter((line) => line.items.some((i) => boughtIds.has(i.id)))
+      : []
   const closeSheet = () => setSheet(null)
   const toBuy = lines.filter((line) => !line.bought)
   const bought = lines.filter((line) => line.bought)
@@ -136,6 +146,23 @@ export function ShoppingScreen({
     const what = gone.length === 1 ? lineText(gone[0], units) : `${gone.length} ${many}`
     if (!(await recipes.removeShoppingItems(itemIds(gone), { atOnce: true }))) return
     offerUndo(`Removed ${what}.`, () => void recipes.restoreShoppingItems(items))
+  }
+
+  /** Takes lines now in the pantry off the list. Any that failed to save stay in the sheet. */
+  async function putAway(added: ShoppingLine[], all: boolean) {
+    const count = added.length
+    if (all) {
+      closeSheet()
+      offerUndo(`Added ${count === 1 ? '1 item' : `${count} items`} to the pantry.`)
+    } else {
+      // Out of the sheet before the list, so a failed removal can't lead to a second add.
+      setSheet((now) =>
+        typeof now === 'object' && now && 'stockAll' in now
+          ? { stockAll: now.stockAll.filter((line) => !added.includes(line)) }
+          : now,
+      )
+    }
+    await recipes.removeShoppingItems(itemIds(added), { atOnce: true })
   }
 
   /** How many lines the tab holds, beside the button that clears them all. */
@@ -267,6 +294,21 @@ export function ShoppingScreen({
           <p className="hint">Nothing bought yet. Items you tick off under To buy show up here.</p>
         ) : (
           <>
+            {/* A single line's own button does the same. */}
+            {bought.length > 1 && (
+              <button
+                type="button"
+                className="primary wide put-away-all"
+                disabled={!stocked.reference}
+                onClick={() => {
+                  // The sheet shows its own failed save, not an older one.
+                  stocked.clearError()
+                  setSheet({ stockAll: bought })
+                }}
+              >
+                Add all to pantry
+              </button>
+            )}
             {listBar(bought.length, 'Clear bought', () => void remove(bought, 'bought items'))}
             <ul className="shopping-lines" aria-label="Bought">
               {bought.map(row)}
@@ -315,6 +357,15 @@ export function ShoppingScreen({
             }}
           />
         </Sheet>
+      )}
+
+      {stockingAll.length > 0 && (
+        <PutAwaySheet
+          lines={stockingAll}
+          inventory={stocked}
+          onAdded={putAway}
+          onClose={closeSheet}
+        />
       )}
 
       {stocking && (
