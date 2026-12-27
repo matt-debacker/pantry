@@ -246,7 +246,7 @@ describe('RecipesScreen', () => {
     await user.click(await screen.findByRole('button', { name: /Bread/ }))
     await user.click(screen.getByRole('button', { name: 'Mark as cooked' }))
     await user.click(screen.getByRole('button', { name: 'Next' }))
-    expect(await screen.findByText('Takes off 200 g')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'flour 200 g' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Confirm and save cook' }))
 
     expect(await screen.findByText(/Cook logged/)).toBeInTheDocument()
