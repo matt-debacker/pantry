@@ -1,6 +1,14 @@
 import { platform } from './platform'
 import { handleDeepLink } from './platform/handleDeepLink'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { supabaseAuthClient, type AuthClient } from './auth/authClient'
 import { SessionWait } from './auth/SessionWait'
@@ -70,6 +78,13 @@ function MainScreens({
   // While there is one, the Recipes tab stays open behind the others, so the form is still there
   // on return.
   const [unsaved, setUnsaved] = useState<UnsavedRecipe | null>(null)
+  // Likewise while a recipe is open, so it is still there after a look at another tab.
+  const [recipeOpen, setRecipeOpen] = useState(false)
+  // Bumped to close the open recipe.
+  const [listTaps, setListTaps] = useState(0)
+  const [search, setSearch] = useState('')
+  // How far each tab was scrolled when it was left.
+  const scrolls = useRef<Partial<Record<Tab, number>>>({})
   const suggest = useMemo(
     () => (client && householdId ? supabaseSuggestClient(client, householdId) : undefined),
     [householdId],
@@ -78,8 +93,13 @@ function MainScreens({
   const ideas = useRecipeIdeas(suggest)
   const notices = useNotifications(householdId ? notificationsClient : undefined)
   const closeSheet = useCallback(() => setAdding(false), [])
+  const shown: Tab = tab === 'household' && !household ? 'pantry' : tab
+  useLayoutEffect(() => {
+    document.documentElement.scrollTop = scrolls.current[shown] ?? 0
+  }, [shown])
   // A failed change is about the tab it was made on.
   const goTo = (next: Tab) => {
+    scrolls.current[shown] = document.documentElement.scrollTop
     setTab(next)
     inventory.clearError()
     recipes.clearError()
@@ -95,13 +115,16 @@ function MainScreens({
         ? 'Discard the imported recipe? It isn’t saved yet.'
         : 'Discard the recipe changes you haven’t saved?'
     if (unsaved && replaces && !window.confirm(question)) return
+    // A form that takes the recipe's place starts at its top.
+    if (replaces) scrolls.current[home] = 0
     setRequest({ action, id: ++picks.current })
   }
   const select = (next: Tab) => {
+    // Tapping Recipes again goes back to the full list, however far the recipe is scrolled.
+    if (next === 'recipes' && shown === 'recipes') setListTaps((n) => n + 1)
     goTo(next)
     setRequest(null)
   }
-  const shown: Tab = tab === 'household' && !household ? 'pantry' : tab
   return (
     <>
       <header className="screen-header">
@@ -111,14 +134,18 @@ function MainScreens({
         </div>
         {householdId && <NotificationsBell unread={notices.unreadCount} onOpen={notices.open} />}
       </header>
-      {shown === 'pantry' && <InventoryScreen request={request} />}
-      {(shown === 'recipes' || unsaved) && (
+      {shown === 'pantry' && (
+        <InventoryScreen request={request} search={search} onSearch={setSearch} />
+      )}
+      {(shown === 'recipes' || unsaved || recipeOpen) && (
         <div hidden={shown !== 'recipes'}>
           <RecipesScreen
             request={request}
             importRecipe={importRecipe}
             ideas={ideas}
             onUnsaved={setUnsaved}
+            onRecipeOpen={setRecipeOpen}
+            listTaps={listTaps}
           />
         </div>
       )}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { AddRequest } from '../nav/AddSheet'
 import { useHouseholdData } from '../household/useHouseholdData'
 import { cookSummary } from '@shelftotable/core/recipes/format'
@@ -30,6 +30,8 @@ export function RecipesScreen({
   importRecipe,
   ideas,
   onUnsaved,
+  onRecipeOpen,
+  listTaps,
 }: {
   /** A pick from the Add sheet: open the new recipe form or the link import. */
   request?: AddRequest | null
@@ -39,6 +41,10 @@ export function RecipesScreen({
   ideas: RecipeIdeas
   /** Told whether the open form holds a recipe that would be lost by closing this screen. */
   onUnsaved?: (unsaved: UnsavedRecipe | null) => void
+  /** Told whether a saved recipe is open, to read or edit. */
+  onRecipeOpen?: (open: boolean) => void
+  /** Goes up each time the person asks for the full list, which closes a recipe being read. */
+  listTaps?: number
 }) {
   const { recipes, inventory: stocked } = useHouseholdData()
   const [view, setView] = useState<View>(() => viewFor(request) ?? { name: 'list' })
@@ -55,6 +61,16 @@ export function RecipesScreen({
     if (next && (view.name !== next.name || replacesDraft)) setView(next)
   }
   const toList = () => setView({ name: 'list' })
+  const [handledTaps, setHandledTaps] = useState(listTaps)
+  if (listTaps !== handledTaps) {
+    setHandledTaps(listTaps)
+    if (view.name === 'show') toList()
+  }
+  const recipeOpen = view.name === 'show' || view.name === 'edit'
+  useEffect(() => {
+    onRecipeOpen?.(recipeOpen)
+    return () => onRecipeOpen?.(false)
+  }, [onRecipeOpen, recipeOpen])
 
   // Each recipe's cooks, newest first (listCooks is already in that order).
   const cooksByRecipe = useMemo(() => {

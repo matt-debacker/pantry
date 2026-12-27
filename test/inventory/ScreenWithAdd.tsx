@@ -9,6 +9,7 @@ import type { AddRequest } from '../../src/nav/AddSheet'
 export function ScreenWithAdd({ store }: { store: InventoryStore }) {
   const [recipeStore] = useState(() => new LocalRecipeStore(window.localStorage, 'test'))
   const [request, setRequest] = useState<AddRequest | null>(null)
+  const [search, setSearch] = useState('')
   const pick = (action: AddRequest['action']) =>
     setRequest((prev) => ({ action, id: (prev?.id ?? 0) + 1 }))
   return (
@@ -19,7 +20,7 @@ export function ScreenWithAdd({ store }: { store: InventoryStore }) {
       <button type="button" onClick={() => pick('scan')}>
         Open scanner
       </button>
-      <InventoryScreen request={request} />
+      <InventoryScreen request={request} search={search} onSearch={setSearch} />
     </HouseholdData>
   )
 }

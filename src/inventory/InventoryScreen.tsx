@@ -18,9 +18,14 @@ type View =
 
 export function InventoryScreen({
   request,
+  search,
+  onSearch,
 }: {
   /** A pick from the Add sheet: open the scanner or the add form. */
   request?: AddRequest | null
+  /** What is typed in the search box, held by the app so it outlasts a look at another tab. */
+  search: string
+  onSearch: (search: string) => void
 }) {
   const { store, inventory } = useHouseholdData()
   const { reference, products, batches, lastUnits, loading, error } = inventory
@@ -51,6 +56,8 @@ export function InventoryScreen({
       {view.name === 'list' && <ErrorToast onDismiss={inventory.clearError}>{error}</ErrorToast>}
       <BatchList
         items={batches}
+        query={search}
+        onQuery={onSearch}
         units={reference.units}
         categoryLabels={categoryLabels}
         onEdit={(batch) => setView({ name: 'edit', batch })}
