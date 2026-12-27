@@ -129,6 +129,28 @@ The `delete-account` function (`supabase/functions/delete-account/`) deletes the
    npx supabase@latest functions deploy delete-account --use-api --remote=<project-ref>
    ```
 
+### Recipe photos
+
+Photos of imported recipes are kept in a private Storage bucket that only the recipe's household can read. The `clean-photos` function (`supabase/functions/clean-photos/`) deletes the ones no recipe uses, after a recipe, household or account is deleted. It needs no secrets.
+
+1. **Run the migration** `supabase/migrations/20270102000000_recipe_photos.sql`, the same way as the other migrations. It makes the bucket too.
+2. **Deploy it** with the CLI. In Terminal, in the repo folder, run `npx supabase@latest functions deploy clean-photos --use-api --remote=<project-ref>`.
+3. **Schedule it** in **SQL Editor**, like the daily digest above, which also turns on the two extensions this needs:
+
+   ```sql
+   select cron.schedule(
+     'clean-photos', '30 * * * *',
+     $$ select net.http_post(
+          url := 'https://<project-ref>.supabase.co/functions/v1/clean-photos',
+          headers := jsonb_build_object(
+            'Content-Type', 'application/json',
+            'Authorization', 'Bearer <anon key>'),
+          body := '{}'::jsonb,
+          timeout_milliseconds := 30000) $$);
+   ```
+
+   Each run answers with how many photos it deleted, such as `{"deleted":0}`.
+
 ### AI recipe suggestions (optional)
 
 The `suggest-recipes` function (`supabase/functions/suggest-recipes/`) asks Claude for new recipes that use what's in the pantry, expiring food first. The "What can I cook?" ranking of saved recipes works without it.
