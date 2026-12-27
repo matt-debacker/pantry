@@ -26,6 +26,7 @@ export function HouseholdScreen({
   client,
   onLeft,
   onRenamed,
+  besideLeave,
   children,
 }: {
   household: Household
@@ -34,6 +35,8 @@ export function HouseholdScreen({
   onLeft: () => void
   /** Re-reads the household so the new name shows everywhere. */
   onRenamed: () => void
+  /** Shown next to "Leave household", such as "Delete account". */
+  besideLeave?: ReactNode
   /** More settings, shown above "Leave household". */
   children?: ReactNode
 }) {
@@ -295,14 +298,17 @@ export function HouseholdScreen({
 
       {children}
 
-      <button
-        type="button"
-        className="quiet danger-text leave"
-        disabled={busy || !loaded}
-        onClick={() => void leave()}
-      >
-        Leave household
-      </button>
+      <div className="danger-actions">
+        <button
+          type="button"
+          className="quiet danger-text"
+          disabled={busy || !loaded}
+          onClick={() => void leave()}
+        >
+          Leave household
+        </button>
+        {besideLeave}
+      </div>
     </section>
   )
 }

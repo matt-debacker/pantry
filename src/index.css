@@ -580,8 +580,27 @@ div.household-bar {
   font-size: var(--text-md);
 }
 
-button.leave {
-  margin: var(--space-6) 0 0 calc(-1 * var(--space-2));
+/* "Leave household" and "Delete account", side by side. */
+.danger-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  align-items: flex-end;
+  margin: var(--space-4) calc(-1 * var(--space-2)) 0;
+}
+
+.danger-actions > .delete-account {
+  margin-top: 0;
+}
+
+.danger-actions > .delete-account > button.quiet {
+  margin-left: 0;
+}
+
+/* Asking to confirm takes the full width, on its own line. */
+.danger-actions > .delete-account.panel {
+  flex: 1 1 100%;
+  margin: var(--space-2) var(--space-2) 0;
 }
 
 .delete-account {
@@ -1440,7 +1459,7 @@ ol.recipes {
   }
 }
 
-.app > .account {
+.household > .account {
   justify-content: space-between;
   margin-top: var(--space-6);
 }
@@ -1846,14 +1865,21 @@ button.line-text {
 
 .digest-toggle input,
 .ai-toggle input {
+  flex: none;
   width: 22px;
   height: 22px;
   accent-color: var(--herb);
 }
 
-.digest-time {
+.digest-row {
   display: flex;
   gap: var(--space-3);
   align-items: center;
-  font-weight: 500;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.digest-row select {
+  flex: none;
+  width: auto;
 }
