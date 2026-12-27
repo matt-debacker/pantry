@@ -1495,6 +1495,11 @@ div.household-bar {
   overflow-wrap: anywhere;
 }
 
+/* Without a button, the text sets the height. */
+.toast.undo:not(:has(button)) {
+  padding: var(--space-1) var(--space-4);
+}
+
 @media (min-width: 48rem) {
   .tab-bar {
     left: 50%;
@@ -2063,6 +2068,118 @@ button.line-text {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.put-away-all {
+  min-height: 48px;
+  margin-bottom: var(--space-2);
+}
+
+/* Bought items on their way to the pantry, reviewed together in a sheet. */
+.put-away fieldset {
+  min-width: 0;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.put-away ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.put-away li {
+  padding: var(--space-1) 0 var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.put-away-item {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.put-away-item input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--herb);
+}
+
+.put-away-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.put-away-item .meta {
+  flex: none;
+  font-size: var(--text-md);
+}
+
+.put-away-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.put-away-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.put-away-fields :is(input, select) {
+  min-width: 0;
+  height: 44px;
+  min-height: 0;
+  padding: 0 10px;
+  color: var(--ink);
+}
+
+/* A long unit, such as "Qty (bunches)", wraps, so the fields line up at the bottom. */
+.put-away-row {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) 144px;
+  gap: var(--space-2);
+  align-items: end;
+}
+
+/* The smallest iPhones, or a zoomed display: the date goes on its own line. */
+@media (max-width: 350px) {
+  .put-away-row {
+    grid-template-columns: 60px minmax(0, 1fr);
+  }
+
+  .put-away-row label:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.put-away .sheet-footer .error {
+  margin: 0 0 var(--space-3);
+}
+
+.put-away-actions {
+  display: flex;
+  gap: var(--space-2);
 }
 
 button.quiet.remove-line {

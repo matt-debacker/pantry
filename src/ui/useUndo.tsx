@@ -6,7 +6,8 @@ export const UNDO_MS = 8000
 
 interface Offer {
   message: string
-  undo: () => void
+  /** Left out when there is nothing to take back, so the message has no button. */
+  undo?: () => void
 }
 
 /**
@@ -24,7 +25,7 @@ export function useUndo() {
   }, [current])
 
   return {
-    offer: (message: string, undo: () => void) => {
+    offer: (message: string, undo?: () => void) => {
       const offered = { message, undo }
       setCurrent(offered)
       return () => setCurrent((now) => (now === offered ? null : now))
@@ -35,16 +36,18 @@ export function useUndo() {
         {current && (
           <Toast className="undo">
             <p>{current.message}</p>
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => {
-                setCurrent(null)
-                current.undo()
-              }}
-            >
-              Undo
-            </button>
+            {current.undo && (
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => {
+                  setCurrent(null)
+                  current.undo?.()
+                }}
+              >
+                Undo
+              </button>
+            )}
           </Toast>
         )}
       </div>
