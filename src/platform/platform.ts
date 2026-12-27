@@ -4,6 +4,8 @@ export interface AppleCredential {
   identityToken: string
   /** Proves the token was made for this sign-in. */
   nonce: string
+  /** Works once, for a few minutes; the server uses it to end the app's Apple access. */
+  authorizationCode?: string
   /** Only there the first time someone uses the app. */
   fullName?: string
 }

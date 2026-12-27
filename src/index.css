@@ -524,6 +524,46 @@ button.leave {
   margin: var(--space-6) 0 0 calc(-1 * var(--space-2));
 }
 
+.delete-account {
+  margin-top: var(--space-4);
+}
+
+.delete-account > button.quiet {
+  margin-left: calc(-1 * var(--space-2));
+}
+
+.delete-account.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.delete-account.panel :is(h3, p) {
+  margin: 0;
+}
+
+.check-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.check-row input {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--herb);
+}
+
+.check-row .hint {
+  display: block;
+  margin: 0;
+}
+
 .scanner {
   display: flex;
   flex-direction: column;

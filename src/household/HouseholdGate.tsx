@@ -15,6 +15,7 @@ export function HouseholdGate({
   households,
   header,
   onInviteCode,
+  footer,
   children,
 }: {
   households: HouseholdClient
@@ -22,6 +23,8 @@ export function HouseholdGate({
   header?: ReactNode
   /** Lets someone without a household paste an invite code instead of creating one. */
   onInviteCode?: (code: string) => void
+  /** Shown below the create screen. */
+  footer?: ReactNode
   /** `refresh` re-checks the household, for example after renaming or leaving it. */
   children: (household: Household, refresh: () => void) => ReactNode
 }) {
@@ -110,6 +113,7 @@ export function HouseholdGate({
           onCreated={(household) => setState({ status: 'ready', household })}
           onInviteCode={onInviteCode}
         />
+        {footer}
       </>
     )
   }
