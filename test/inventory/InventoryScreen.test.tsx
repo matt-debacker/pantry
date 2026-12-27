@@ -424,9 +424,11 @@ describe('InventoryScreen', () => {
       expect(within(batch).getByRole('alert')).toHaveTextContent('You only have 32 oz.')
       expect((await store.listBatches())[0].quantity).toBe(32)
 
-      const input = within(batch).getByLabelText('Amount used (oz)')
-      await user.clear(input)
+      await user.click(within(batch).getByRole('button', { name: 'Change amount' }))
       expect(within(batch).queryByRole('alert')).not.toBeInTheDocument()
+      const input = within(batch).getByLabelText('Amount used (oz)')
+      expect(input).toHaveValue(50)
+      await user.clear(input)
       await user.type(input, '5')
       await user.click(within(batch).getByRole('button', { name: 'Save' }))
       expect(await screen.findByRole('listitem', { name: 'Yogurt, 27 oz' })).toBeInTheDocument()
@@ -435,15 +437,16 @@ describe('InventoryScreen', () => {
     it('uses it all when asked to', async () => {
       const { store, user } = await setup([yogurt])
       const batch = await enter(user, 'Yogurt, 32 oz', '50')
-      await user.click(within(batch).getByRole('button', { name: 'Use it all' }))
+      await user.click(within(batch).getByRole('button', { name: 'Yes, use it all' }))
 
       expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument()
       expect(await store.listBatches()).toHaveLength(0)
     })
 
-    it('forgets the warning when cancelled', async () => {
+    it('keeps the stock when the amount is changed and then cancelled', async () => {
       const { store, user } = await setup([yogurt])
       const batch = await enter(user, 'Yogurt, 32 oz', '50')
+      await user.click(within(batch).getByRole('button', { name: 'Change amount' }))
       await user.click(within(batch).getByRole('button', { name: 'Cancel' }))
       await user.click(within(batch).getByRole('button', { name: 'Used some' }))
 
@@ -461,6 +464,7 @@ describe('InventoryScreen', () => {
       const batch = await enter(user, 'Rice, 1 kg', '1.6')
       expect(within(batch).getByRole('alert')).toHaveTextContent('You only have 1.5 kg.')
 
+      await user.click(within(batch).getByRole('button', { name: 'Change amount' }))
       const input = within(batch).getByLabelText('Amount used (kg)')
       await user.clear(input)
       await user.type(input, '1.2')
@@ -478,7 +482,7 @@ describe('InventoryScreen', () => {
       expect(within(batch).getByRole('alert')).toHaveTextContent(
         'You only have 1 kg, not counting batches in other units.',
       )
-      await user.click(within(batch).getByRole('button', { name: 'Use it all' }))
+      await user.click(within(batch).getByRole('button', { name: 'Yes, use it all' }))
       expect(await screen.findByRole('listitem', { name: 'Rice, 3 cans' })).toBeInTheDocument()
       expect(await store.listBatches()).toHaveLength(1)
     })

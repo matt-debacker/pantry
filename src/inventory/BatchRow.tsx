@@ -21,10 +21,6 @@ export interface BatchRowProps {
   onDelete: (item: Item) => void
 }
 
-/** Keeps "Use it all" from appearing out of sight behind the tab bar. */
-const scrollToButton = (button: HTMLButtonElement | null) =>
-  button?.scrollIntoView?.({ block: 'nearest' })
-
 export function BatchRow({
   item,
   stock,
@@ -42,12 +38,10 @@ export function BatchRow({
   const useUnits = [
     ...new Set([pack?.contentsUnit, pack?.unit, item.unit].filter((u) => u !== undefined)),
   ].filter((u) => unitFactor(u, item.unit, units, pack) !== null)
-  const [mode, setMode] = useState<'idle' | 'using' | 'confirmDelete'>('idle')
+  const [mode, setMode] = useState<'idle' | 'using' | 'confirmUseAll' | 'confirmDelete'>('idle')
   const [amount, setAmount] = useState('')
   const [useUnit, setUseUnit] = useState(useUnits[0])
   const [error, setError] = useState<string | null>(null)
-  // Set when the amount entered was more than there is, until it's corrected or confirmed.
-  const [tooMuch, setTooMuch] = useState(false)
   // onUseSome takes the amount in the batch's own unit.
   const toBatchUnit = unitFactor(useUnit, item.unit, units, pack) ?? 1
   const available = availableToUse(item, stock, units)
@@ -65,7 +59,7 @@ export function BatchRow({
       roundTo3Decimals(value) > roundTo3Decimals(availableInUseUnit) &&
       roundTo3Decimals(value * toBatchUnit) > roundTo3Decimals(available.amount)
     ) {
-      return setTooMuch(true)
+      return setMode('confirmUseAll')
     }
     submit(value * toBatchUnit)
   }
@@ -79,7 +73,6 @@ export function BatchRow({
   function closeUse() {
     setMode('idle')
     setError(null)
-    setTooMuch(false)
   }
 
   return (
@@ -104,23 +97,14 @@ export function BatchRow({
               min="0"
               step="any"
               value={amount}
-              onChange={(e) => {
-                setAmount(e.target.value)
-                setTooMuch(false)
-              }}
+              onChange={(e) => setAmount(e.target.value)}
               autoFocus
             />
           </label>
           {useUnits.length > 1 && (
             <label>
               Unit used
-              <select
-                value={useUnit}
-                onChange={(e) => {
-                  setUseUnit(e.target.value)
-                  setTooMuch(false)
-                }}
-              >
+              <select value={useUnit} onChange={(e) => setUseUnit(e.target.value)}>
                 {useUnits.map((code) => (
                   <option key={code} value={code}>
                     {unitLabel(code, units)}
@@ -136,23 +120,22 @@ export function BatchRow({
             Cancel
           </button>
           <ErrorMessage>{error}</ErrorMessage>
-          {tooMuch && (
-            <>
-              <ErrorMessage>
-                You only have {formatAmount(availableInUseUnit, useUnit, units)}
-                {available.skipped && ', not counting batches in other units'}.
-              </ErrorMessage>
-              <button
-                type="button"
-                className="use-all"
-                ref={scrollToButton}
-                onClick={() => submit(available.amount)}
-              >
-                Use it all
-              </button>
-            </>
-          )}
         </form>
+      )}
+
+      {mode === 'confirmUseAll' && (
+        <div className="inline-form" role="group" aria-label="Confirm using it all">
+          <span role="alert">
+            You only have {formatAmount(availableInUseUnit, useUnit, units)}
+            {available.skipped && ', not counting batches in other units'}. Use it all?
+          </span>
+          <button type="button" className="primary" onClick={() => submit(available.amount)}>
+            Yes, use it all
+          </button>
+          <button type="button" onClick={() => setMode('using')}>
+            Change amount
+          </button>
+        </div>
       )}
 
       {mode === 'confirmDelete' && (

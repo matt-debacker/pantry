@@ -337,10 +337,6 @@ textarea:focus {
   margin: 0;
 }
 
-.inline-form .use-all {
-  scroll-margin-bottom: calc(var(--tab-bar-space) + env(safe-area-inset-bottom));
-}
-
 .item-form {
   display: flex;
   flex-direction: column;
