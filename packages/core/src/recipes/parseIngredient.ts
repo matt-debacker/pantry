@@ -160,6 +160,45 @@ function saltAndPepper(text: string): string[] | null {
 
 const fit = (text: string | null) => (text === null ? null : text.slice(0, MAX_TEXT))
 
+/** The line with its numbers written one way: "1½" as "1 1/2" and "1,000" as "1000". */
+function plainNumbers(line: string): string {
+  return (
+    line
+      .replace(/(\d)?([½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/g, (_, whole: string | undefined, fraction: string) =>
+        whole ? `${whole} ${VULGAR_FRACTIONS[fraction]}` : VULGAR_FRACTIONS[fraction],
+      )
+      .replace(/(\d)⁄(\d)/g, '$1/$2')
+      // "1,000 g" is a thousand, not 1.000.
+      .replace(/^(\d{1,3}),(\d{3})(?!\d)/, '$1$2')
+      // "1-1/2 cups" is a mixed number, not the range 1 to 1/2.
+      .replace(/^(\d+)-(\d+\/\d+)/, '$1 $2')
+      // "7oz/200g butter" gives the amount twice, like "7oz (200g) butter".
+      .replace(/^(\d[\d\s./–-]*[a-z]+)\s*\/\s*(\d[\d.,]*\s*[a-z]+)\s+/i, '$1 ($2) ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  )
+}
+
+/**
+ * The amount at the start of a line from plainNumbers, and the text after it. Null when it can't
+ * be read cleanly.
+ */
+function leadingAmount(text: string) {
+  const match = LEADING_AMOUNT.exec(text)
+  if (!match) return null
+  const [, low, high] = match
+  // For a range, buy and use the larger amount, and keep the range as a note. An end that isn't a
+  // number (such as "1/0") makes the whole amount NaN, so it isn't dropped silently.
+  const amount = roundTo3Decimals(
+    high === undefined ? parseAmount(low) : Math.max(parseAmount(low), parseAmount(high)),
+  )
+  if (!(amount > 0)) return null
+  const rest = text.slice(match[0].length)
+  // "(14 oz) can" and "8-ounce can" put the size before the item, and "2% milk" is a kind of milk.
+  if (/^[(\-–%]/.test(rest)) return null
+  return { amount, range: high === undefined ? null : `${low} to ${high}`, rest }
+}
+
 /**
  * Turns an imported ingredient line, such as "2 cups all-purpose flour, sifted",
  * into amount, unit, name and note. Words like "large" or "chopped" go in the
@@ -168,38 +207,19 @@ const fit = (text: string | null) => (text === null ? null : text.slice(0, MAX_T
  * "1 (14 oz) can tomatoes", comes back whole as the name for the person to fix.
  */
 export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
-  const text = line
-    .replace(/(\d)?([½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/g, (_, whole: string | undefined, fraction: string) =>
-      whole ? `${whole} ${VULGAR_FRACTIONS[fraction]}` : VULGAR_FRACTIONS[fraction],
-    )
-    .replace(/(\d)⁄(\d)/g, '$1/$2')
-    // "1,000 g" is a thousand, not 1.000.
-    .replace(/^(\d{1,3}),(\d{3})(?!\d)/, '$1$2')
-    // "1-1/2 cups" is a mixed number, not the range 1 to 1/2.
-    .replace(/^(\d+)-(\d+\/\d+)/, '$1 $2')
-    // "7oz/200g butter" gives the amount twice, like "7oz (200g) butter".
-    .replace(/^(\d[\d\s./–-]*[a-z]+)\s*\/\s*(\d[\d.,]*\s*[a-z]+)\s+/i, '$1 ($2) ')
-    .replace(/\s+/g, ' ')
-    .trim()
+  const text = plainNumbers(line)
   // The line as written, so a line left for the person to fix isn't reworded.
   const asWritten = line.replace(/\s+/g, ' ').trim()
   const whole: Ingredient = { name: fit(asWritten) ?? '', amount: null, unit: null, note: null }
 
-  const match = LEADING_AMOUNT.exec(text)
-  if (!match) {
+  if (!LEADING_AMOUNT.test(text)) {
     const { name, note } = plainNameAndNote(text)
     return name ? { name: fit(name)!, amount: null, unit: null, note: fit(note) } : whole
   }
-  const [low, high] = [parseAmount(match[1]), match[2] ? parseAmount(match[2]) : NaN]
-  // For a range, buy and use the larger amount, and keep the range as a note.
-  const isRange = match[2] !== undefined
-  // A range end that isn't a number (such as "1/0") would otherwise be dropped silently.
-  if (isRange && Number.isNaN(high)) return whole
-  const amount = isRange ? Math.max(low, high) : low
-  if (!(amount > 0)) return whole
-  let rest = text.slice(match[0].length)
-  // "(14 oz) can" and "8-ounce can" put the size before the item; leave those whole to fix.
-  if (/^[(\-–]/.test(rest)) return whole
+  const leading = leadingAmount(text)
+  if (!leading) return whole
+  const { amount, range } = leading
+  let { rest } = leading
 
   const lookup = unitLookup(units)
   let unit = leadingUnit(rest, lookup)
@@ -211,12 +231,11 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
     if (unit) size = sized.modifiers
   }
   if (unit) rest = unit.rest
-  const range = isRange ? `${match[1]} to ${match[2]}` : null
   // "1 cup plus 2 tbsp (150 g) flour" is left alone: the bracket may cover only part of it.
   if (unit && US_MEASURES.has(unit.code) && !/^(?:plus|and|\+|&)\s/i.test(rest)) {
     const metric = metricInBrackets(rest, lookup)
     // With a range on one side only, the two amounts may not mean the same thing.
-    if (metric?.rest && isRange === (metric.range !== null)) {
+    if (metric?.rest && (range !== null) === (metric.range !== null)) {
       const { name, note } = plainNameAndNote(metric.rest)
       return {
         name: fit(name)!,
@@ -233,10 +252,36 @@ export function parseIngredientLine(line: string, units: Unit[]): Ingredient {
   if (!name) return whole
   return {
     name: fit(name)!,
-    amount: roundTo3Decimals(amount),
+    amount,
     unit: unit?.code ?? null,
     note: fit(joinNotes(range, bracket?.[1], ...size, note)),
   }
+}
+
+/**
+ * Reads what someone typed to buy, such as "2 lb apples". Unlike a recipe line, it has nowhere to
+ * keep a note, so words like "large" stay in the name. Text without a clear amount, such as
+ * "Bread" or "7up", is the name as typed.
+ */
+export function parseTypedItem(
+  typed: string,
+  units: Unit[],
+): Pick<Ingredient, 'name' | 'amount' | 'unit'> {
+  const asTyped = { name: typed.trim(), amount: null, unit: null }
+  const text = plainNumbers(typed)
+  const leading = leadingAmount(text)
+  if (!leading) return asTyped
+  const { amount, rest } = leading
+  // "80/20 ground beef" is a kind of beef, and a "12 pack" is one pack.
+  const ratio = /^(\d+)\/(\d+)/.exec(text)
+  if (ratio && Number(ratio[1]) > Number(ratio[2])) return asTyped
+  if (amount > 1 && /^pack\s/i.test(rest)) return asTyped
+
+  const unit = leadingUnit(rest, unitLookup(units))
+  // "7up": a number run into a word that isn't a unit is part of the name.
+  if (!unit && /^[\d.,/]+[a-z]/i.test(text)) return asTyped
+  const name = (unit?.rest ?? rest).replace(/^of\s+/i, '')
+  return name ? { name, amount, unit: unit?.code ?? null } : asTyped
 }
 
 /** parseIngredientLine for a line that may name two ingredients, such as "Salt and pepper". */

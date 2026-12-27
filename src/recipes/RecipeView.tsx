@@ -26,7 +26,9 @@ import type {
   ShoppingItem,
   ShoppingItemInput,
 } from '@shelftotable/core/recipes/types'
+import { recipeTier, tierOf } from '@shelftotable/core/recipes/tiers'
 import { RecipePhoto } from './RecipePhoto'
+import { TierLabel } from './TierLabel'
 import { useOneAtATime } from '../ui/useOneAtATime'
 
 interface Props {
@@ -140,6 +142,7 @@ export function RecipeView(props: Props) {
       </div>
       <h2 className="recipe-name">{recipe.title}</h2>
       <p className="recipe-meta">
+        <TierLabel tier={recipeTier(cooks)} badge />
         {summary && <span className={`badge tone-${summary.tone}`}>{summary.text}</span>}
         <span className="meta">{cookSummary(cooks)}</span>
       </p>
@@ -270,12 +273,7 @@ export function RecipeView(props: Props) {
             <li key={cook.id}>
               <span className="cook-when">
                 <strong>{formatDate(cook.cookedOn)}</strong>
-                {cook.rating !== null && (
-                  <span className="cook-stars" aria-label={`${cook.rating} of 5 stars`}>
-                    {'★'.repeat(cook.rating)}
-                    <span className="stars-off">{'★'.repeat(5 - cook.rating)}</span>
-                  </span>
-                )}
+                <TierLabel tier={tierOf(cook.rating)} />
               </span>
               {cook.notes && <p>{cook.notes}</p>}
               <button

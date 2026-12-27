@@ -21,17 +21,17 @@ describe('cookSummary', () => {
     expect(cookSummary([])).toBe('Not cooked yet')
   })
 
-  it('counts cooks, names the latest date and averages the ratings given', () => {
+  it('counts cooks, names the latest date and leaves the rating out', () => {
     const text = cookSummary([
       cook('2026-12-05', 5),
       cook('2026-12-01', null),
       cook('2026-11-20', 4),
     ])
-    expect(text).toMatch(/^Cooked 3 times, last on .*5.* · 4\.5★$/)
+    expect(text).toBe(`Cooked 3 times, last on ${formatDate('2026-12-05')}`)
   })
 
-  it('says once, and leaves out the rating when there is none', () => {
-    expect(cookSummary([cook('2026-12-05', null)])).toMatch(/^Cooked once, last on [^★]*$/)
+  it('says once', () => {
+    expect(cookSummary([cook('2026-12-05', null)])).toMatch(/^Cooked once, last on /)
   })
 })
 

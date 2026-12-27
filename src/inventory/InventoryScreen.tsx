@@ -4,6 +4,7 @@ import { ScanFlow } from '../barcode/ScanFlow'
 import { Sheet } from '../ui/Sheet'
 import { BatchForm, type ScanPrefill } from './BatchForm'
 import { BatchList } from './BatchList'
+import { matchesQuery } from './pantryView'
 import type { StockedBatch } from '@shelftotable/core/inventory/types'
 import { useHouseholdData } from '../household/useHouseholdData'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
@@ -33,6 +34,7 @@ export function InventoryScreen({
   const [view, setView] = useState<View>(() => viewFor(request))
   const toList = () => setView({ name: 'list' })
   const { offer: offerUndo, toast: undoToast } = useUndo()
+  const [lastAdded, setLastAdded] = useState<StockedBatch | null>(null)
 
   // A new pick while this screen is already open. Picking Add item again keeps a half-filled
   // add form; any other pick starts what was asked for.
@@ -58,13 +60,22 @@ export function InventoryScreen({
     offerUndo(`Removed ${batch.product.name}.`, () => void inventory.restoreBatch(batch))
   }
 
+  function showAdded(batch: StockedBatch) {
+    toList()
+    if (!matchesQuery(batch, search)) onSearch('')
+    setLastAdded(batch)
+    offerUndo(`Added ${batch.product.name}.`)
+  }
+
   return (
     <>
       {view.name === 'list' && <ErrorToast onDismiss={inventory.clearError}>{error}</ErrorToast>}
-      {/* An error takes the same spot, and matters more. */}
-      {view.name === 'list' && !error && undoToast}
+      {/* An error takes the same spot, and matters more. Kept behind an open sheet, as screen
+          readers only announce a message whose live region was there before it. */}
+      {!error && undoToast}
       <BatchList
         items={batches}
+        added={lastAdded}
         query={search}
         onQuery={onSearch}
         units={reference.units}
@@ -96,7 +107,8 @@ export function InventoryScreen({
             scan={view.scan}
             saveError={error}
             onSubmit={async (form) => {
-              if (await inventory.addStock(form)) toList()
+              const added = await inventory.addStock(form)
+              if (added) showAdded(added)
             }}
             onCancel={toList}
           />

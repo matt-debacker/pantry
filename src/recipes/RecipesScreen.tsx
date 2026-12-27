@@ -11,7 +11,9 @@ import { monogram, stockSummary, tintFor } from '@shelftotable/core/recipes/look
 import { NewIdeas } from './NewIdeas'
 import { RecipeForm, type UnsavedRecipe } from './RecipeForm'
 import { RecipeView } from './RecipeView'
+import { TierLabel } from './TierLabel'
 import { WhatToCook } from './WhatToCook'
+import { recipeTier } from '@shelftotable/core/recipes/tiers'
 import { searchRecipes } from '@shelftotable/core/recipes/search'
 import { rankRecipes } from '@shelftotable/core/recipes/rank'
 import { checkRecipe } from '@shelftotable/core/recipes/matching'
@@ -286,6 +288,7 @@ export function RecipesScreen({
             )}
             <ul className="recipes">
               {found.map((recipe) => {
+                const cooks = cooksByRecipe.get(recipe.id) ?? []
                 const summary = stocked.loading
                   ? null
                   : stockSummary(
@@ -302,13 +305,14 @@ export function RecipesScreen({
                         {monogram(recipe.title)}
                       </span>
                       <span className="recipe-text">
-                        <span className="recipe-title">{recipe.title}</span>
+                        <span className="recipe-heading">
+                          <span className="recipe-title">{recipe.title}</span>
+                          <TierLabel tier={recipeTier(cooks)} />
+                        </span>
                         {summary && (
                           <span className={`stock-line tone-${summary.tone}`}>{summary.text}</span>
                         )}
-                        <span className="meta">
-                          {cookSummary(cooksByRecipe.get(recipe.id) ?? [])}
-                        </span>
+                        <span className="meta">{cookSummary(cooks)}</span>
                       </span>
                     </button>
                   </li>

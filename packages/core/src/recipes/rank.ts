@@ -3,6 +3,7 @@ import { unitFactor } from '../inventory/reference'
 import type { StockedBatch, Unit } from '../inventory/types'
 import { planCook, plannedPurchases, type PlanLine } from './matching'
 import { cookableStock, isWater } from './stock'
+import { recipeTier, type Tier } from './tiers'
 import type { Cook, IngredientMatch, Recipe, ShoppingItemInput } from './types'
 
 /** Weights for ranking what to cook. Coverage is worth 0 to 1, so the rest are relative to that. */
@@ -14,9 +15,8 @@ export const RANKING = {
   /** Taken off a recipe cooked today, fading to nothing after this many days. */
   recentCook: 0.5,
   recentCookDays: 14,
-  /** Taken off for each star the average rating is below this. */
-  lowRatingPerStar: 0.25,
-  lowRatingBelow: 3,
+  /** Added for the recipe's tier. An unrated recipe gets nothing, like Just OK. */
+  tier: { winner: 0.25, ok: 0, loser: -0.5 } satisfies Record<Tier, number>,
   /** Recipes covered less than this are left out, unless they use something expiring. */
   minCoverage: 0.5,
 }
@@ -33,9 +33,9 @@ export interface StockPlan {
 
 export interface RankedRecipe extends StockPlan {
   recipe: Recipe
-  /** The parts added up: coverage + expiry - recentCook - lowRating. */
+  /** The parts added up: coverage + expiry - recentCook + tier. */
   score: number
-  parts: { coverage: number; expiry: number; recentCook: number; lowRating: number }
+  parts: { coverage: number; expiry: number; recentCook: number; tier: number }
 }
 
 export interface StockInput {
@@ -49,6 +49,7 @@ export interface StockInput {
 
 export interface RankingInput extends StockInput {
   recipes: Recipe[]
+  /** Newest first. */
   cooks: Cook[]
 }
 
@@ -115,17 +116,10 @@ function recentCookPenalty(cooks: Cook[], today: Date): number {
   return RANKING.recentCook * Math.max(0, 1 - daysAgo / RANKING.recentCookDays)
 }
 
-function lowRatingPenalty(cooks: Cook[]): number {
-  const ratings = cooks.flatMap((c) => (c.rating === null ? [] : [c.rating]))
-  if (ratings.length === 0) return 0
-  const average = ratings.reduce((a, b) => a + b, 0) / ratings.length
-  return RANKING.lowRatingPerStar * Math.max(0, RANKING.lowRatingBelow - average)
-}
-
 /**
  * The household's recipes in the order to suggest them: ones that use up expiring food first, then
- * by how much is in stock, with recently cooked and low-rated ones lower. Recipes that use nothing
- * expiring and are mostly missing are left out.
+ * by how much is in stock, with Winners higher and recently cooked ones and Losers lower. Recipes
+ * that use nothing expiring and are mostly missing are left out.
  */
 export function rankRecipes({
   recipes,
@@ -140,13 +134,14 @@ export function rankRecipes({
     .map((recipe): RankedRecipe => {
       const plan = planStock(recipe, { stocked, units, matches, staples, today })
       const mine = cooks.filter((c) => c.recipeId === recipe.id)
+      const tier = recipeTier(mine)
       const parts = {
         coverage: coverageOf(plan.lines),
         expiry: RANKING.expiringItem * plan.usesUp.length,
         recentCook: recentCookPenalty(mine, today),
-        lowRating: lowRatingPenalty(mine),
+        tier: tier ? RANKING.tier[tier] : 0,
       }
-      const score = parts.coverage + parts.expiry - parts.recentCook - parts.lowRating
+      const score = parts.coverage + parts.expiry - parts.recentCook + parts.tier
       return { recipe, score, parts, ...plan }
     })
     .filter((r) => r.usesUp.length > 0 || r.parts.coverage >= RANKING.minCoverage)

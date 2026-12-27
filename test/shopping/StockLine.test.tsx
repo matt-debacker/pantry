@@ -59,6 +59,7 @@ describe('Adding a bought line to the pantry', () => {
 
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     expect(await screen.findByText(/Nothing bought yet/)).toBeInTheDocument()
+    expect(screen.getByText('Added eggs to the pantry.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     const [batch] = await inventory.listBatches()
     expect(batch).toMatchObject({ quantity: 12, unit: 'count' })
