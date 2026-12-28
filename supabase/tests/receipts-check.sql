@@ -73,10 +73,13 @@ from (values
   (pg_temp.item('  ', 'dairy'), 'Enter a name'),
   (pg_temp.item('Ham', 'dairy') || '{"quantity": 0}', 'above 0 for Ham'),
   (pg_temp.item('Ham', 'nonsense'), 'foreign key'),
-  (pg_temp.item('Ham', null), 'null value'),
+  (pg_temp.item('Ham', null), 'Choose a category for Ham'),
   (pg_temp.item('Ham', 'dairy') || '{"unit": "tbsp"}', 'not an inventory unit')
 ) as bad (change, expected);
 select pg_temp.expect_error($q$select add_receipt('[]')$q$, 'Nothing to add');
+select pg_temp.expect_error(
+  format('select add_receipt(%L)', jsonb_agg(pg_temp.item('Jam', 'condiments'))), 'at most 200')
+from generate_series(1, 201);
 do $$ begin
   assert not exists (select 1 from products where name in ('Jam', 'Ham')), 'nothing half added';
   assert not exists (select 1 from receipt_matches where receipt_key = 'jam'), 'nothing remembered';

@@ -66,6 +66,10 @@ begin
   if items is null or jsonb_typeof(items) <> 'array' or jsonb_array_length(items) = 0 then
     raise exception 'Nothing to add';
   end if;
+  -- As many lines as scan-receipt can return.
+  if jsonb_array_length(items) > 200 then
+    raise exception 'Add at most 200 items at a time';
+  end if;
 
   for item in
     select i.* from jsonb_array_elements(items) with ordinality as e (value, n),
@@ -80,6 +84,9 @@ begin
     end if;
     if item.quantity is null or item.quantity <= 0 then
       raise exception 'Enter an amount above 0 for %', clean_name;
+    end if;
+    if item.category is null then
+      raise exception 'Choose a category for %', clean_name;
     end if;
 
     select * into product from public.products p
