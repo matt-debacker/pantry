@@ -14,6 +14,7 @@ import { errorText } from '../lib/errorText'
 import { Icon } from '../ui/icons'
 import { useOneAtATime } from '../ui/useOneAtATime'
 import {
+  forSection,
   fromItem,
   ingredientText,
   missingReason,
@@ -164,6 +165,12 @@ export function CookConfirm({
       }
     })
 
+  /** An ingredient's name for screen readers, with its section when the recipe has it more than once. */
+  function labelName(line: PlanLine) {
+    const { name, section } = line.ingredient
+    return forSection(line, lines) ? `${name}, ${section}` : name
+  }
+
   /** The item picker, with an amount field when the recipe's own amount can't be used. */
   function fields(i: number) {
     const line = lines[i]
@@ -188,7 +195,7 @@ export function CookConfirm({
           Take off
           <select
             value={picked}
-            aria-label={`Item to take off for ${line.ingredient.name}`}
+            aria-label={`Item to take off for ${labelName(line)}`}
             onChange={(e) =>
               change(
                 i,
@@ -210,7 +217,7 @@ export function CookConfirm({
         {asksAmount && (
           <AmountField
             key={line.productId}
-            name={line.ingredient.name}
+            name={labelName(line)}
             unit={unitLabel(overrideUnit(line), units)}
             initial={override?.amount}
             onChange={(amount) =>
@@ -236,6 +243,14 @@ export function CookConfirm({
 
   /** A row's second line, only when it says something the first doesn't. */
   function rowDetail(i: number) {
+    const section = forSection(lines[i], lines)
+    const detail = stockDetail(i)
+    if (!section || !detail) return section ?? detail
+    return detail.startsWith('From ') ? `${section}, f${detail.slice(1)}` : `${section}. ${detail}`
+  }
+
+  /** What to know about the item a row takes from; often nothing. */
+  function stockDetail(i: number) {
     const line = lines[i]
     if (line.skipped) return ''
     if (line.staple) return 'Always in stock'
@@ -275,6 +290,9 @@ export function CookConfirm({
                   </span>
                   <div>
                     <strong>{ingredientText(lines[i].ingredient, units)}</strong>
+                    {forSection(lines[i], lines) && (
+                      <div className="cook-card-section">{forSection(lines[i], lines)}</div>
+                    )}
                     <div role="status">{cardStatus(i)}</div>
                   </div>
                 </div>

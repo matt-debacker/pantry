@@ -152,6 +152,50 @@ describe('CookConfirm', () => {
     expect(await confirmed()).toEqual([['Eggs', 2, 'count']])
   })
 
+  it('says which section a repeated ingredient is for', async () => {
+    const inSection = (section: string | null, ingredient: Ingredient) => ({
+      ...ingredient,
+      section,
+    })
+    const { user, confirmed } = setup(
+      [
+        inSection('Curd', needs('lemons', 3)),
+        inSection('Curd', needs('sugar', 150, 'g')),
+        inSection('BBQ Rub', needs('butter', 100, 'g')),
+        inSection('Batter', needs('sugar', 200, 'g')),
+        inSection(null, needs('butter', 170, 'g')),
+        inSection('Curd', needs('vanilla', 1, 'tsp')),
+        inSection('For the batter', needs('vanilla', 2, 'tsp')),
+      ],
+      [stock('Lemons', 6, 'count'), stock('Sugar', 300, 'g'), stock('Unsalted butter', 500, 'g')],
+    )
+    expect(
+      screen
+        .getAllByRole('button', { expanded: false })
+        .map((row) => row.textContent?.replace(/\s+/g, ' ')),
+    ).toEqual([
+      'lemons 3',
+      'sugar For curd 150 g',
+      'butter For BBQ rub, from Unsalted butter 100 g',
+      'sugar For batter. All you have. The recipe uses 200 g. 150 g',
+      'butter From Unsalted butter 170 g',
+    ])
+    expect(screen.getByText('For curd', { selector: '.cook-card-section' })).toBeVisible()
+    expect(screen.getByText('For the batter')).toBeVisible()
+    expect(picker('vanilla, Curd')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: /^sugar For curd/ }))
+    expect(picker('sugar, Curd')).toBeVisible()
+    // Both come off.
+    expect(await confirmed()).toEqual([
+      ['Lemons', 3, 'count'],
+      ['Sugar', 150, 'g'],
+      ['Unsalted butter', 100, 'g'],
+      ['Sugar', 200, 'g'],
+      ['Unsalted butter', 170, 'g'],
+    ])
+  })
+
   it('puts back what needs a look after undoing "Skip all"', async () => {
     const { user } = setup(
       [needs('garlic', 3, 'cloves'), needs('eggs', 2)],

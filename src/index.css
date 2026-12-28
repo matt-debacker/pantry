@@ -1381,6 +1381,20 @@ div.household-bar {
   text-align: center;
 }
 
+/* A part of the ingredients, such as "Curd". */
+.ingredient-section {
+  margin: var(--space-5) 0 var(--space-2);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+h3 + .ingredient-section {
+  margin-top: 0;
+}
+
 /* Ingredient tiles, colored by how much is in stock. */
 .ingredient-stock {
   display: grid;
@@ -1389,6 +1403,13 @@ div.household-bar {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Ingredients in no section, set apart from the section above them. */
+.ingredient-stock.after-section {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
 }
 
 .ingredient-stock li {
@@ -2380,6 +2401,11 @@ button.quiet.danger-text {
 
 .cook-card-head [role='status'] {
   font-size: var(--text-md);
+}
+
+.cook-card-section {
+  color: var(--ink);
+  font-size: var(--text-sm);
 }
 
 .cook-card-icon {

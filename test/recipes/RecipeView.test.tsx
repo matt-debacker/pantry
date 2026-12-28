@@ -124,6 +124,57 @@ describe('RecipeView', () => {
     expect(props.onCook).toHaveBeenCalledWith(expect.anything(), [])
   })
 
+  it('shows ingredients under their sections, and adds a repeated one up in stock and to buy', async () => {
+    const line = (name: string, amount: number | null, section: string | null) => ({
+      name,
+      amount,
+      unit: amount === null ? null : 'cups',
+      note: null,
+      section,
+    })
+    const shown = {
+      ...recipe,
+      ingredients: [
+        line('flour', 2, 'Crust'),
+        line('flour', 4, 'Batter'),
+        line('bread flour', 1, 'Batter'),
+        line('mint', null, null),
+      ],
+    }
+    const { props, user } = await setup([], shown)
+    const crust = screen.getByRole('list', { name: 'Crust' })
+    expect(within(crust).getByText('In stock')).toBeVisible()
+    const batter = screen.getByRole('list', { name: 'Batter' })
+    expect(within(batter).getAllByRole('listitem')).toHaveLength(2)
+    expect(within(batter).getByText('Not enough')).toBeVisible()
+    expect(screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual([
+      'Crust',
+      'Batter',
+    ])
+    expect(
+      within(screen.getByRole('list', { name: 'Not in a section' })).getByText('mint'),
+    ).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Add missing to list' }))
+    expect(props.onAddToList).toHaveBeenCalledWith(
+      expect.arrayContaining([{ name: 'flour', amount: 1, unit: 'cups', recipeId: 'r1' }]),
+    )
+  })
+
+  it('adds every line of an ingredient that something similar may do for', async () => {
+    const sugar = { name: 'brown sugar', amount: 1, unit: 'cups', note: null, section: 'Curd' }
+    const ingredients = [sugar, { ...sugar, amount: 2, section: 'Batter' }]
+    const { props, user } = await setup([], { ...recipe, ingredients }, 2, 'Sugar')
+    const [first] = screen.getAllByRole('button', { name: 'Add brown sugar to shopping list' })
+    await user.click(first)
+    expect(props.onAddToList).toHaveBeenCalledWith([
+      { name: 'brown sugar', amount: 1, unit: 'cups', recipeId: 'r1' },
+      { name: 'brown sugar', amount: 2, unit: 'cups', recipeId: 'r1' },
+    ])
+    for (const button of screen.getAllByRole('button', { name: /Add brown sugar/ }))
+      expect(button).toBeDisabled()
+  })
+
   it('shows expired meat as expired, and takes it off only once it is picked', async () => {
     const chicken = { name: 'chicken thighs', amount: 2, unit: 'cups', note: null }
     const shown = { ...recipe, ingredients: [chicken] }
