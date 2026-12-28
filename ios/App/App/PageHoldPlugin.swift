@@ -1,5 +1,10 @@
 import Capacitor
 
+/// Tells the page about the keyboard, and keeps it still while a sheet is open.
+///
+/// With a hardware keyboard iOS shows only a small toolbar, which doesn't always shrink the page's
+/// visible area, so the web app can't measure it. The "keyboard" event says how much is covered.
+///
 /// Keeps the page still while a sheet is open. When the keyboard opens, the web view scrolls the
 /// page to center the field being typed in, using where the field was before the sheet made room
 /// for the keyboard. That throws the sheet up and down, and the web app can't prevent it.
@@ -14,6 +19,40 @@ public class PageHoldPlugin: CAPPlugin, CAPBridgedPlugin {
     private var held: CGPoint?
     private var observation: NSKeyValueObservation?
 
+    override public func load() {
+        let center = NotificationCenter.default
+        center.addObserver(
+            self, selector: #selector(keyboardDidShow),
+            name: UIResponder.keyboardDidShowNotification, object: nil)
+        center.addObserver(
+            self, selector: #selector(keyboardWillHide),
+            name: UIResponder.keyboardWillHideNotification, object: nil)
+    }
+
+    @objc private func keyboardDidShow(_ notification: Notification) {
+        guard let webView, let screen = webView.window?.screen,
+            let frame = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+        else { return }
+        var keyboard = webView.convert(frame, from: screen.coordinateSpace)
+        // For the toolbar on its own iOS reports a keyboard of no height, so the toolbar is
+        // measured where it is: on the field being typed in.
+        if frame.height == 0,
+            let toolbar = webView.scrollView.subviews.first(where: { $0.isFirstResponder })?
+                .inputAccessoryView, toolbar.window != nil
+        {
+            keyboard = webView.convert(toolbar.bounds, from: toolbar)
+        }
+        tell(covered: max(0, webView.bounds.maxY - keyboard.minY))
+    }
+
+    @objc private func keyboardWillHide(_ notification: Notification) {
+        tell(covered: 0)
+    }
+
+    private func tell(covered: CGFloat) {
+        notifyListeners("keyboard", data: ["covered": covered])
+    }
+
     @objc func set(_ call: CAPPluginCall) {
         let hold = call.getBool("held") ?? false
         DispatchQueue.main.async {
@@ -24,10 +63,16 @@ public class PageHoldPlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func hold() {
         guard observation == nil, let scrollView = webView?.scrollView else { return }
-        held = scrollView.contentOffset
+        // With the keyboard open the page can be scrolled further than it goes without it, and iOS
+        // moves it back as the keyboard closes, a frame before the sheet can follow. So it is moved
+        // back now, behind the sheet.
+        let offset = scrollView.contentOffset
+        let lowest = max(0, scrollView.contentSize.height - scrollView.bounds.height)
+        held = CGPoint(x: offset.x, y: min(offset.y, lowest))
         observation = scrollView.observe(\.contentOffset) { [weak self] scrollView, _ in
             self?.putBack(scrollView)
         }
+        putBack(scrollView)
     }
 
     private func release() {
