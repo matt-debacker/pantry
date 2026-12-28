@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { AddRequest } from '../nav/AddSheet'
 import { useHouseholdData } from '../household/useHouseholdData'
 import { cookSummary } from '@shelftotable/core/recipes/format'
@@ -44,6 +44,7 @@ export function RecipesScreen({
   onUnsaved,
   onRecipeOpen,
   listTaps,
+  onScrollTo,
   search,
   onSearch,
 }: {
@@ -63,6 +64,8 @@ export function RecipesScreen({
   onRecipeOpen?: (open: boolean) => void
   /** Goes up each time the person asks for the full list, which closes a recipe being read. */
   listTaps?: number
+  /** Scrolls this screen, now or when it is next shown. */
+  onScrollTo?: (top: number) => void
   /** What is typed in the search box, held by the app so it outlasts a look at another tab. */
   search: string
   onSearch: (search: string) => void
@@ -97,6 +100,24 @@ export function RecipesScreen({
     onRecipeOpen?.(recipeOpen)
     return () => onRecipeOpen?.(false)
   }, [onRecipeOpen, recipeOpen])
+
+  // A recipe or form opens at its top; the list goes back to where it was left.
+  const listTop = useRef(0)
+  const scrolledView = useRef(view)
+  useLayoutEffect(() => {
+    // The app itself places the screen when it first shows.
+    if (scrolledView.current !== view) {
+      scrolledView.current = view
+      onScrollTo?.(view.name === 'list' ? listTop.current : 0)
+    }
+    if (view.name !== 'list') return
+    // Followed as it scrolls: once another view is up, the page may be too short to tell.
+    const follow = () => {
+      listTop.current = document.documentElement.scrollTop
+    }
+    window.addEventListener('scroll', follow, { passive: true })
+    return () => window.removeEventListener('scroll', follow)
+  }, [view, onScrollTo])
 
   // Each recipe's cooks, newest first (listCooks is already in that order).
   const cooksByRecipe = useMemo(() => {
