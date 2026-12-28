@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useHouseholdData } from '../household/useHouseholdData'
+import { toSections } from '../inventory/pantryView'
+import { settledCategory } from '../inventory/suggestions'
 import type { AddRequest } from '../nav/AddSheet'
 import { checkRecipe } from '@shelftotable/core/recipes/matching'
 import { parseTypedItem } from '@shelftotable/core/recipes/parseIngredient'
@@ -24,14 +26,17 @@ import { Tabs } from '../ui/Tabs'
 import { tabPanelProps } from '../ui/tabPanelProps'
 import { useUndo } from '../ui/useUndo'
 
+/** Where lines go when nothing says what category they are. */
+const OTHER = 'other'
+
 /** How long a status message stays up. */
 const STATUS_MS = 5000
 
 const itemIds = (lines: ShoppingLine[]) => lines.flatMap((line) => line.items.map((i) => i.id))
 
 /**
- * The household's shared shopping list, with a tab for the lines still to buy and one for those
- * bought. Changes from other members arrive live through the recipe store's subscription.
+ * The household's shared shopping list, with a tab for the lines still to buy, grouped by category,
+ * and one for those bought. Changes from other members arrive live through the recipe store's subscription.
  */
 export function ShoppingScreen({
   request,
@@ -83,7 +88,9 @@ export function ShoppingScreen({
       />
     )
   }
-  const { units } = recipes.reference
+  const { units, categories } = recipes.reference
+  const categoryOf = (name: string) => settledCategory(name, stocked.products, categories) ?? OTHER
+  const categoryLabel = (code: string) => categories.find((c) => c.code === code)?.label ?? code
   const recipeTitles = new Map(recipes.recipes.map((r) => [r.id, r.title]))
   // A line deleted or merged away on another phone closes its sheet.
   const lineFor = (key: string | undefined) => lines.find((l) => l.key === key)
@@ -102,6 +109,10 @@ export function ShoppingScreen({
   const closeSheet = () => setSheet(null)
   const toBuy = lines.filter((line) => !line.bought)
   const bought = lines.filter((line) => line.bought)
+  const groups = toSections(
+    toBuy.map((line) => ({ line, category: categoryOf(line.name) })),
+    categories.map((c) => c.code),
+  )
 
   async function add() {
     setAdding(true)
@@ -116,6 +127,10 @@ export function ShoppingScreen({
           ? `Already on the list: ${lineText(listed, units)}. Tap it to change the amount.`
           : `${lineText(item, units)} is already on the list.`,
       )
+    } else if (added !== null) {
+      // The item joins its group, which can be off screen, so say which one.
+      setStatus(null)
+      offerUndo(`${lineText(item, units)} added to ${categoryLabel(categoryOf(item.name))}.`)
     }
     setAdding(false)
   }
@@ -290,9 +305,14 @@ export function ShoppingScreen({
             ) : (
               <>
                 {listBar(toBuy.length, 'Clear all', () => void remove(toBuy))}
-                <ul className="shopping-lines" aria-label="To buy">
-                  {toBuy.map(row)}
-                </ul>
+                {groups.map(({ category, rows }) => (
+                  <section key={category} aria-label={categoryLabel(category)}>
+                    <h2 className="overline">
+                      {categoryLabel(category)} · {rows.length}
+                    </h2>
+                    <ul className="shopping-lines">{rows.map(({ line }) => row(line))}</ul>
+                  </section>
+                ))}
               </>
             )}
           </>

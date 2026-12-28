@@ -115,18 +115,21 @@ export function availableCategories(items: StockedBatch[], location: Location | 
   return [...codes]
 }
 
-export interface Section {
+export interface Section<Row = ProductRow> {
   /** The category these rows share, or null when the section is the whole list. */
   category: string | null
-  rows: ProductRow[]
+  rows: Row[]
 }
 
 /**
  * Splits rows into category sections in the given order (the seeded order);
  * categories the order doesn't know go last.
  */
-export function toSections(rows: ProductRow[], categoryOrder: string[]): Section[] {
-  const byCategory = new Map<string, ProductRow[]>()
+export function toSections<Row extends { category: string }>(
+  rows: Row[],
+  categoryOrder: string[],
+): (Section<Row> & { category: string })[] {
+  const byCategory = new Map<string, Row[]>()
   for (const row of rows)
     byCategory.set(row.category, [...(byCategory.get(row.category) ?? []), row])
   const rank = (code: string) => {
