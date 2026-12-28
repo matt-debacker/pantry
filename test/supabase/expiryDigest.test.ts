@@ -27,7 +27,8 @@ describe('digestMessage', () => {
       ),
     ).toEqual({
       title: '3 items expire soon',
-      body: 'Tap to see the list.',
+      body: 'Tap to see what to use soon.',
+      kind: 'expiry_digest',
       topic: 'expiry-digest',
     })
   })

@@ -37,6 +37,8 @@ interface Props {
   empty: ReactNode
   /** The batch just added here, to bring into view even when a filter would hide it. */
   added?: Item | null
+  /** Goes up each time Use soon is to be opened, as by a tapped daily digest. */
+  openSoon?: number
   /** The search text. */
   query: string
   onQuery: (query: string) => void
@@ -53,6 +55,7 @@ export function BatchList({
   items,
   empty,
   added = null,
+  openSoon = 0,
   query,
   onQuery,
   units,
@@ -65,6 +68,11 @@ export function BatchList({
   const [filters, setFilters] = useState<Filters>(loadFilters)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [soonOpen, setSoonOpen] = useState(loadUseSoonOpen)
+  const [handledSoon, setHandledSoon] = useState(openSoon)
+  if (openSoon !== handledSoon) {
+    setHandledSoon(openSoon)
+    setSoonOpen(true)
+  }
   // Bumped by the Use soon strip so tapping an already-open product still scrolls to it.
   const [scrollTick, setScrollTick] = useState(0)
   useEffect(() => saveFilters(filters), [filters])

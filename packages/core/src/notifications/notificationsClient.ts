@@ -1,26 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Location } from '../inventory/types'
 import { unwrap } from '../lib/supabaseError'
-
-/** A batch on a digest, as it was when the digest was sent. */
-export interface DigestItem {
-  name: string
-  brand: string | null
-  /** YYYY-MM-DD */
-  expiryDate: string
-  location: Location
-  quantity: number
-  unit: string
-}
 
 /** Something the app told the member, for the Notifications screen. */
 export type AppNotification = { id: string; read: boolean } & (
-  | {
-      kind: 'expiry_digest'
-      /** The day it was sent, in the member's own time zone (YYYY-MM-DD). */
-      localDate: string
-      items: DigestItem[]
-    }
   | {
       kind: 'household_invite'
       householdName: string
@@ -41,14 +23,9 @@ export interface NotificationsClient {
 
 type NotificationRow = {
   id: string
-  source_key: string
   created_at: string
   read_at: string | null
 } & (
-  | {
-      kind: 'expiry_digest'
-      data: { items: (Omit<DigestItem, 'expiryDate'> & { expiry_date: string })[] }
-    }
   | {
       kind: 'household_invite'
       data: { household_name: string; invited_by: string | null; code: string; expires_at: string }
@@ -59,16 +36,6 @@ type NotificationRow = {
 function toNotification(row: NotificationRow): AppNotification {
   const common = { id: row.id, read: row.read_at !== null }
   switch (row.kind) {
-    case 'expiry_digest':
-      return {
-        ...common,
-        kind: row.kind,
-        localDate: row.source_key,
-        items: row.data.items.map(({ expiry_date, ...item }) => ({
-          ...item,
-          expiryDate: expiry_date,
-        })),
-      }
     case 'household_invite':
       return {
         ...common,
@@ -95,9 +62,10 @@ export function supabaseNotificationsClient(client: SupabaseClient): Notificatio
       const rows = unwrap<NotificationRow[]>(
         await client
           .from('notifications')
-          .select('id, kind, source_key, data, created_at, read_at')
-          // An older app must not choke on kinds added later.
-          .in('kind', ['expiry_digest', 'household_invite', 'member_joined'])
+          .select('id, kind, data, created_at, read_at')
+          // An older app must not choke on kinds added later. The server also keeps each
+          // digest's list, for older builds; this app shows the food on the Pantry page instead.
+          .in('kind', ['household_invite', 'member_joined'])
           .order('created_at', { ascending: false }),
       )
       return rows

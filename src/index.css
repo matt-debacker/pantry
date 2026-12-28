@@ -2030,8 +2030,7 @@ h3 + .ingredient-section {
   font-size: var(--text-title-xl);
 }
 
-.notifications,
-.notification-items {
+.notifications {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2042,11 +2041,6 @@ h3 + .ingredient-section {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
-}
-
-.notifications summary {
-  padding: var(--space-3) var(--space-4);
-  cursor: pointer;
 }
 
 .notification-notice {
@@ -2071,24 +2065,6 @@ h3 + .ingredient-section {
 
 .notifications .meta {
   font-size: var(--text-md);
-}
-
-.notifications summary .meta,
-.notification-items li > span:first-child .meta {
-  display: block;
-}
-
-.notification-items li {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--line);
-}
-
-.notification-items li > span:last-child {
-  flex-shrink: 0;
 }
 
 /* Bottom tab bar, with the raised Add button in the middle. */

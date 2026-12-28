@@ -11,7 +11,7 @@ const items = (count: number) => `${count} ${count === 1 ? 'item' : 'items'}`
 
 /**
  * Builds the digest notification for `localDate` (the member's own date): only how many items
- * there are. claim_due_digests saves the list itself for the app's Notifications screen.
+ * there are. Tapping it opens the pantry, which lists them as they are by then.
  */
 export function digestMessage(digest: DigestItem[], localDate: string): PushMessage {
   // ISO dates sort as text.
@@ -24,5 +24,10 @@ export function digestMessage(digest: DigestItem[], localDate: string): PushMess
       : soon === 0
         ? `${items(expired)} expired`
         : `${items(expired)} expired, ${soon} ${expireSoon}`
-  return { title, body: 'Tap to see the list.', topic: 'expiry-digest' }
+  return {
+    title,
+    body: 'Tap to see what to use soon.',
+    topic: 'expiry-digest',
+    kind: 'expiry_digest',
+  }
 }

@@ -59,9 +59,9 @@ export interface Platform {
     /** Stops notifications on this phone until it registers again. Works offline. */
     unregister(): Promise<void>
     /**
-     * Calls back when a notification is tapped, including the tap that started the app.
-     * Returns a function that stops listening.
+     * Calls back when a notification is tapped, including the tap that started the app, with the
+     * `kind` the server put on it, if any. Returns a function that stops listening.
      */
-    onTap(handler: () => void): () => void
+    onTap(handler: (kind?: string) => void): () => void
   }
 }
