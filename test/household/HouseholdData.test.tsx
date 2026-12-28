@@ -51,7 +51,7 @@ describe('HouseholdData', () => {
   it('reloads once for a burst of live sync events', async () => {
     const { live, recipeLoads, stockLoads, show } = setup()
     show()
-    await screen.findByText(/Nothing here yet/)
+    await screen.findByText(/Your pantry is empty/)
     for (let i = 0; i < 10; i++) live.recipes()
     await settle()
     expect(recipeLoads).toHaveBeenCalledTimes(2)
@@ -61,7 +61,7 @@ describe('HouseholdData', () => {
   it('reloads when the app comes back into view, and stays quiet if that fails', async () => {
     const { stockLoads, show } = setup()
     show()
-    await screen.findByText(/Nothing here yet/)
+    await screen.findByText(/Your pantry is empty/)
     stockLoads.mockRejectedValueOnce(new Error('Offline'))
     window.dispatchEvent(new Event('focus'))
     await settle()
@@ -72,7 +72,7 @@ describe('HouseholdData', () => {
   it('still shows a change when a background reload started after it fails', async () => {
     const { store, live, stockLoads, show } = setup()
     show()
-    await screen.findByText(/Nothing here yet/)
+    await screen.findByText(/Your pantry is empty/)
     const milk = await store.addProduct({ name: 'Milk', category: 'dairy', brand: null })
     await store.addBatch({
       productId: milk.id,
@@ -119,7 +119,7 @@ describe('HouseholdData', () => {
     show()
     expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
     await user.click(screen.getByRole('button', { name: 'Try again' }))
-    expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/Your pantry is empty/)).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 })

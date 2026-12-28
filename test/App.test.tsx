@@ -51,13 +51,15 @@ describe('App tab bar', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Recipes' }))
     await user.click(screen.getByRole('button', { name: 'Add' }))
-    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: 'Add item' }),
+    )
     expect(screen.queryByRole('dialog', { name: 'Add' })).not.toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Add item' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Recipes' }))
     await user.click(screen.getByRole('button', { name: 'Pantry' }))
-    expect(await screen.findByRole('searchbox', { name: 'Search items' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your pantry is empty' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Add item' })).not.toBeInTheDocument()
   })
 
@@ -87,11 +89,17 @@ describe('App tab bar', () => {
     render(<App />)
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Add' }))
-    await user.click(screen.getByRole('button', { name: 'Scan barcode' }))
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', {
+        name: 'Scan barcode',
+      }),
+    )
     expect(await screen.findByText('Fake scanner')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Add' }))
-    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: 'Add item' }),
+    )
     await user.type(await screen.findByLabelText('Name'), 'Oats')
     await user.click(screen.getByRole('button', { name: 'Add' }))
     const sheet = screen.getByRole('dialog', { name: 'Add' })

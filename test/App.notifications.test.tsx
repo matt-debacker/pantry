@@ -142,7 +142,9 @@ describe('App notifications', () => {
     const user = userEvent.setup()
     render(<App />)
     await user.click(await screen.findByRole('button', { name: 'Add' }))
-    await user.click(screen.getByRole('button', { name: 'Add item' }))
+    await user.click(
+      within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: 'Add item' }),
+    )
     const name = await screen.findByLabelText(/^(Item )?Name/i)
     await user.type(name, 'Half a na')
 
