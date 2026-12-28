@@ -1,13 +1,11 @@
 import Capacitor
 
-/// Tells the page about the keyboard, and keeps it still while a sheet is open.
-///
-/// With a hardware keyboard iOS shows only a small toolbar, which doesn't always shrink the page's
-/// visible area, so the web app can't measure it. The "keyboard" event says how much is covered.
-///
 /// Keeps the page still while a sheet is open. When the keyboard opens, the web view scrolls the
 /// page to center the field being typed in, using where the field was before the sheet made room
 /// for the keyboard. That throws the sheet up and down, and the web app can't prevent it.
+///
+/// Also sends a "keyboard" event with how much of the page the keyboard covers. A hardware
+/// keyboard's toolbar doesn't always shrink the page's visible area, so the web app can't measure it.
 @objc(PageHoldPlugin)
 public class PageHoldPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "PageHoldPlugin"
