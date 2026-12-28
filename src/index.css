@@ -1863,6 +1863,11 @@ div.household-bar {
   margin: 0 0 var(--space-2);
 }
 
+/* The title's own margin is enough above the first heading. */
+.sheet h2 + .overline {
+  margin-top: 0;
+}
+
 .sheet-handle {
   width: 36px;
   height: 4px;

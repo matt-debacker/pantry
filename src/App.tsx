@@ -190,7 +190,7 @@ function MainScreens({
         onSelect={select}
         onAdd={() => setAdding(true)}
       />
-      {adding && <AddSheet tab={shown} onPick={pick} onClose={closeSheet} />}
+      {adding && <AddSheet onPick={pick} onClose={closeSheet} />}
     </>
   )
 }
