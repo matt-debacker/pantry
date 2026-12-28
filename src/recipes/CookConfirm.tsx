@@ -14,8 +14,8 @@ import { errorText } from '../lib/errorText'
 import { Icon } from '../ui/icons'
 import { useOneAtATime } from '../ui/useOneAtATime'
 import {
+  forAndFrom,
   forSection,
-  fromItem,
   ingredientText,
   missingReason,
   pickReason,
@@ -243,25 +243,21 @@ export function CookConfirm({
 
   /** A row's second line, only when it says something the first doesn't. */
   function rowDetail(i: number) {
-    const section = forSection(lines[i], lines)
-    const detail = stockDetail(i)
-    if (!section || !detail) return section ?? detail
-    return detail.startsWith('From ') ? `${section}, f${detail.slice(1)}` : `${section}. ${detail}`
+    const line = lines[i]
+    const item = line.skipped || line.productId === null ? undefined : products.get(line.productId)
+    const notes = rowNotes(i).join(' ')
+    return [forAndFrom(line, lines, item), notes].filter(Boolean).join('. ')
   }
 
-  /** What to know about the item a row takes from; often nothing. */
-  function stockDetail(i: number) {
+  /** What to know about what a row takes off; often nothing. */
+  function rowNotes(i: number) {
     const line = lines[i]
-    if (line.skipped) return ''
-    if (line.staple) return 'Always in stock'
-    if (line.productId === null) return ''
-    const from = fromItem(line, products.get(line.productId))
-    const notes =
-      line.amount === null
-        ? [missingReason(line, overrideUnit(line), units)]
-        : takesOffNotes(line, changes[i]?.override !== undefined, units)
-    if (from === null) return notes.join(' ')
-    return notes.length > 0 ? `${from}. ${notes.join(' ')}` : from
+    if (line.skipped) return []
+    if (line.staple) return ['Always in stock']
+    if (line.productId === null) return []
+    return line.amount === null
+      ? [missingReason(line, overrideUnit(line), units)]
+      : takesOffNotes(line, changes[i]?.override !== undefined, units)
   }
 
   return (

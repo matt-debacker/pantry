@@ -72,7 +72,17 @@ export function takesOffNotes(line: PlanLine, entered: boolean, units: Unit[]): 
   return notes
 }
 
-/** "From Onions", when the item is named differently from the ingredient. */
-export function fromItem(line: PlanLine, itemName: string | undefined): string | null {
-  return itemName && ingredientKey(itemName) !== line.key ? `From ${itemName}` : null
+/**
+ * Which part of the recipe a line is for, and the item it takes from when that is named differently:
+ * "For curd, from Unsalted butter". Null when there is nothing to tell.
+ */
+export function forAndFrom(
+  line: PlanLine,
+  lines: PlanLine[],
+  itemName: string | undefined,
+): string | null {
+  const section = forSection(line, lines)
+  const item = itemName && ingredientKey(itemName) !== line.key ? itemName : null
+  if (!item) return section
+  return section ? `${section}, from ${item}` : `From ${item}`
 }

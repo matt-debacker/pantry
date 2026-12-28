@@ -156,9 +156,11 @@ describe('RecipeView', () => {
     ).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Add missing to list' }))
-    expect(props.onAddToList).toHaveBeenCalledWith(
-      expect.arrayContaining([{ name: 'flour', amount: 1, unit: 'cups', recipeId: 'r1' }]),
-    )
+    expect(props.onAddToList).toHaveBeenCalledWith([
+      { name: 'flour', amount: 1, unit: 'cups', recipeId: 'r1' },
+      { name: 'bread flour', amount: 1, unit: 'cups', recipeId: 'r1' },
+      { name: 'mint', amount: null, unit: null, recipeId: 'r1' },
+    ])
   })
 
   it('adds every line of an ingredient that something similar may do for', async () => {
