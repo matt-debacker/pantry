@@ -46,6 +46,15 @@ describe('pantry tools', () => {
     })
   })
 
+  it('lists the soonest to expire first, however the pantry arrives', () => {
+    const shuffled = { ...body, pantry: [...body.pantry].reverse() }
+    expect(run('list_pantry', {}, shuffled).items.slice(0, 3)).toEqual([
+      'Yoghurt (expired)',
+      'Spinach (soon)',
+      'Carrots',
+    ])
+  })
+
   it('gets what expires within the days asked for, never more than 14', () => {
     expect(run('get_expiring_items', { days: 3 }).items).toEqual([
       line('Yoghurt', { expires: '2026-12-25', status: 'expired' }),

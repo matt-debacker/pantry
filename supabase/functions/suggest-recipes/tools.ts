@@ -37,7 +37,13 @@ function search(pantry: Item[], query: string): Item[] {
     .sort((a, b) => Number(nameMatches(query, b.name)) - Number(nameMatches(query, a.name)))
 }
 
-export function pantryTools({ pantry, today }: SuggestRequest): Tool[] {
+/** Undated items go last. */
+const byExpiry = (a: Item, b: Item) =>
+  (a.expiryDate ?? '9999').localeCompare(b.expiryDate ?? '9999')
+
+export function pantryTools({ pantry: sent, today }: SuggestRequest): Tool[] {
+  // Sorted here, so a list that is cut short always keeps what expires soonest.
+  const pantry = [...sent].sort(byExpiry)
   return [
     defineTool({
       name: 'list_pantry',
