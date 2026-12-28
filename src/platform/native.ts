@@ -101,8 +101,10 @@ export const nativePlatform: Platform = {
       // The plugin keeps a tap that comes before anyone listens, such as one that starts the app.
       const listener = PushNotifications.addListener(
         'pushNotificationActionPerformed',
-        ({ actionId }) => {
-          if (actionId === 'tap') handler()
+        ({ actionId, notification }) => {
+          if (actionId !== 'tap') return
+          // The plugin hands over the whole payload as `data`.
+          handler((notification.data as { kind?: string } | undefined)?.kind)
         },
       )
       return () => void listener.then((l) => l.remove())

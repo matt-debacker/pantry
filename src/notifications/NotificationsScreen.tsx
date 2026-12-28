@@ -1,13 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import {
-  daysUntil,
-  expiryStatus,
-  shortExpiry,
-  toISODate,
-  toLocalDate,
-} from '@shelftotable/core/inventory/dates'
-import { formatAmount } from '@shelftotable/core/inventory/reference'
-import { LOCATION_LABELS, type Unit } from '@shelftotable/core/inventory/types'
+import { daysUntil, toISODate, toLocalDate } from '@shelftotable/core/inventory/dates'
 import type { AppNotification } from '@shelftotable/core/notifications/notificationsClient'
 import { errorText } from '../lib/errorText'
 import { platform } from '../platform'
@@ -46,7 +38,6 @@ export function NotificationsBell({ unread, onOpen }: { unread: number; onOpen: 
 /** Everything the app has told the member, over whatever they were doing, so nothing typed is lost. */
 export function NotificationsScreen({
   notifications,
-  units,
   error,
   reload,
   close,
@@ -56,7 +47,6 @@ export function NotificationsScreen({
 }: {
   /** Null until they load. */
   notifications: AppNotification[] | null
-  units: Unit[]
   error: string | null
   reload: () => void
   close: () => void
@@ -66,7 +56,6 @@ export function NotificationsScreen({
   /** Lets this phone show notifications. */
   onTurnOnPush?: () => Promise<void>
 }) {
-  const newestDigest = notifications?.find((n) => n.kind === 'expiry_digest')
   return (
     <Sheet
       label="Notifications"
@@ -92,16 +81,13 @@ export function NotificationsScreen({
         />
       ) : notifications.length === 0 ? (
         <p className="empty">
-          Nothing here yet. Household invites show up here, and so does food that is about to expire
-          when the daily digest is on.
+          Nothing here yet. Household invites show up here, and so does news of someone joining.
         </p>
       ) : (
         <ul className="notifications">
           {notifications.map((n) => (
             <li key={n.id}>
-              {n.kind === 'expiry_digest' ? (
-                <Digest digest={n} units={units} startOpen={n === newestDigest} />
-              ) : n.kind === 'member_joined' ? (
+              {n.kind === 'member_joined' ? (
                 <Notice
                   title={`${n.name} joined ${n.householdName}`}
                   detail={sentOn(toISODate(new Date(n.joinedAt)))}
@@ -189,54 +175,5 @@ function PushOffer({ onTurnOn }: { onTurnOn: () => Promise<void> }) {
         Turn on notifications
       </button>
     </div>
-  )
-}
-
-function Digest({
-  digest,
-  units,
-  startOpen,
-}: {
-  digest: Extract<AppNotification, { kind: 'expiry_digest' }>
-  units: Unit[]
-  startOpen: boolean
-}) {
-  const { items, localDate } = digest
-  // Items on an older digest may be long gone, so it gives plain dates, not "Expired" today.
-  const isToday = daysUntil(localDate) === 0
-  return (
-    <details open={startOpen}>
-      <summary>
-        <span className="notification-title">Food to use soon</span>
-        <span className="meta">
-          {sentOn(localDate)}, {items.length} {items.length === 1 ? 'item' : 'items'}
-        </span>
-      </summary>
-      <ul className="notification-items">
-        {items.map((item, index) => (
-          <li key={index}>
-            <span>
-              {item.name}
-              <span className="meta">
-                {[
-                  item.brand,
-                  formatAmount(item.quantity, item.unit, units),
-                  LOCATION_LABELS[item.location],
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-              </span>
-            </span>
-            {isToday ? (
-              <span className={`badge expiry-${expiryStatus(item.expiryDate)}`}>
-                {shortExpiry(item.expiryDate)}
-              </span>
-            ) : (
-              <span className="meta">Expiry {shortDate(item.expiryDate)}</span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </details>
   )
 }

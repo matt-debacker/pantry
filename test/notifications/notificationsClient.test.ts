@@ -22,17 +22,8 @@ const invite = (id: string, expires_at: string) => ({
 
 describe('supabaseNotificationsClient', () => {
   it('reads notifications, newest first, without expired invites', async () => {
-    const milk = { name: 'Milk', brand: null, location: 'fridge', quantity: 1, unit: 'count' }
     const { rows, notifications } = clientWith({
       data: [
-        {
-          id: 'n1',
-          kind: 'expiry_digest',
-          source_key: '2030-01-10',
-          created_at: '2030-01-10T08:00:00Z',
-          data: { items: [{ ...milk, expiry_date: '2030-01-12' }] },
-          read_at: null,
-        },
         invite('n2', '2999-01-01T00:00:00Z'),
         invite('n3', '2020-01-01T00:00:00Z'),
         {
@@ -47,13 +38,6 @@ describe('supabaseNotificationsClient', () => {
       error: null,
     })
     expect(await notifications.list()).toEqual([
-      {
-        id: 'n1',
-        kind: 'expiry_digest',
-        localDate: '2030-01-10',
-        items: [{ ...milk, expiryDate: '2030-01-12' }],
-        read: false,
-      },
       {
         id: 'n2',
         kind: 'household_invite',
@@ -73,6 +57,8 @@ describe('supabaseNotificationsClient', () => {
       },
     ])
     expect(rows.order).toHaveBeenCalledWith('created_at', { ascending: false })
+    // The digest lists the server still keeps for older builds aren't asked for.
+    expect(rows.in).toHaveBeenCalledWith('kind', ['household_invite', 'member_joined'])
   })
 
   it('marks only the given notifications read', async () => {

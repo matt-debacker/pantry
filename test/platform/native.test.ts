@@ -135,10 +135,11 @@ describe('nativePlatform', () => {
     const handler = vi.fn()
     nativePlatform.nativePush?.onTap(handler)
     const act = mocks.push.handlers.pushNotificationActionPerformed
-    act({ actionId: 'dismiss' } as never)
+    const notification = { data: { kind: 'expiry_digest' } }
+    act({ actionId: 'dismiss', notification } as never)
     expect(handler).not.toHaveBeenCalled()
-    act({ actionId: 'tap' } as never)
-    expect(handler).toHaveBeenCalledTimes(1)
+    act({ actionId: 'tap', notification } as never)
+    expect(handler).toHaveBeenCalledWith('expiry_digest')
   })
 
   it('says so when notifications are not allowed', async () => {

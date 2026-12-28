@@ -102,8 +102,8 @@ export function DigestSettingsSection({ client }: { client: DigestClient }) {
     <section className="digest">
       <h3>Daily expiry digest</h3>
       <p className="hint">
-        One notification a day when food has expired or expires in the next 3 days. Tap it, or the
-        bell at the top, for the list. Nothing is sent on days with nothing to report.
+        One notification a day when food has expired or expires in the next 3 days. Tap it to see
+        what to use soon. Nothing is sent on days with nothing to report.
       </p>
       <div className="digest-row">
         <label className="digest-toggle">

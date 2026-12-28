@@ -32,6 +32,8 @@ export const apnsJwt = (config: ApnsConfig, nowSeconds: number) =>
 export function apnsPayload(message: PushMessage): string {
   return JSON.stringify({
     aps: { alert: { title: message.title, body: message.body }, sound: 'default' },
+    // The app gets this back when the notification is tapped. Left out when undefined.
+    kind: message.kind,
   })
 }
 

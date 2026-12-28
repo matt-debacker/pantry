@@ -9,10 +9,11 @@ import { platform } from '../platform'
 
 /**
  * The member's notifications and whether their screen is open. They load at the start, whenever
- * the app comes back into view, and when the screen opens, which a tapped push also does.
- * Without a client (nobody signed in) there are none.
+ * the app comes back into view, and when the screen opens, which a tapped push also does. A tapped
+ * daily digest is about the pantry instead, so it closes the screen and calls `onDigestTap`, which
+ * must stay the same function between renders. Without a client (nobody signed in) there are none.
  */
-export function useNotifications(client: NotificationsClient | undefined) {
+export function useNotifications(client: NotificationsClient | undefined, onDigestTap: () => void) {
   /** Null until the first load. */
   const [notifications, setNotifications] = useState<AppNotification[] | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -50,7 +51,14 @@ export function useNotifications(client: NotificationsClient | undefined) {
   }, [client, attempt])
 
   useEffect(() => onAppFocus(reload), [reload])
-  useEffect(() => (client ? platform.nativePush?.onTap(open) : undefined), [client, open])
+  useEffect(() => {
+    if (!client) return
+    return platform.nativePush?.onTap((kind) => {
+      if (kind !== 'expiry_digest') return open()
+      close()
+      onDigestTap()
+    })
+  }, [client, open, close, onDigestTap])
 
   useEffect(() => {
     const unread = (notifications ?? []).filter((n) => !n.read).map((n) => n.id)

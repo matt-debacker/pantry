@@ -1,9 +1,11 @@
-/** What the phone shows. Tapping it opens the app's Notifications screen. */
+/** What the phone shows. Tapping it opens the app's Notifications screen, unless `kind` says otherwise. */
 export interface PushMessage {
   title: string
   body: string
   /** A newer message replaces an undelivered older one on the same topic. At most 64 bytes. */
   topic: string
+  /** Tells the app what was tapped. A digest opens the pantry's Use soon. */
+  kind?: 'expiry_digest'
 }
 
 /** An iPhone signed up for notifications. */

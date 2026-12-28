@@ -28,6 +28,7 @@ export type OpenReceipt = 'empty' | 'unsaved' | null
 
 export function InventoryScreen({
   request,
+  openSoon,
   search,
   onSearch,
   ideas,
@@ -38,6 +39,8 @@ export function InventoryScreen({
 }: {
   /** A pick from the Add sheet: open the scanner, the receipt scan or the add form. */
   request?: AddRequest | null
+  /** Goes up each time Use soon is to be opened. */
+  openSoon?: number
   /** What is typed in the search box, held by the app so it outlasts a look at another tab. */
   search: string
   onSearch: (search: string) => void
@@ -147,6 +150,7 @@ export function InventoryScreen({
           />
         }
         added={lastAdded}
+        openSoon={openSoon}
         query={search}
         onQuery={onSearch}
         units={reference.units}

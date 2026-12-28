@@ -3,6 +3,7 @@ import { handleDeepLink } from './platform/handleDeepLink'
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -47,6 +48,8 @@ import { SupabaseInventoryStore } from '@shelftotable/core/inventory/supabaseSto
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { AddSheet, type AddAction, type AddRequest } from './nav/AddSheet'
 import { TabBar, type Tab } from './nav/TabBar'
+import { saveUseSoonOpen, urgentRows } from './inventory/pantryView'
+import { useUndo } from './ui/useUndo'
 import type { Reference, Unit } from '@shelftotable/core/inventory/types'
 import { scanReceipt } from '@shelftotable/core/receipts/receiptClient'
 import { importRecipeFromLink } from '@shelftotable/core/recipes/importClient'
@@ -61,6 +64,7 @@ import { SupabaseRecipeStore } from '@shelftotable/core/recipes/supabaseStore'
 import { supabaseNotificationsClient } from '@shelftotable/core/notifications/notificationsClient'
 import { NotificationsBell, NotificationsScreen } from './notifications/NotificationsScreen'
 import { useNotifications } from './notifications/useNotifications'
+import { useDigestTaps, type DigestTaps } from './notifications/useDigestTaps'
 import { ShoppingScreen } from './shopping/ShoppingScreen'
 import { ErrorMessage } from './ui/ErrorMessage'
 
@@ -74,13 +78,16 @@ function MainScreens({
   household,
   householdId,
   notifications,
+  digestTaps,
 }: {
   subtitle?: ReactNode
   household?: (aiSetting: ReactNode) => ReactNode
   /** Set when signed in; new recipe ideas need it. */
   householdId?: string
-  /** The bell and its screen, when signed in. The screen needs the units to write amounts. */
-  notifications?: (units: Unit[]) => ReactNode
+  /** The bell and its screen, when signed in. */
+  notifications?: ReactNode
+  /** Tapped daily digests, when signed in. */
+  digestTaps?: DigestTaps
 }) {
   const { inventory, recipes } = useHouseholdData()
   const [tab, setTab] = useState<Tab>('pantry')
@@ -160,6 +167,39 @@ function MainScreens({
     goTo(next)
     setRequest(null)
   }
+  // Goes up with each tapped digest, which opens Use soon on the Pantry page.
+  const [soonTaps, setSoonTaps] = useState(0)
+  // Set from a tap until the pantry has loaded again, to say so if there is nothing left to use.
+  const [soonCheck, setSoonCheck] = useState<'loading' | 'loaded' | null>(null)
+  const { offer, toast } = useUndo()
+  const showUseSoon = useEffectEvent(() => {
+    // Saved for a pantry that isn't on screen yet; the count opens one that is.
+    saveUseSoonOpen(true)
+    setSoonTaps((n) => n + 1)
+    // Whatever is being filled in stays in front, and Use soon is open on Pantry afterwards.
+    // The Recipes tab's forms take over the page rather than opening in a sheet. Only that tab is
+    // on the page to be found: the others are unmounted, and it is when it is behind them.
+    const recipeForm = shown === 'recipes' && document.querySelector('.item-form')
+    if ((shown === 'pantry' && receipt) || recipeForm || isFillingIn()) {
+      if (shown !== 'pantry') scrolls.current.pantry = 0
+      return
+    }
+    if (shown === 'pantry') document.documentElement.scrollTop = 0
+    else {
+      scrolls.current.pantry = 0
+      select('pantry')
+    }
+    // The food may have been used up, here or on another phone, since the digest was sent.
+    setSoonCheck('loading')
+    void inventory.reload().then(() => setSoonCheck('loaded'))
+  })
+  useEffect(() => digestTaps?.listen(() => showUseSoon()), [digestTaps])
+  if (soonCheck === 'loaded') {
+    setSoonCheck(null)
+    if (!inventory.error && urgentRows(inventory.batches).length === 0) {
+      offer('Nothing needs using soon.')
+    }
+  }
   return (
     <>
       <header className="screen-header">
@@ -168,12 +208,13 @@ function MainScreens({
           {/* The Household tab starts with the household's name itself. */}
           {shown !== 'household' && subtitle}
         </div>
-        {notifications?.(inventory.reference?.units ?? [])}
+        {notifications}
       </header>
       {(shown === 'pantry' || receipt) && (
         <div hidden={shown !== 'pantry'}>
           <InventoryScreen
             request={request}
+            openSoon={soonTaps}
             search={search}
             onSearch={setSearch}
             ideas={ideas}
@@ -214,8 +255,20 @@ function MainScreens({
         onAdd={() => setAdding(true)}
       />
       {adding && <AddSheet onPick={pick} onClose={closeSheet} />}
+      {toast}
     </>
   )
+}
+
+/** Whether a sheet is open, or something is typed that another tab would lose. */
+function isFillingIn() {
+  // The Notifications screen closes for a tapped digest, so it doesn't count.
+  if (document.querySelector('[role="dialog"]:not(.notifications-sheet)')) return true
+  const fields = document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    'input:not([type="search"], [type="checkbox"], [type="radio"], [type="date"], [type="file"]), textarea',
+  )
+  // Screens that are kept behind the others are hidden, and lose nothing.
+  return [...fields].some((field) => field.value !== '' && !field.closest('[hidden]'))
 }
 
 const client = supabase
@@ -349,14 +402,14 @@ export default function App({
     [userId],
   )
   // Here rather than in the tabs, so a tapped push also opens the screen without a household.
-  const notices = useNotifications(notificationsClient)
-  const notifications = (units: Unit[]) => (
+  const digestTaps = useDigestTaps()
+  const notices = useNotifications(notificationsClient, digestTaps.tap)
+  const notifications = (
     <>
       <NotificationsBell unread={notices.unreadCount} onOpen={notices.open} />
       {notices.isOpen && (
         <NotificationsScreen
           {...notices}
-          units={units}
           onViewInvite={(code) => {
             notices.close()
             receiveInvite(code)
@@ -447,7 +500,7 @@ export default function App({
           header={
             <AppHeader>
               {signOut}
-              {notifications([])}
+              {notifications}
             </AppHeader>
           }
           onInviteCode={receiveInvite}
@@ -464,6 +517,7 @@ export default function App({
                 <MainScreens
                   householdId={household.id}
                   notifications={notifications}
+                  digestTaps={digestTaps}
                   subtitle={<p className="household-name">{household.name}</p>}
                   household={
                     settings && userId
