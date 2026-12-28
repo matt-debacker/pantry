@@ -29,8 +29,8 @@ const recipeRow = {
   created_at: '2026-12-01T00:00:00Z',
   updated_at: '2026-12-01T00:00:00Z',
   recipe_ingredients: [
-    { position: 2, name: 'salt', amount: null, unit: null, note: 'to taste' },
-    { position: 1, name: 'flour', amount: '2.000', unit: 'cups', note: null },
+    { position: 2, name: 'salt', amount: null, unit: null, note: 'to taste', section: null },
+    { position: 1, name: 'flour', amount: '2.000', unit: 'cups', note: null, section: 'Batter' },
   ],
 }
 
@@ -42,8 +42,8 @@ describe('SupabaseRecipeStore', () => {
 
     const [recipe] = await store.listRecipes()
     expect(recipe.ingredients).toEqual([
-      { name: 'flour', amount: 2, unit: 'cups', note: null },
-      { name: 'salt', amount: null, unit: null, note: 'to taste' },
+      { name: 'flour', amount: 2, unit: 'cups', note: null, section: 'Batter' },
+      { name: 'salt', amount: null, unit: null, note: 'to taste', section: null },
     ])
     expect(recipe).toMatchObject({ id: 'r1', title: 'Pancakes', steps: ['Mix', 'Fry'] })
   })
