@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { normalizeBarcode, type GroceryFormat } from '@shelftotable/core/barcode/barcode'
 import { createDetector, type Detector } from './detector'
 import { ErrorMessage } from '../ui/ErrorMessage'
@@ -56,6 +56,7 @@ export function ScannerScreen({
   openCamera = openRearCamera,
   loadDetector = createDetector,
 }: Props) {
+  const section = useRef<HTMLElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [typed, setTyped] = useState('')
@@ -71,6 +72,10 @@ export function ScannerScreen({
     detected.current = onDetected
     deps.current = { openCamera, loadDetector }
   })
+
+  // The sheet would otherwise focus the barcode box, and the iPhone keyboard would open over the
+  // buttons. A layout effect, so this runs before the sheet looks for something to focus.
+  useLayoutEffect(() => section.current?.focus(), [])
 
   /** Reports a code once, whether scanned or typed, and turns the camera off. */
   function finish(code: string) {
@@ -160,7 +165,7 @@ export function ScannerScreen({
   }
 
   return (
-    <section className="scanner" aria-label="Scan a barcode">
+    <section ref={section} className="scanner" aria-label="Scan a barcode" tabIndex={-1}>
       <div className="scanner-view">
         <video ref={videoRef} muted playsInline aria-label="Camera" />
         {!problem && <p className="hint">Point the camera at the barcode.</p>}
