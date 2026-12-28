@@ -9,7 +9,7 @@
 	<key>CFBundleDisplayName</key>
         <string>Shelf To Table</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Shelf To Table uses the camera to scan barcodes and photograph recipes.</string>
+	<string>Shelf To Table uses the camera to scan barcodes and to photograph recipes and receipts.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
