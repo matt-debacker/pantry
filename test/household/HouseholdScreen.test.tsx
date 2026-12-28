@@ -41,6 +41,7 @@ function fakeClient(overrides: Partial<HouseholdSettingsClient> = {}): Household
 function setup(client = fakeClient()) {
   const onLeft = vi.fn()
   const onRenamed = vi.fn()
+  const onInviteCode = vi.fn()
   render(
     <HouseholdScreen
       household={smiths}
@@ -48,9 +49,10 @@ function setup(client = fakeClient()) {
       client={client}
       onLeft={onLeft}
       onRenamed={onRenamed}
+      onInviteCode={onInviteCode}
     />,
   )
-  return { client, onLeft, onRenamed, user: userEvent.setup() }
+  return { client, onLeft, onRenamed, onInviteCode, user: userEvent.setup() }
 }
 
 afterEach(() => {
@@ -59,6 +61,21 @@ afterEach(() => {
 })
 
 describe('HouseholdScreen', () => {
+  it('takes a code or link to join a different household', async () => {
+    const { onInviteCode, user } = setup()
+    const input = screen.getByLabelText('Invite code or link')
+
+    await user.type(input, 'nonsense')
+    await user.click(screen.getByRole('button', { name: 'Join with invite' }))
+    expect(screen.getByRole('alert')).toHaveTextContent("doesn't look like an invite")
+    expect(onInviteCode).not.toHaveBeenCalled()
+
+    await user.clear(input)
+    await user.type(input, 'https://example.com/join/0123456789abcdef0123456789abcdef')
+    await user.click(screen.getByRole('button', { name: 'Join with invite' }))
+    expect(onInviteCode).toHaveBeenCalledWith('0123456789abcdef0123456789abcdef')
+  })
+
   it('renames the household', async () => {
     const { client, onRenamed, user } = setup()
     await user.click(screen.getByRole('button', { name: 'Rename' }))

@@ -588,9 +588,16 @@ div.household-bar {
   background: var(--surface-sunk);
 }
 
-/* What follows the Invites hint, evenly spaced. */
+/* What follows a section's hint, evenly spaced. */
 .household
-  > :is(.invite-form, .create-invite, .invite-panel, .invite-notice, .invites:not(:empty)) {
+  > :is(
+    .item-form,
+    .invite-form,
+    .create-invite,
+    .invite-panel,
+    .invite-notice,
+    .invites:not(:empty)
+  ) {
   margin: var(--space-3) 0 0;
 }
 

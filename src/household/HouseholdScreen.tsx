@@ -12,6 +12,7 @@ import { ErrorMessage } from '../ui/ErrorMessage'
 import { ErrorToast } from '../ui/ErrorToast'
 import { useAttempt } from '../ui/useAttempt'
 import { errorText } from '../lib/errorText'
+import { InviteCodeForm } from './InviteCodeForm'
 
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
@@ -23,6 +24,7 @@ export function HouseholdScreen({
   client,
   onLeft,
   onRenamed,
+  onInviteCode,
   besideLeave,
   children,
 }: {
@@ -32,6 +34,8 @@ export function HouseholdScreen({
   onLeft: () => void
   /** Re-reads the household so the new name shows everywhere. */
   onRenamed: () => void
+  /** Called with a code the person pasted, to join a different household. */
+  onInviteCode: (code: string) => void
   /** Shown next to "Leave household", such as "Delete account". */
   besideLeave?: ReactNode
   /** More settings, shown above "Leave household". */
@@ -261,7 +265,7 @@ export function HouseholdScreen({
           <p className="invite-code">{code}</p>
           <p className="hint">
             To join, they sign in to Shelf To Table and enter this code under “Have an invite?”.
-            They&apos;ll see that if they aren&apos;t in a household yet.
+            It&apos;s on the first screen if they&apos;re new, or on their Household tab.
           </p>
           <div className="actions">
             <button type="button" className="primary" onClick={() => void copy(code)}>
@@ -301,6 +305,8 @@ export function HouseholdScreen({
           </li>
         ))}
       </ul>
+
+      <InviteCodeForm onInviteCode={onInviteCode} />
 
       {children}
 
