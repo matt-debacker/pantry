@@ -1,3 +1,6 @@
+import { headingLines, pageSections } from './sections.ts'
+import { cleanText } from './text.ts'
+
 /** The parts of a web page's recipe that the app keeps. */
 export interface ImportedRecipe {
   title: string
@@ -13,9 +16,6 @@ export interface ImportedRecipe {
   sections?: (string | null)[]
   steps: string[]
 }
-
-import { headingLines, pageSections } from './sections.ts'
-import { cleanText } from './text.ts'
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 type JsonObject = { [key: string]: Json }
