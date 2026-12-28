@@ -5,6 +5,7 @@ import { cookSummary } from '@shelftotable/core/recipes/format'
 import type { ImportResult } from '@shelftotable/core/recipes/importClient'
 import type { PhotoImportResult } from '@shelftotable/core/recipes/photoClient'
 import type { RecipeIdea } from '@shelftotable/core/recipes/ideas'
+import { AiMark } from './AiMark'
 import { ImportLinkForm } from './ImportLinkForm'
 import { ImportPhotoForm } from './ImportPhotoForm'
 import { monogram, stockSummary, tintFor } from '@shelftotable/core/recipes/look'
@@ -339,6 +340,7 @@ export function RecipesScreen({
                           <span className={`stock-line tone-${summary.tone}`}>{summary.text}</span>
                         )}
                         <span className="meta">{cookSummary(cooks)}</span>
+                        {recipe.source === 'ai' && <AiMark />}
                       </span>
                     </button>
                   </li>

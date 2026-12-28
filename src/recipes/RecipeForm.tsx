@@ -118,6 +118,7 @@ export function RecipeForm({
         ),
         sourceUrl: imported?.sourceUrl,
         photo: imported?.photo,
+        source: idea ? 'ai' : undefined,
       }),
     )
   }

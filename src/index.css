@@ -2492,6 +2492,15 @@ h3 + .ingredient-section {
   white-space: nowrap;
 }
 
+.badge.ai-mark {
+  border: 1px solid var(--line);
+  color: var(--ink-muted);
+}
+
+.recipe-text .ai-mark {
+  align-self: flex-start;
+}
+
 .badge.expiry-soon {
   background: var(--warn-soft);
   color: var(--warn);

@@ -5,6 +5,7 @@ import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
 import { Icon, type IconName } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
 import { addedText, notYetListed } from '@shelftotable/core/shopping/lines'
+import { AiMark } from './AiMark'
 import { CookConfirm } from './CookConfirm'
 import { CookForm } from './CookForm'
 import { cookSummary, formatDate } from '@shelftotable/core/recipes/format'
@@ -145,6 +146,7 @@ export function RecipeView(props: Props) {
       <p className="recipe-meta">
         <TierLabel tier={recipeTier(cooks)} badge />
         {summary && <span className={`badge tone-${summary.tone}`}>{summary.text}</span>}
+        {recipe.source === 'ai' && <AiMark />}
         <span className="meta">{cookSummary(cooks)}</span>
       </p>
       {original && (
