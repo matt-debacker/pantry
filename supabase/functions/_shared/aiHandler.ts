@@ -30,7 +30,12 @@ export interface AiTask<Body, Reply> {
   maxBodyChars: number
   ask: (
     body: Body,
-  ) => Pick<StructuredRequest<z.ZodType<Reply>>, 'schema' | 'system' | 'input' | 'photo'>
+  ) => Pick<
+    StructuredRequest<z.ZodType<Reply>>,
+    'schema' | 'system' | 'input' | 'photos' | 'maxTokens'
+  >
+  /** How long Claude gets, when the usual time is too short. */
+  timeoutMs?: number
 }
 
 const STATUS: Record<AiError, number> = {
@@ -94,7 +99,7 @@ async function answer<Body, Reply extends object>(
     ...task.ask(body.data),
     model: deps.model,
     effort: deps.effort,
-    timeoutMs: TIMEOUT_MS,
+    timeoutMs: task.timeoutMs ?? TIMEOUT_MS,
   })
   const outcome = 'failure' in result ? result.failure : 'passed'
   // Losing a log line shouldn't lose the reply.

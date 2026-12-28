@@ -4,9 +4,26 @@ import { LocalRecipeStore } from '@shelftotable/core/recipes/store'
 import { HouseholdData } from '../../src/household/HouseholdData'
 import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type { AddRequest } from '../../src/nav/AddSheet'
+import type { ScanReceipt } from '../../src/receipts/ReceiptScan'
+import { AiSetting } from '../../src/recipes/AiSetting'
+import { useRecipeIdeas } from '../../src/recipes/useRecipeIdeas'
+import type { SuggestClient } from '@shelftotable/core/recipes/suggestClient'
 
-/** The Pantry screen with stand-ins for the Add sheet's Add item and Scan barcode picks. */
-export function ScreenWithAdd({ store }: { store: InventoryStore }) {
+/**
+ * The Pantry screen with stand-ins for the Add sheet's picks, and for the Household tab's AI
+ * setting.
+ */
+export function ScreenWithAdd({
+  store,
+  scanReceipt,
+  suggest,
+}: {
+  store: InventoryStore
+  scanReceipt?: ScanReceipt
+  suggest?: SuggestClient
+}) {
+  const ideas = useRecipeIdeas(suggest)
+  const [inHousehold, setInHousehold] = useState(false)
   const [recipeStore] = useState(() => new LocalRecipeStore(window.localStorage, 'test'))
   const [request, setRequest] = useState<AddRequest | null>(null)
   const [search, setSearch] = useState('')
@@ -20,7 +37,18 @@ export function ScreenWithAdd({ store }: { store: InventoryStore }) {
       <button type="button" onClick={() => pick('scan')}>
         Open scanner
       </button>
-      <InventoryScreen request={request} search={search} onSearch={setSearch} />
+      <button type="button" onClick={() => pick('scanReceipt')}>
+        Scan receipt
+      </button>
+      <InventoryScreen
+        request={request}
+        search={search}
+        onSearch={setSearch}
+        ideas={ideas}
+        scanReceipt={scanReceipt}
+        onOpenAiSetting={() => setInHousehold(true)}
+      />
+      {inHousehold && <AiSetting ideas={ideas} />}
     </HouseholdData>
   )
 }

@@ -13,6 +13,6 @@ export const handlePhoto = (request: Request, deps: Deps): Promise<Response> =>
       schema: photoReplySchema,
       system: SYSTEM_PROMPT,
       input: `Copy the recipe in this photo. The units you can use: ${JSON.stringify(units)}`,
-      photo,
+      photos: [photo],
     }),
   })

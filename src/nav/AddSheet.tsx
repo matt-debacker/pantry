@@ -3,7 +3,8 @@ import { Icon, type IconName } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
 import type { Tab } from './TabBar'
 
-export type AddAction = 'scan' | 'item' | 'recipe' | 'importRecipe' | 'importPhoto' | 'listItem'
+export type AddAction =
+  'scan' | 'scanReceipt' | 'item' | 'recipe' | 'importRecipe' | 'importPhoto' | 'listItem'
 
 /** A pick from the sheet; `id` changes on every pick so the same action can repeat. */
 export interface AddRequest {
@@ -21,6 +22,7 @@ const GROUPS: {
     tab: 'pantry',
     actions: [
       { action: 'scan', label: 'Scan barcode', icon: 'scan' },
+      { action: 'scanReceipt', label: 'Scan receipt', icon: 'receipt' },
       { action: 'item', label: 'Add item', icon: 'jar' },
     ],
   },
@@ -50,7 +52,7 @@ export function AddSheet({
   onClose: () => void
 }) {
   return (
-    <Sheet label="Add" onClose={onClose}>
+    <Sheet label="Add" onClose={onClose} className="add-sheet">
       <h2>Add</h2>
       {GROUPS.map(({ heading, tab, actions }) => (
         <Fragment key={tab}>

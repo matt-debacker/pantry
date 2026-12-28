@@ -169,11 +169,18 @@ The `suggest-recipes` function (`supabase/functions/suggest-recipes/`) asks Clau
 
 #### Recipe import from a photo
 
-The `import-recipe-photo` function (`supabase/functions/import-recipe-photo/`) has Claude read the recipe in a photo. It uses the same key, setting, daily cap, log and optional secrets as the suggestions, so set those up first, and [photo storage](#recipe-photos) for keeping the photo. Then deploy it the same way: `npx supabase@latest functions deploy import-recipe-photo --use-api --remote=<project-ref>`. Redeploy both functions after a change to `_shared/ai.ts`, `_shared/aiHandler.ts` or `_shared/aiDeps.ts`.
+The `import-recipe-photo` function (`supabase/functions/import-recipe-photo/`) has Claude read the recipe in a photo. It uses the same key, setting, daily cap, log and optional secrets as the suggestions, so set those up first, and [photo storage](#recipe-photos) for keeping the photo. Then deploy it the same way: `npx supabase@latest functions deploy import-recipe-photo --use-api --remote=<project-ref>`. Redeploy every function that asks Claude after a change to `_shared/ai.ts`, `_shared/aiHandler.ts` or `_shared/aiDeps.ts`.
+
+#### Receipt scanning
+
+The `scan-receipt` function (`supabase/functions/scan-receipt/`) has Claude read the items on a grocery receipt, from up to three photos. The photos are never stored. It uses the same key, setting, daily cap, log and optional secrets as the suggestions, so set those up first.
+
+1. **Run the migration** `supabase/migrations/20270104000000_receipts.sql`, the same way as the other migrations. It adds the remembered receipt lines and the function that saves a checked receipt.
+2. **Deploy it** the same way: `npx supabase@latest functions deploy scan-receipt --use-api --remote=<project-ref>`.
 
 #### Trying it
 
-Turn on **Use AI for recipes** under **AI for recipes** on the **Household** tab, open **Recipes > What can I cook?** and press **Suggest something new**, or tap **+** and **Import from photo**. The setting is off by default and applies to the whole household. Each press or photo is one call.
+Turn on **Use AI for recipes and receipts** under **AI for recipes and receipts** on the **Household** tab, open **Recipes > What can I cook?** and press **Suggest something new**, or tap **+** and **Import from photo** or **Scan receipt**. The setting is off by default and applies to the whole household. Each press, recipe photo or receipt is one call.
 
 Optional secrets, each with a default: `AI_MODEL` (`claude-haiku-5-5`), `AI_EFFORT` (`low`; also `medium` or `high`) and `AI_DAILY_CAP` (`50` calls per household in 24 hours; `0` stops all calls).
 

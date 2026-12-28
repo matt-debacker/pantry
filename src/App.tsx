@@ -41,13 +41,14 @@ import {
   clearPendingInvite,
   savePendingInvite,
 } from './household/pendingInvite'
-import { InventoryScreen } from './inventory/InventoryScreen'
+import { InventoryScreen, type OpenReceipt } from './inventory/InventoryScreen'
 import { LocalInventoryStore, type InventoryStore } from '@shelftotable/core/inventory/store'
 import { SupabaseInventoryStore } from '@shelftotable/core/inventory/supabaseStore'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { AddSheet, type AddAction, type AddRequest } from './nav/AddSheet'
 import { TabBar, type Tab } from './nav/TabBar'
-import type { Unit } from '@shelftotable/core/inventory/types'
+import type { Reference, Unit } from '@shelftotable/core/inventory/types'
+import { scanReceipt } from '@shelftotable/core/receipts/receiptClient'
 import { importRecipeFromLink } from '@shelftotable/core/recipes/importClient'
 import { importRecipeFromPhoto } from '@shelftotable/core/recipes/photoClient'
 import { supabaseSuggestClient } from '@shelftotable/core/recipes/suggestClient'
@@ -93,6 +94,8 @@ function MainScreens({
   // Likewise while a recipe is open or a photo is being read, so it is still there after a look at
   // another tab.
   const [recipeOpen, setRecipeOpen] = useState(false)
+  // And while a receipt is being read or checked, which would cost another call to get back.
+  const [receipt, setReceipt] = useState<OpenReceipt>(null)
   // Bumped to close the open recipe.
   const [listTaps, setListTaps] = useState(0)
   const [search, setSearch] = useState('')
@@ -112,11 +115,13 @@ function MainScreens({
     scrolledTab.current = shown
     document.documentElement.scrollTop = scrolls.current[shown] ?? 0
   }, [shown])
-  // A save can finish behind another tab; that tab stays put, and Recipes scrolls on return.
-  const scrollRecipes = useCallback((top: number) => {
-    if (scrolledTab.current === 'recipes') document.documentElement.scrollTop = top
-    else scrolls.current.recipes = top
+  // A save or a read can finish behind another tab; that tab stays put, and its own scrolls on return.
+  const scrollTab = useCallback((tab: Tab, top: number) => {
+    if (scrolledTab.current === tab) document.documentElement.scrollTop = top
+    else scrolls.current[tab] = top
   }, [])
+  const scrollRecipes = useCallback((top: number) => scrollTab('recipes', top), [scrollTab])
+  const scrollPantry = useCallback((top: number) => scrollTab('pantry', top), [scrollTab])
   // A failed change is about the tab it was made on.
   const goTo = (next: Tab) => {
     scrolls.current[shown] = document.documentElement.scrollTop
@@ -138,8 +143,15 @@ function MainScreens({
         ? 'Discard the imported recipe? It isn’t saved yet.'
         : 'Discard the recipe changes you haven’t saved?'
     if (unsaved && replaces && !window.confirm(question)) return
+    if (
+      receipt === 'unsaved' &&
+      home === 'pantry' &&
+      !window.confirm('Discard this receipt? Nothing from it is in the pantry yet.')
+    )
+      return
     // A form that takes the recipe's place starts at its top.
     if (replaces) scrolls.current[home] = 0
+    if (action === 'scanReceipt') scrollTab(home, 0)
     setRequest({ action, id: ++picks.current })
   }
   const select = (next: Tab) => {
@@ -158,8 +170,19 @@ function MainScreens({
         </div>
         {notifications?.(inventory.reference?.units ?? [])}
       </header>
-      {shown === 'pantry' && (
-        <InventoryScreen request={request} search={search} onSearch={setSearch} />
+      {(shown === 'pantry' || receipt) && (
+        <div hidden={shown !== 'pantry'}>
+          <InventoryScreen
+            request={request}
+            search={search}
+            onSearch={setSearch}
+            ideas={ideas}
+            scanReceipt={readReceipt}
+            onReceipt={setReceipt}
+            onScrollTo={scrollPantry}
+            onOpenAiSetting={() => select('household')}
+          />
+        </div>
       )}
       {(shown === 'recipes' || unsaved || recipeOpen) && (
         <div hidden={shown !== 'recipes'}>
@@ -203,6 +226,10 @@ const importRecipe = client
 /** Recipe import from a photo, which needs the Supabase Edge Function. */
 const importPhoto = client
   ? (photo: string, units: Unit[]) => importRecipeFromPhoto(client, photo, units)
+  : undefined
+/** Reading a grocery receipt, which needs the Supabase Edge Function. */
+const readReceipt = client
+  ? (photos: string[], reference: Reference) => scanReceipt(client, photos, reference)
   : undefined
 
 const DELETED = 'Your account is deleted.'

@@ -61,7 +61,7 @@ describe('handlePhoto', () => {
   it('shows Claude the photo, returns its recipe and logs the call', async () => {
     const { deps, asked, call } = setup()
     expect(await call()).toEqual({ status: 200, json: pancakes })
-    expect(asked[0].photo).toBe(body.photo)
+    expect(asked[0].photos).toEqual([body.photo])
     expect(asked[0].input).toContain('["g","ml","tsp"]')
     expect(deps.finishCall).toHaveBeenCalledWith('call-1', { ...stats, outcome: 'passed' })
   })

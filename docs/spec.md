@@ -35,6 +35,7 @@ Six features ship in v1, listed in build order.
 | Expiry alerts | One daily digest of items expiring in the next 3 days, plus a list of anything already expired | iPhone notification; each member picks the time |
 | Shopping list | Shared list filled per recipe: pick a recipe you want to cook and its missing ingredients are added. Anyone can also add one-off items (bread, yogurt) | No automatic low-stock suggestions. Bought items can be added to inventory one at a time or all together; each item shows which recipe it is for |
 | Recipe tracker | Log recipes the household has cooked, with date cooked, rating and notes | Shows which ingredients are in stock and adds missing ones to the shopping list. Marking a recipe as cooked subtracts its ingredients from inventory, with units converted where possible |
+| Receipt scanning | Photograph a grocery receipt and add everything on it at once | AI reads up to three photos, which are not kept. The user reviews the items before saving, fixes are remembered for the next receipt, and matching items come off the shopping list |
 | Recipe import | Add a recipe from a website link or a photo of a recipe (cookbook page or card) | Website: read the page's structured recipe data. Photo: text recognition plus AI to split title, ingredients and steps, with the user reviewing before saving |
 
 ### Inventory rules
@@ -49,7 +50,6 @@ Six features ship in v1, listed in build order.
 - Recipe ideas from what's in stock ("what can I make tonight?")
 - Meal planning calendar
 - Native iOS and Android apps
-- Receipt scanning to add many items at once
 - Price tracking and cost splitting between members
 - Nutrition information
 

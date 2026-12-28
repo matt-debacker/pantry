@@ -18,7 +18,7 @@ describe('AddSheet', () => {
       'Shopping list',
     ])
     expect(screen.getAllByRole('list').map(options)).toEqual([
-      ['Scan barcode', 'Add item'],
+      ['Scan barcode', 'Scan receipt', 'Add item'],
       ['New recipe', 'Import from link', 'Import from photo'],
       ['Add to list'],
     ])
@@ -26,6 +26,7 @@ describe('AddSheet', () => {
 
   it.each([
     ['Scan barcode', 'scan', 'pantry'],
+    ['Scan receipt', 'scanReceipt', 'pantry'],
     ['Add item', 'item', 'pantry'],
     ['New recipe', 'recipe', 'recipes'],
     ['Import from link', 'importRecipe', 'recipes'],
@@ -61,6 +62,7 @@ describe('AddSheet', () => {
     document.body.append(opener)
     opener.focus()
     const { unmount } = render(<AddSheet onPick={vi.fn()} onClose={vi.fn()} />)
+    await user.tab()
     await user.tab()
     await user.tab()
     expect(screen.getByRole('button', { name: 'New recipe' })).toHaveFocus()

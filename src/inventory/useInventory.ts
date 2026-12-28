@@ -6,6 +6,7 @@ import type {
   PackContents,
   Product,
   ProductInput,
+  ReceiptItem,
   Reference,
   StockedBatch,
 } from '@shelftotable/core/inventory/types'
@@ -213,6 +214,9 @@ export function useInventory(store: InventoryStore) {
       })
       return saved
     },
+    /** Adds a whole receipt, or nothing when it fails, and takes bought items (ids) off the list. */
+    addReceipt: (items: ReceiptItem[], boughtIds: string[]) =>
+      run(() => store.addReceipt(items, boughtIds)),
     editStock: (batch: StockedBatch, form: StockForm) =>
       run(async () => {
         const product = await resolveProduct(form, batch.product)
