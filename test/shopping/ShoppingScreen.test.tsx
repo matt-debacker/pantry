@@ -27,14 +27,69 @@ describe('ShoppingScreen', () => {
     const { user } = await setup([{ name: 'flour', amount: 2, unit: 'cups', recipeId: 'pancakes' }])
 
     await user.type(await screen.findByLabelText('Item to buy'), '  bread {Enter}')
-    const list = await screen.findByRole('list', { name: 'To buy' })
-    expect(
-      within(list)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual(['2 cups flourFor Pancakes', 'bread'])
+    await screen.findByRole('checkbox', { name: 'bread' })
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'bread',
+      '2 cups flourFor Pancakes',
+    ])
     expect(screen.getByLabelText('Item to buy')).toHaveValue('')
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
+  })
+
+  /** Each group's heading, then its lines. */
+  const groups = () =>
+    screen.getAllByRole('heading', { level: 2 }).map((heading) => [
+      heading.textContent,
+      ...within(heading.parentElement!)
+        .getAllByRole('checkbox')
+        .map((box) => box.getAttribute('aria-label')),
+    ])
+  const oneOff = (name: string) => ({ name, amount: null, unit: null, recipeId: null })
+
+  it('groups items to buy by category, in the order added, with unknown ones last', async () => {
+    await setup(['paper towels', 'milk', 'onions', 'vegetable stock', 'bananas'].map(oneOff))
+    await screen.findByRole('checkbox', { name: 'milk' })
+    expect(groups()).toEqual([
+      ['Produce · 2', 'onions', 'bananas'],
+      ['Dairy · 1', 'milk'],
+      ['Other · 2', 'paper towels', 'vegetable stock'],
+    ])
+    expect(screen.getByRole('region', { name: 'Produce' })).toBeInTheDocument()
+  })
+
+  it('takes a category from the pantry product before guessing one', async () => {
+    window.localStorage.clear()
+    const store = new LocalRecipeStore(window.localStorage, 'test')
+    const inventory = new LocalInventoryStore(window.localStorage, 'test')
+    await inventory.addProduct({ name: 'Milk', category: 'beverages', brand: null })
+    await store.addToShoppingList([oneOff('milk')])
+    render(
+      <HouseholdData store={inventory} recipeStore={store}>
+        <ShoppingScreen />
+      </HouseholdData>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Beverages · 1' })).toBeInTheDocument()
+    expect(groups()).toEqual([['Beverages · 1', 'milk']])
+  })
+
+  it('drops a group once its last item is bought, and leaves Bought ungrouped', async () => {
+    const { user } = await setup(['milk', 'onions'].map(oneOff))
+    await user.click(await screen.findByRole('checkbox', { name: 'milk' }))
+    expect(groups()).toEqual([['Produce · 1', 'onions']])
+
+    await user.click(screen.getByRole('tab', { name: 'Bought (1)' }))
+    expect(screen.getByRole('checkbox', { name: 'milk' })).toBeChecked()
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
+  })
+
+  it('says which group a new item joined', async () => {
+    const { user } = await setup()
+    const field = await screen.findByLabelText('Item to buy')
+    await user.type(field, '2 lb apples{Enter}')
+    expect(await screen.findByText('2 lb apples added to Produce.')).toBeInTheDocument()
+    await user.type(field, 'paper towels{Enter}')
+    expect(await screen.findByText('paper towels added to Other.')).toBeInTheDocument()
+    expect(screen.queryByText(/apples added/)).not.toBeInTheDocument()
   })
 
   it('keeps the input focused after adding, so the keyboard stays open', async () => {

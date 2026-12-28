@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { guessCategoryFromName } from '@shelftotable/core/inventory/guessCategory'
 import { unitLabel } from '@shelftotable/core/inventory/reference'
 import {
   LOCATION_LABELS,
@@ -9,7 +8,13 @@ import {
 } from '@shelftotable/core/inventory/types'
 import { usualLocation } from '@shelftotable/core/inventory/usualLocation'
 import type { ShoppingLine } from '@shelftotable/core/shopping/lines'
-import { DEFAULT_UNIT, lastUnitFor, listAmount, suggestedExpiry } from '../inventory/suggestions'
+import {
+  DEFAULT_UNIT,
+  lastUnitFor,
+  listAmount,
+  settledCategory,
+  suggestedExpiry,
+} from '../inventory/suggestions'
 import { findProduct, type useInventory } from '../inventory/useInventory'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { Sheet } from '../ui/Sheet'
@@ -39,7 +44,7 @@ function rowFor(
     lastUnitFor(line.name, products, lastUnits, units),
     units,
   )
-  const settled = known?.category ?? guessCategoryFromName(line.name, categories)
+  const settled = settledCategory(line.name, products, categories)
   const category = settled ?? changes.category ?? ''
   return {
     line,

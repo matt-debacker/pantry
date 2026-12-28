@@ -1,4 +1,5 @@
 import { defaultExpiryDate } from '@shelftotable/core/inventory/dates'
+import { guessCategoryFromName } from '@shelftotable/core/inventory/guessCategory'
 import type { Category, Product, Unit } from '@shelftotable/core/inventory/types'
 import { roundTo3Decimals } from '@shelftotable/core/lib/round'
 import { findProduct } from './useInventory'
@@ -35,6 +36,10 @@ export function listAmount(
   const unit = stockUnit(line.unit ?? DEFAULT_UNIT, units)
   return { quantity: (unit && roundTo3Decimals(line.quantity)) || 1, unit }
 }
+
+/** The category of the product with this name, else one guessed from it; null when neither settles it. */
+export const settledCategory = (name: string, products: Product[], categories: Category[]) =>
+  findProduct(products, name)?.category ?? guessCategoryFromName(name, categories)
 
 /** The expiry date a category's usual shelf life gives; empty when there is no such category. */
 export function suggestedExpiry(category: string, categories: Category[]): string {
