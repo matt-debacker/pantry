@@ -225,9 +225,13 @@ export class SupabaseRecipeStore implements RecipeStore {
   }
 
   async listFeedback() {
+    // "Not tonight" only counts today, so old ones don't crowd marks out of the limit. Two days
+    // back covers today in any time zone.
+    const since = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
     const result = await this.client
       .from('suggestion_feedback')
       .select(FEEDBACK_COLUMNS)
+      .or(`kind.neq.not_tonight,created_at.gte.${since}`)
       .order('created_at', { ascending: false })
       .limit(500)
     // A database without the table yet still loads the recipes.
@@ -256,6 +260,7 @@ export class SupabaseRecipeStore implements RecipeStore {
         .single(),
     )
     if (kind === 'not_tonight') return
+    // The one it replaces goes, context and all: an idea since liked is no case of a bad one.
     // The new one first, so a failure here leaves a mark rather than none; the newest one counts.
     const earlier = this.client
       .from('suggestion_feedback')
