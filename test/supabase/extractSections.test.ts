@@ -104,6 +104,12 @@ describe('ingredient sections from a page', () => {
     expect(recipe).not.toHaveProperty('sections')
   })
 
+  it('keeps a nested list with unclosed items inside its own item', () => {
+    const body = `<div class="mv-create-ingredients"><h4>Curd</h4><ul><li>${lines[0]}<ul><li>caster</ul><li>${lines[1]}</ul><h4>Batter</h4><ul><li>${lines[2]}<li>${lines[3]}</ul></div>`
+    const nested = [`${lines[0]} caster`, ...lines.slice(1)]
+    expect(extractRecipe(page(nested, body))?.sections).toEqual(sections)
+  })
+
   it('reads list items and paragraphs that are never closed', () => {
     const body = `<div class="tasty-recipes-ingredients-body"><p><strong>Curd</strong><ul><li>${lines[0]}<li>${lines[1]}</ul><p><strong>Batter</strong><ul><li>${lines[2]}<li>${lines[3]}</ul></div>`
     expect(extractRecipe(page(lines, body))?.sections).toEqual(sections)

@@ -73,6 +73,7 @@ function closing(html: string, from: number, tag: string): { at: number; end: nu
     const after = { at: match.index, end: match.index + whole.length }
     if (tag === 'p') return name === 'p' && slash ? after : before
     if (tag === 'li' && name === 'li') {
+      // An li inside a nested list doesn't change the depth: only the list does.
       if (depth === 0) return slash ? after : before
     } else if (!slash) depth++
     else if (depth > 0) depth--
