@@ -70,6 +70,9 @@ export interface RecipeStore {
   subscribeShoppingList?(onChange: () => void): () => void
 }
 
+/** The longest name a section of a recipe can have. */
+export const MAX_SECTION_LENGTH = 100
+
 /** Checks an amount and unit pair the way the database does. */
 function checkAmount(name: string, amount: number | null, unit: string | null) {
   if (amount !== null && !(Number.isFinite(amount) && amount > 0)) {
@@ -99,7 +102,20 @@ export function cleanRecipe(input: RecipeInput): RecipeInput {
     const name = item.name.trim()
     if (!name) return []
     checkAmount(name, item.amount, item.unit)
-    return [{ name, amount: item.amount, unit: item.unit, note: item.note?.trim() || null }]
+    const section = item.section?.trim() || null
+    if (section && section.length > MAX_SECTION_LENGTH) {
+      throw new Error(`Keep section names to ${MAX_SECTION_LENGTH} characters`)
+    }
+    return [
+      {
+        name,
+        amount: item.amount,
+        unit: item.unit,
+        note: item.note?.trim() || null,
+        // Left out stays left out: the database then keeps the section the ingredient had.
+        ...(item.section !== undefined && { section }),
+      },
+    ]
   })
   const steps = input.steps.map((step) => step.trim()).filter(Boolean)
   return { title, steps, ingredients }

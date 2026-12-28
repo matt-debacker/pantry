@@ -49,6 +49,20 @@ describe('cleanRecipe', () => {
     })
   })
 
+  it('tells an ingredient in no section from one whose section isn’t given', () => {
+    const egg = { name: 'egg', amount: 1, unit: null, note: null }
+    const sections = [{ section: ' Batter ' }, { section: ' ' }, {}]
+    const { ingredients } = cleanRecipe({
+      ...pancakes,
+      ingredients: sections.map((section) => ({ ...egg, ...section })),
+    })
+    expect(ingredients).toStrictEqual([
+      { ...egg, section: 'Batter' },
+      { ...egg, section: null },
+      egg,
+    ])
+  })
+
   it.each([
     [{ ...pancakes, title: '  ' }, 'Enter a title'],
     [{ ...pancakes, title: 'x'.repeat(201) }, '200 characters'],
@@ -59,6 +73,10 @@ describe('cleanRecipe', () => {
     [
       { ...pancakes, ingredients: [{ name: 'flour', amount: null, unit: 'cups', note: null }] },
       'Enter an amount for flour',
+    ],
+    [
+      { ...pancakes, ingredients: [{ ...pancakes.ingredients[0], section: 'x'.repeat(101) }] },
+      'section names to 100 characters',
     ],
   ])('refuses bad input (%#)', (input, message) => {
     expect(() => cleanRecipe(input)).toThrow(message)

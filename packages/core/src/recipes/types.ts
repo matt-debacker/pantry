@@ -6,6 +6,8 @@ export interface Ingredient {
   /** A unit code from the units table; null for a plain count ("2 eggs") or no amount. */
   unit: string | null
   note: string | null
+  /** The part of the recipe it is for, such as "Curd"; null or left out for none. */
+  section?: string | null
 }
 
 export interface Recipe {
