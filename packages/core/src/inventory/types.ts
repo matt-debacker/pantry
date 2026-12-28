@@ -87,6 +87,20 @@ export interface Batch {
 
 export type BatchInput = Omit<Batch, 'id' | 'createdAt'>
 
+/** One checked line of a receipt, to add to the pantry. Its product is found or created by name. */
+export interface ReceiptItem extends Omit<BatchInput, 'productId'> {
+  name: string
+  category: string
+  /** The receipt lines it was printed as (see receiptKey), to know them again next time. */
+  receiptKeys: string[]
+}
+
+/** The product a receipt line stood for last time. */
+export interface ReceiptMatch {
+  receiptKey: string
+  productId: string
+}
+
 /** A batch with its product attached, as the screens use it. */
 export interface StockedBatch extends Batch {
   product: Product

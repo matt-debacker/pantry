@@ -41,8 +41,11 @@ export function listAmount(
 export const settledCategory = (name: string, products: Product[], categories: Category[]) =>
   findProduct(products, name)?.category ?? guessCategoryFromName(name, categories)
 
-/** The expiry date a category's usual shelf life gives; empty when there is no such category. */
-export function suggestedExpiry(category: string, categories: Category[]): string {
+/**
+ * The expiry date a category's usual shelf life gives, counted from the day it was bought; empty
+ * when there is no such category.
+ */
+export function suggestedExpiry(category: string, categories: Category[], bought?: Date): string {
   const chosen = categories.find((c) => c.code === category)
-  return chosen ? defaultExpiryDate(chosen.shelfLifeDays) : ''
+  return chosen ? defaultExpiryDate(chosen.shelfLifeDays, bought) : ''
 }

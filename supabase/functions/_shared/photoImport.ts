@@ -9,12 +9,14 @@ import { ingredientSchema, MAX_UNITS } from './suggestions.ts'
 /** The app shrinks a photo to well under this. In base64, so about 3 MB of JPEG. */
 export const MAX_PHOTO_CHARS = 4_000_000
 
+/** A JPEG as base64. Every JPEG starts with the same bytes, which read "/9j/". */
+export const jpegSchema = z
+  .string()
+  .max(MAX_PHOTO_CHARS)
+  .regex(/^\/9j\/[A-Za-z0-9+/]+={0,2}$/)
+
 export const photoRequestSchema = z.strictObject({
-  /** A JPEG as base64. Every JPEG starts with the same bytes, which read "/9j/". */
-  photo: z
-    .string()
-    .max(MAX_PHOTO_CHARS)
-    .regex(/^\/9j\/[A-Za-z0-9+/]+={0,2}$/),
+  photo: jpegSchema,
   /** The unit codes a recipe can use. */
   units: z.array(z.string().min(1).max(40)).min(1).max(MAX_UNITS),
 })

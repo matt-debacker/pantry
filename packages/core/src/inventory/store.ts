@@ -1,7 +1,16 @@
 import { LocalStore } from '../lib/localStore'
 import { planConsumption } from './consume'
 import { BUILT_IN_REFERENCE } from './reference'
-import type { Batch, BatchInput, Product, ProductInput, Reference, StockedBatch } from './types'
+import type {
+  Batch,
+  BatchInput,
+  Product,
+  ProductInput,
+  ReceiptItem,
+  ReceiptMatch,
+  Reference,
+  StockedBatch,
+} from './types'
 
 /**
  * Where inventory data is kept. The app uses Supabase when it is configured and
@@ -31,6 +40,13 @@ export interface InventoryStore {
    * the product's other batches soonest-expiring first. All or nothing.
    */
   useSome(batchId: string, amount: number): Promise<void>
+  /** Which products receipt lines stood for before. */
+  listReceiptMatches(): Promise<ReceiptMatch[]>
+  /**
+   * Adds a receipt's items, remembers what its lines stood for, and takes the bought items (ids)
+   * off the shopping list. All or nothing.
+   */
+  addReceipt(items: ReceiptItem[], boughtIds: string[]): Promise<void>
   /** Calls back when another device changes data. Returns an unsubscribe function. */
   subscribe?(onChange: () => void): () => void
 }
@@ -155,6 +171,50 @@ export class LocalInventoryStore extends LocalStore implements InventoryStore {
         if (quantity === undefined) return [batch]
         return quantity === 0 ? [] : [{ ...batch, quantity }]
       }),
+    )
+  }
+
+  async listReceiptMatches() {
+    return this.read<ReceiptMatch>('receiptMatches')
+  }
+
+  async addReceipt(items: ReceiptItem[], boughtIds: string[]) {
+    // Matches the add_receipt database function. Everything is worked out before the first write.
+    const products = await this.listProducts()
+    const matches = new Map(
+      (await this.listReceiptMatches()).map((match) => [match.receiptKey, match]),
+    )
+    const added = items.map((item): Batch => {
+      const { name, category, receiptKeys, ...batch } = item
+      const clean = name.trim()
+      if (!clean) throw new Error('Enter a name')
+      if (!(item.quantity > 0)) throw new Error(`Enter an amount above 0 for ${clean}`)
+      let index = products.findIndex((p) => p.name.trim().toLowerCase() === clean.toLowerCase())
+      if (index === -1) {
+        index = products.length
+        products.push({
+          id: crypto.randomUUID(),
+          householdId: LOCAL_HOUSEHOLD,
+          name: clean,
+          brand: null,
+          category,
+          barcode: null,
+          packageSize: null,
+          packageUnit: null,
+        })
+      }
+      products[index] = { ...products[index], category, lastLocation: batch.location }
+      const productId = products[index].id
+      for (const receiptKey of receiptKeys) matches.set(receiptKey, { receiptKey, productId })
+      return { ...batch, productId, id: crypto.randomUUID(), createdAt: new Date().toISOString() }
+    })
+    this.write('products', products)
+    this.write('batches', [...this.read<Batch>('batches'), ...added])
+    this.write('receiptMatches', [...matches.values()])
+    // The recipe store's data (same storage and prefix).
+    this.write(
+      'shoppingList',
+      this.read<{ id: string }>('shoppingList').filter((item) => !boughtIds.includes(item.id)),
     )
   }
 }

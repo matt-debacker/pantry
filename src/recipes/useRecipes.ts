@@ -123,6 +123,7 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
       rest.retry()
       list.retry()
     },
+    reloadList: list.reload,
     /** `listed` are items that may be on the shopping list as one-offs; they become the recipe's. */
     saveRecipe: async (
       id: string | null,

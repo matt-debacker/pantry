@@ -3,9 +3,11 @@ import type { PhotoFailure, PhotoImportResult } from '@shelftotable/core/recipes
 import type { RecipeInput } from '@shelftotable/core/recipes/types'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { Icon } from '../ui/icons'
+import { PhotoInputs } from '../ui/PhotoInputs'
 import { CookbookPage } from './CookbookPage'
 import { shrinkPhoto } from './shrinkPhoto'
 import type { RecipeIdeas } from './useRecipeIdeas'
+import { useSettingRead } from './useSettingRead'
 
 type Failure = PhotoFailure | 'not_a_photo'
 
@@ -40,7 +42,7 @@ interface Props {
 export function ImportPhotoForm(props: Props) {
   const { ideas, importPhoto } = props
   const { on, loadSetting } = ideas
-  const [settingRead, setSettingRead] = useState(on !== null)
+  const settingRead = useSettingRead(ideas)
   // The photo being read, or the one that couldn't be.
   const [photo, setPhoto] = useState<string | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
@@ -55,7 +57,6 @@ export function ImportPhotoForm(props: Props) {
     },
     [],
   )
-  useEffect(() => void loadSetting().then(() => setSettingRead(true)), [loadSetting])
 
   async function read(picked: string) {
     if (!importPhoto) return
@@ -73,11 +74,7 @@ export function ImportPhotoForm(props: Props) {
     setFailure(result.error)
   }
 
-  async function pick(input: HTMLInputElement) {
-    const file = input.files?.[0]
-    // So that picking the same photo again counts as a change.
-    input.value = ''
-    if (!file) return
+  async function pick([file]: File[]) {
     const mine = ++attempt.current
     const shrunk = await shrinkPhoto(file).catch(() => null)
     if (mine !== attempt.current) return
@@ -198,23 +195,7 @@ export function ImportPhotoForm(props: Props) {
           {failure && addByHand}
           {cancel}
         </div>
-        <input
-          ref={camera}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          aria-label="Photo from the camera"
-          hidden
-          onChange={(event) => void pick(event.target)}
-        />
-        <input
-          ref={library}
-          type="file"
-          accept="image/*"
-          aria-label="Photo from the library"
-          hidden
-          onChange={(event) => void pick(event.target)}
-        />
+        <PhotoInputs camera={camera} library={library} onPick={(files) => void pick(files)} />
       </>
     )
   }
