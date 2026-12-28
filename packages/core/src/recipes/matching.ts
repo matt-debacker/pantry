@@ -10,6 +10,7 @@ import {
   isWater,
   missingItems,
   similarBatches,
+  wholeIngredient,
   words,
   type IngredientStock,
   type StockStatus,
@@ -231,6 +232,14 @@ export function planCook(
       skipped,
     }
   })
+}
+
+/** Every line of a recipe for one ingredient, which can be in several sections, for the shopping list. */
+export function allOfIngredient(recipe: Recipe, name: string): ShoppingItemInput[] {
+  const key = ingredientKey(name)
+  return recipe.ingredients
+    .filter((ingredient) => ingredientKey(ingredient.name) === key)
+    .map((ingredient) => wholeIngredient(recipe, ingredient))
 }
 
 /** The cook_recipe uses for the lines to keep: matched, not skipped. */

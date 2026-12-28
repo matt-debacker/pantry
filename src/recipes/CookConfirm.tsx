@@ -14,7 +14,8 @@ import { errorText } from '../lib/errorText'
 import { Icon } from '../ui/icons'
 import { useOneAtATime } from '../ui/useOneAtATime'
 import {
-  fromItem,
+  forAndFrom,
+  forSection,
   ingredientText,
   missingReason,
   pickReason,
@@ -164,6 +165,12 @@ export function CookConfirm({
       }
     })
 
+  /** An ingredient's name for screen readers, with its section when the recipe has it more than once. */
+  function labelName(line: PlanLine) {
+    const { name, section } = line.ingredient
+    return forSection(line, lines) ? `${name}, ${section}` : name
+  }
+
   /** The item picker, with an amount field when the recipe's own amount can't be used. */
   function fields(i: number) {
     const line = lines[i]
@@ -188,7 +195,7 @@ export function CookConfirm({
           Take off
           <select
             value={picked}
-            aria-label={`Item to take off for ${line.ingredient.name}`}
+            aria-label={`Item to take off for ${labelName(line)}`}
             onChange={(e) =>
               change(
                 i,
@@ -210,7 +217,7 @@ export function CookConfirm({
         {asksAmount && (
           <AmountField
             key={line.productId}
-            name={line.ingredient.name}
+            name={labelName(line)}
             unit={unitLabel(overrideUnit(line), units)}
             initial={override?.amount}
             onChange={(amount) =>
@@ -237,16 +244,20 @@ export function CookConfirm({
   /** A row's second line, only when it says something the first doesn't. */
   function rowDetail(i: number) {
     const line = lines[i]
-    if (line.skipped) return ''
-    if (line.staple) return 'Always in stock'
-    if (line.productId === null) return ''
-    const from = fromItem(line, products.get(line.productId))
-    const notes =
-      line.amount === null
-        ? [missingReason(line, overrideUnit(line), units)]
-        : takesOffNotes(line, changes[i]?.override !== undefined, units)
-    if (from === null) return notes.join(' ')
-    return notes.length > 0 ? `${from}. ${notes.join(' ')}` : from
+    const item = line.skipped || line.productId === null ? undefined : products.get(line.productId)
+    const notes = rowNotes(i).join(' ')
+    return [forAndFrom(line, lines, item), notes].filter(Boolean).join('. ')
+  }
+
+  /** What to know about what a row takes off; often nothing. */
+  function rowNotes(i: number) {
+    const line = lines[i]
+    if (line.skipped) return []
+    if (line.staple) return ['Always in stock']
+    if (line.productId === null) return []
+    return line.amount === null
+      ? [missingReason(line, overrideUnit(line), units)]
+      : takesOffNotes(line, changes[i]?.override !== undefined, units)
   }
 
   return (
@@ -275,6 +286,9 @@ export function CookConfirm({
                   </span>
                   <div>
                     <strong>{ingredientText(lines[i].ingredient, units)}</strong>
+                    {forSection(lines[i], lines) && (
+                      <div className="cook-card-section">{forSection(lines[i], lines)}</div>
+                    )}
                     <div role="status">{cardStatus(i)}</div>
                   </div>
                 </div>

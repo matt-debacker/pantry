@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useId, useMemo, useState } from 'react'
 import { describeExpiry } from '@shelftotable/core/inventory/dates'
 import { formatAmount } from '@shelftotable/core/inventory/reference'
 import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
@@ -9,10 +9,10 @@ import { CookConfirm } from './CookConfirm'
 import { CookForm } from './CookForm'
 import { cookSummary, formatDate } from '@shelftotable/core/recipes/format'
 import { stockSummary, tintFor } from '@shelftotable/core/recipes/look'
-import { checkRecipe } from '@shelftotable/core/recipes/matching'
+import { allOfIngredient, checkRecipe } from '@shelftotable/core/recipes/matching'
+import { bySection } from '@shelftotable/core/recipes/sections'
 import {
   missingItems,
-  wholeIngredient,
   type IngredientStock,
   type StockStatus,
 } from '@shelftotable/core/recipes/stock'
@@ -102,6 +102,7 @@ export function RecipeView(props: Props) {
   const summary = loading ? null : stockSummary(stock)
 
   const { busy, run } = useOneAtATime()
+  const sectionId = useId()
 
   // Read from the list itself, so it still holds after leaving the recipe and coming back.
   const isListed = (items: ShoppingItemInput[]) =>
@@ -162,29 +163,44 @@ export function RecipeView(props: Props) {
       {recipe.ingredients.length === 0 ? (
         <p className="empty">No ingredients listed.</p>
       ) : (
-        <ul className="ingredient-stock">
-          {stock.map((s, index) => (
-            <li key={index} className={loading ? 'stock-loading' : `stock-${s.status}`}>
-              {!loading && (
-                <span className="stock-icon">
-                  <Icon name={STATUS_ICONS[s.status]} size={16} />
-                </span>
-              )}
-              <span className="ingredient-text">{ingredientText(s.ingredient, units)}</span>
-              <span className="stock-status" title={s.matches.join(', ')}>
-                {loading ? '…' : statusText(s)}
-              </span>
-              {!loading && s.status === 'similar' && (
-                <AddAnyway
-                  name={s.ingredient.name}
-                  listed={isListed([wholeIngredient(recipe, s.ingredient)])}
-                  busy={busy}
-                  onAdd={() => void addItems([wholeIngredient(recipe, s.ingredient)])}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
+        bySection(stock, (s) => s.ingredient.section).map(({ section, items }, group) => (
+          <Fragment key={group}>
+            {section && (
+              <h4 className="ingredient-section" id={`${sectionId}-${group}`}>
+                {section}
+              </h4>
+            )}
+            <ul
+              className={
+                !section && group > 0 ? 'ingredient-stock after-section' : 'ingredient-stock'
+              }
+              aria-labelledby={section ? `${sectionId}-${group}` : undefined}
+              aria-label={!section && group > 0 ? 'Not in a section' : undefined}
+            >
+              {items.map((s, index) => (
+                <li key={index} className={loading ? 'stock-loading' : `stock-${s.status}`}>
+                  {!loading && (
+                    <span className="stock-icon">
+                      <Icon name={STATUS_ICONS[s.status]} size={16} />
+                    </span>
+                  )}
+                  <span className="ingredient-text">{ingredientText(s.ingredient, units)}</span>
+                  <span className="stock-status" title={s.matches.join(', ')}>
+                    {loading ? '…' : statusText(s)}
+                  </span>
+                  {!loading && s.status === 'similar' && (
+                    <AddAnyway
+                      name={s.ingredient.name}
+                      listed={isListed(allOfIngredient(recipe, s.ingredient.name))}
+                      busy={busy}
+                      onAdd={() => void addItems(allOfIngredient(recipe, s.ingredient.name))}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Fragment>
+        ))
       )}
       <div className="actions recipe-actions">
         <button

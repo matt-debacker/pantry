@@ -104,9 +104,14 @@ export function planStock(
     lines,
     usesUp: expiringUsed(lines, cookable, units, today),
     toBuy: plannedPurchases(recipe, lines),
-    mayWork: lines.flatMap(({ similar, ingredient }) =>
-      similar ? [`${similar} may work for ${ingredient.name}`] : [],
-    ),
+    // Once each, also for an ingredient that is in two sections.
+    mayWork: [
+      ...new Set(
+        lines.flatMap(({ similar, ingredient }) =>
+          similar ? [`${similar} may work for ${ingredient.name}`] : [],
+        ),
+      ),
+    ],
   }
 }
 

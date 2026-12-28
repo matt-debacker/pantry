@@ -14,6 +14,21 @@ export function ingredientText({ name, amount, unit }: Ingredient, units: Unit[]
   return amount === null ? name : `${amountText(amount, unit ?? 'count', units)} ${name}`
 }
 
+/**
+ * "For curd", to tell apart the lines of an ingredient that the recipe lists more than once. Null
+ * for the others, and for a line in no section.
+ */
+export function forSection(line: PlanLine, lines: PlanLine[]): string | null {
+  const { section } = line.ingredient
+  if (!section || lines.filter((other) => other.key === line.key).length < 2) return null
+  if (/^for\s/i.test(section)) return section
+  // Mid-sentence, so "Salted Rim" loses its capitals, but "BBQ sauce" keeps them.
+  const name = section.replace(/\p{L}+/gu, (word) =>
+    word.slice(1) === word.slice(1).toLowerCase() ? word.toLowerCase() : word,
+  )
+  return `For ${name}`
+}
+
 /** What comes off for a line, such as "250 ml" (never more than there is), or null for nothing. */
 export function takesOff(line: PlanLine, units: Unit[]): string | null {
   if (line.amount === null || line.unit === null) return null
@@ -57,7 +72,17 @@ export function takesOffNotes(line: PlanLine, entered: boolean, units: Unit[]): 
   return notes
 }
 
-/** "From Onions", when the item is named differently from the ingredient. */
-export function fromItem(line: PlanLine, itemName: string | undefined): string | null {
-  return itemName && ingredientKey(itemName) !== line.key ? `From ${itemName}` : null
+/**
+ * Which part of the recipe a line is for, and the item it takes from when that is named differently:
+ * "For curd, from Unsalted butter". Null when there is nothing to tell.
+ */
+export function forAndFrom(
+  line: PlanLine,
+  lines: PlanLine[],
+  itemName: string | undefined,
+): string | null {
+  const section = forSection(line, lines)
+  const item = itemName && ingredientKey(itemName) !== line.key ? itemName : null
+  if (!item) return section
+  return section ? `${section}, from ${item}` : `From ${item}`
 }
