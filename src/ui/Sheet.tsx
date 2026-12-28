@@ -31,6 +31,15 @@ function tabStops(panel: HTMLElement): HTMLElement[] {
   })
 }
 
+/**
+ * Where focus starts: the first control, unless that is a date field. iOS opens a date field's
+ * calendar as soon as it has focus, which would cover the sheet, so the panel takes focus instead.
+ */
+function firstFocus(panel: HTMLElement): HTMLElement {
+  const first = tabStops(panel)[0]
+  return !first || first.matches('input[type="date"]') ? panel : first
+}
+
 /** Each open sheet's panel and the element its focus goes back to. */
 const openers = new WeakMap<Element, HTMLElement>()
 
@@ -83,7 +92,7 @@ export function Sheet({
     const panel = sheet.current
     if (!panel) return
     if (opener) openers.set(panel, opener)
-    if (!panel.contains(document.activeElement)) (tabStops(panel)[0] ?? panel).focus()
+    if (!panel.contains(document.activeElement)) firstFocus(panel).focus()
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
