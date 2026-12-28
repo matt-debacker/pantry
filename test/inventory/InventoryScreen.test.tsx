@@ -684,6 +684,7 @@ describe('InventoryScreen', () => {
     await user.click(within(batch).getByRole('button', { name: 'Edit' }))
 
     const form = screen.getByRole('form', { name: 'Edit Milk' })
+    expect(within(form).queryByText(/Adds a batch/)).not.toBeInTheDocument()
     await user.clear(within(form).getByLabelText('Name'))
     await user.type(within(form).getByLabelText('Name'), 'Oat milk')
     await user.click(within(form).getByRole('radio', { name: 'Pantry' }))
@@ -745,6 +746,7 @@ describe('InventoryScreen', () => {
     it("moves the stock when it's another item's name", async () => {
       const { store, user } = await setup([rice, milk])
       const form = await editName(user, 'Rice, 2 kg', 'milk')
+      expect(form.queryByText(/Adds a batch/)).not.toBeInTheDocument()
       expect(form.queryByText(/Saving renames/)).not.toBeInTheDocument()
       await user.click(form.getByRole('button', { name: 'Save changes' }))
       await screen.findAllByText('2 batches')
