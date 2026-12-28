@@ -59,13 +59,13 @@ describe('SupabaseRecipeStore', () => {
     const saved = await store.saveRecipe(null, {
       title: ' Pancakes ',
       steps: ['Mix', ''],
-      ingredients: [{ name: 'flour', amount: 2, unit: 'cups', note: null }],
+      ingredients: [{ name: 'flour', amount: 2, unit: 'cups', note: null, section: ' Batter ' }],
     })
     expect(rpc).toHaveBeenCalledWith('save_recipe', {
       recipe_id: null,
       title: 'Pancakes',
       steps: ['Mix'],
-      ingredients: [{ name: 'flour', amount: 2, unit: 'cups', note: null }],
+      ingredients: [{ name: 'flour', amount: 2, unit: 'cups', note: null, section: 'Batter' }],
     })
     expect(read.eq).toHaveBeenCalledWith('id', 'r1')
     expect(saved.id).toBe('r1')

@@ -211,11 +211,15 @@ describe('salt and pepper on one line', () => {
       unit: null,
       note: null,
     })
-    const saved = [plain('large eggs', 2), plain('Salt and black pepper'), plain('chopped basil')]
+    const saved = [
+      plain('large eggs', 2),
+      { ...plain('Salt and black pepper'), section: 'Rub' },
+      plain('chopped basil'),
+    ]
     expect(splitCombined(saved, BUILT_IN_UNITS)).toEqual([
       plain('large eggs', 2),
-      plain('Salt'),
-      plain('black pepper'),
+      { ...plain('Salt'), section: 'Rub' },
+      { ...plain('black pepper'), section: 'Rub' },
       plain('chopped basil'),
     ])
   })

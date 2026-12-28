@@ -21,11 +21,20 @@ export const photoRequestSchema = z.strictObject({
 
 export type PhotoRequest = z.infer<typeof photoRequestSchema>
 
+/** An ingredient, and the heading it is under. A function from before sections leaves that out. */
+const photoIngredientSchema = ingredientSchema.extend({
+  section: z
+    .string()
+    .max(100)
+    .nullish()
+    .describe('The heading it is listed under, such as "Batter". Null when it is under none'),
+})
+
 export const photoReplySchema = z.object({
   recipe: z
     .object({
       title: z.string().min(1).max(200),
-      ingredients: z.array(ingredientSchema).min(1).max(80),
+      ingredients: z.array(photoIngredientSchema).min(1).max(80),
       steps: z
         .array(z.string().min(1).max(3000))
         .max(60)

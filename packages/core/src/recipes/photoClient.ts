@@ -48,7 +48,10 @@ export async function importRecipeFromPhoto(
         // The form has one step per line, so a line break inside a step would split it.
         steps: recipe.steps.map((step) => step.replace(/\s+/g, ' ').trim()),
         ingredients: splitCombined(
-          recipe.ingredients.map((ingredient) => tidyIngredient(ingredient, units)),
+          recipe.ingredients.map((ingredient) => ({
+            ...tidyIngredient(ingredient, units),
+            section: ingredient.section?.trim() || null,
+          })),
           units,
         ),
         photo,
