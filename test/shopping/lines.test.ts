@@ -104,6 +104,12 @@ describe('notYetListed', () => {
     ])
   })
 
+  it('keeps both lines of an ingredient that a recipe uses in two sections', () => {
+    const sugar = { name: 'sugar', amount: 150, unit: 'g', recipeId: 'r1' }
+    const both = [sugar, { ...sugar, amount: 200 }]
+    expect(notYetListed(both, [])).toEqual(both)
+  })
+
   it('words how many were added', () => {
     expect(addedText(1)).toBe('Added 1 item to the shopping list.')
     expect(addedText(3)).toBe('Added 3 items to the shopping list.')
