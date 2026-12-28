@@ -67,7 +67,7 @@ References: [Passwordless email sign-in](https://supabase.com/docs/guides/auth/p
 
 ## 6. Edge Functions
 
-Recipe import from a link runs in the `import-recipe` Edge Function (`supabase/functions/import-recipe/`), because the browser can't fetch other sites' pages. It needs no secrets: `SUPABASE_URL` and `SUPABASE_ANON_KEY` are provided by Supabase.
+Recipe import from a link runs in the `import-recipe` Edge Function (`supabase/functions/import-recipe/`), because the browser can't fetch other sites' pages. It needs no secrets: `SUPABASE_URL` and `SUPABASE_ANON_KEY` are provided by Supabase. It reads ingredient sections from pages built with WP Recipe Maker, Tasty Recipes, Mediavine Create or Dotdash Meredith's markup (Allrecipes, Serious Eats), and from heading lines such as "For the curd:".
 
 This function shares files with others through `_shared/`, so deploy it with the CLI. In Terminal, in the repo folder, run `npx supabase@latest login`, then `npx supabase@latest functions deploy import-recipe --use-api --remote=<project-ref>`. Redeploy after any change to its files or `_shared/http.ts`.
 

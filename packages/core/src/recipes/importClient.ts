@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Unit } from '../inventory/types'
 import { functionErrorCode } from '../lib/functionError'
 import { parseIngredientLines } from './parseIngredient'
+import { MAX_SECTION_LENGTH } from './store'
 import type { RecipeInput } from './types'
 
 /**
@@ -25,6 +26,8 @@ const KNOWN_FAILURES: ImportFailure[] = [
 interface FunctionRecipe {
   title: string
   ingredients: string[]
+  /** The section of each ingredient, in the same order. A function from before sections has none. */
+  sections?: unknown
   steps: string[]
   sourceUrl: string
 }
@@ -40,6 +43,11 @@ function isWellFormed(recipe: Partial<FunctionRecipe> | undefined): recipe is Fu
     isTextList(recipe.ingredients) &&
     isTextList(recipe.steps)
   )
+}
+
+const sectionAt = (sections: unknown, i: number): string | null => {
+  const section: unknown = Array.isArray(sections) ? sections[i] : null
+  return typeof section === 'string' ? section.trim().slice(0, MAX_SECTION_LENGTH) || null : null
 }
 
 /** The failure code in an Edge Function error response, or "failed". */
@@ -69,9 +77,14 @@ export async function importRecipeFromLink(
     recipe: {
       title: recipe.title,
       steps: recipe.steps,
-      ingredients: recipe.ingredients
-        .filter((line) => line.trim())
-        .flatMap((line) => parseIngredientLines(line, units)),
+      ingredients: recipe.ingredients.flatMap((line, i) => {
+        if (!line.trim()) return []
+        const section = sectionAt(recipe.sections, i)
+        return parseIngredientLines(line, units).map((ingredient) => ({
+          ...ingredient,
+          ...(section && { section }),
+        }))
+      }),
       sourceUrl: recipe.sourceUrl,
     },
   }
