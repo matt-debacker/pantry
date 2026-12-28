@@ -198,6 +198,11 @@ textarea {
   font-size: var(--text-body);
 }
 
+/* iOS ignores min-height on its own dropdowns, so set the height to match the other inputs. */
+select {
+  height: 48px;
+}
+
 /* iOS sizes its own date control past the field's width, so draw it like the other inputs. */
 input[type='date'] {
   min-width: 0;
