@@ -14,10 +14,18 @@ interface Props {
   sections: SectionDraft[]
   units: Unit[]
   onChange: (change: (sections: SectionDraft[]) => SectionDraft[]) => void
+  onAddSection: () => void
+  onEditSection: (key: number) => void
 }
 
 /** The recipe form's ingredients, under their sections once it has any. */
-export function IngredientFields({ sections, units, onChange }: Props) {
+export function IngredientFields({
+  sections,
+  units,
+  onChange,
+  onAddSection,
+  onEditSection,
+}: Props) {
   const sectioned = sections.some((section) => section.name !== null)
   // Numbered through the whole list, as the form's messages count them.
   const numbers = new Map(
@@ -56,6 +64,14 @@ export function IngredientFields({ sections, units, onChange }: Props) {
             ) : (
               <div className="group-head">
                 <h3>{section.name}</h3>
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={`Edit section ${section.name}`}
+                  onClick={() => onEditSection(section.key)}
+                >
+                  Edit
+                </button>
               </div>
             )}
             {rows}
@@ -63,7 +79,12 @@ export function IngredientFields({ sections, units, onChange }: Props) {
           </div>
         )
       })}
-      {!sectioned && addIngredient(sections[0].key)}
+      <div className={sectioned ? 'ingredient-actions sectioned' : 'ingredient-actions'}>
+        {!sectioned && addIngredient(sections[0].key)}
+        <button key="section" type="button" onClick={onAddSection}>
+          Add section
+        </button>
+      </div>
     </fieldset>
   )
 }
