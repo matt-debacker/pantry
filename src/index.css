@@ -66,6 +66,9 @@
   --shadow-raised: 0 6px 20px rgb(31 42 34 / 10%);
   --shadow-bar: 0 -2px 12px rgb(31 42 34 / 8%);
 
+  /* What covers the bottom of a sheet: the home indicator, or a hardware keyboard's toolbar. */
+  --sheet-bottom: max(env(safe-area-inset-bottom), var(--keyboard-toolbar, 0px));
+
   /* Space kept free under the content for the bottom tab bar. */
   --tab-bar-space: 104px;
 
@@ -2209,7 +2212,7 @@ h3 + .ingredient-section {
 .sheet {
   width: 100%;
   max-width: 40rem;
-  padding: 10px var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));
+  padding: 10px var(--space-5) calc(var(--space-5) + var(--sheet-bottom));
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--surface);
   box-shadow: var(--shadow-bar);
@@ -2571,14 +2574,14 @@ button.quiet.danger-text {
 .form-sheet {
   padding-bottom: 0;
   /* Keeps a field that is scrolled into view from ending up behind them. */
-  scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  scroll-padding-bottom: calc(6rem + var(--sheet-bottom));
 }
 
 .sheet-footer {
   position: sticky;
   bottom: 0;
   margin: 0 calc(-1 * var(--space-5));
-  padding: var(--space-3) var(--space-5) calc(var(--space-3) + env(safe-area-inset-bottom));
+  padding: var(--space-3) var(--space-5) calc(var(--space-3) + var(--sheet-bottom));
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
@@ -2609,6 +2612,14 @@ button.quiet.danger-text {
 /* The keyboard covers the home indicator, so no room is left for it. */
 .above-keyboard .sheet-footer {
   padding-bottom: var(--space-3);
+}
+
+/*
+ * The scanner fills the screen, so the page mustn't show between it and the keyboard, where iOS
+ * floats the keyboard's toolbar.
+ */
+.sheet-backdrop.above-keyboard:has(> .scanner-sheet) {
+  background: var(--ink);
 }
 
 /*
