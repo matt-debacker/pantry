@@ -18,10 +18,16 @@ describe('importRecipeFromPhoto', () => {
         recipe: {
           title: 'Pancakes',
           ingredients: [
-            { name: 'flour', amount: 190, unit: 'g', note: 'sifted' },
+            { name: 'flour', amount: 190, unit: 'g', note: 'sifted', section: ' Batter ' },
             { name: 'eggs', amount: 2, unit: null, note: 'large' },
             { name: 'saffron', amount: 1, unit: 'smidgen', note: null },
-            { name: 'salt and pepper', amount: null, unit: null, note: null },
+            {
+              name: 'salt and pepper',
+              amount: null,
+              unit: null,
+              note: null,
+              section: `Topping${'!'.repeat(200)}`,
+            },
           ],
           steps: ['Stir\nwell.', 'Fry.'],
         },
@@ -36,11 +42,24 @@ describe('importRecipeFromPhoto', () => {
         title: 'Pancakes',
         steps: ['Stir well.', 'Fry.'],
         ingredients: [
-          { name: 'flour', amount: 190, unit: 'g', note: 'sifted' },
-          { name: 'eggs', amount: 2, unit: null, note: 'large' },
-          { name: 'saffron', amount: null, unit: null, note: '1 smidgen' },
-          { name: 'salt', amount: null, unit: null, note: null },
-          { name: 'pepper', amount: null, unit: null, note: null },
+          { name: 'flour', amount: 190, unit: 'g', note: 'sifted', section: 'Batter' },
+          // A function from before sections leaves them out.
+          { name: 'eggs', amount: 2, unit: null, note: 'large', section: null },
+          { name: 'saffron', amount: null, unit: null, note: '1 smidgen', section: null },
+          {
+            name: 'salt',
+            amount: null,
+            unit: null,
+            note: null,
+            section: `Topping${'!'.repeat(93)}`,
+          },
+          {
+            name: 'pepper',
+            amount: null,
+            unit: null,
+            note: null,
+            section: `Topping${'!'.repeat(93)}`,
+          },
         ],
         photo: PHOTO,
       },

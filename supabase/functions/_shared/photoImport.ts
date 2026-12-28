@@ -21,11 +21,22 @@ export const photoRequestSchema = z.strictObject({
 
 export type PhotoRequest = z.infer<typeof photoRequestSchema>
 
+/**
+ * An ingredient, and the heading it is under. A function from before sections leaves that out. It has
+ * no limit here, as refusing a long one would lose the whole recipe: the app shortens it.
+ */
+const photoIngredientSchema = ingredientSchema.extend({
+  section: z
+    .string()
+    .nullish()
+    .describe('The heading it is listed under, such as "Batter". Null when it is under none'),
+})
+
 export const photoReplySchema = z.object({
   recipe: z
     .object({
       title: z.string().min(1).max(200),
-      ingredients: z.array(ingredientSchema).min(1).max(80),
+      ingredients: z.array(photoIngredientSchema).min(1).max(80),
       steps: z
         .array(z.string().min(1).max(3000))
         .max(60)

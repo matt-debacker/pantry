@@ -293,8 +293,12 @@ export function parseIngredientLines(line: string, units: Unit[]): Ingredient[] 
 export function splitCombined(ingredients: Ingredient[], units: Unit[]): Ingredient[] {
   return ingredients.flatMap((ingredient) => {
     if (ingredient.amount !== null) return [ingredient]
-    const { name, note } = ingredient
+    const { name, note, section } = ingredient
     const parts = saltAndPepper(note ? `${name}, ${note}` : name)
-    return parts ? parts.map((part) => parseIngredientLine(part, units)) : [ingredient]
+    if (!parts) return [ingredient]
+    return parts.map((part) => ({
+      ...parseIngredientLine(part, units),
+      ...(section !== undefined && { section }),
+    }))
   })
 }
