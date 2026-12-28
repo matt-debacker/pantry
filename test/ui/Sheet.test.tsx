@@ -251,6 +251,16 @@ describe('Sheet with the keyboard open', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
   })
 
+  it('follows the visible part when the page behind was scrolled with the keyboard open', () => {
+    const change = fakeViewport()
+    const backdrop = renderSheet()
+
+    change({ height: 460, offsetTop: 340 })
+    expect(backdrop.style.getPropertyValue('--visible-top')).toBe('340px')
+    expect(backdrop.style.getPropertyValue('--keyboard-height')).toBe('340px')
+    expect(backdrop.style.getPropertyValue('--covered-height')).toBe('0px')
+  })
+
   it('stays put for a browser toolbar or a pinch zoom', () => {
     const change = fakeViewport()
     const backdrop = renderSheet()

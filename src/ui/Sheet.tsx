@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react'
 import { platform } from '../platform'
-import { useCoveredHeight, useHeightAboveKeyboard } from './useCoveredHeight'
+import { useCoveredHeight, useHeightAboveKeyboard, useVisibleTop } from './useCoveredHeight'
 
 const FOCUSABLE =
   'button, input:not([type="hidden"]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])'
@@ -126,6 +126,7 @@ export function Sheet({
 
   const covered = useCoveredHeight()
   const visible = useHeightAboveKeyboard()
+  const visibleTop = useVisibleTop()
   const [arrived, setArrived] = useState(false)
   const [keyboardUsed, setKeyboardUsed] = useState<false | 'arriving' | 'arrived'>(false)
   // The keyboard can cover the field being typed in, or the next one its arrows go to.
@@ -151,10 +152,10 @@ export function Sheet({
     if (keyboardUsed !== 'arrived' || !panel) return
     const full = panel.offsetHeight
     panel.style.height = 'auto'
-    panel.style.setProperty('--covered-height', '0px')
+    panel.style.setProperty('--keyboard-height', '0px')
     const before = panel.offsetHeight
     panel.style.height = ''
-    panel.style.removeProperty('--covered-height')
+    panel.style.removeProperty('--keyboard-height')
     panel.style.setProperty('--rise', `${Math.max(0, full - before)}px`)
   }, [keyboardUsed])
 
@@ -176,6 +177,8 @@ export function Sheet({
           ? ({
               '--covered-height': `${covered}px`,
               '--visible-height': `${visible}px`,
+              '--visible-top': `${visibleTop}px`,
+              '--keyboard-height': `${covered + visibleTop}px`,
             } as CSSProperties)
           : undefined
       }

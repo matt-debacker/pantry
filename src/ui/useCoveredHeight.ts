@@ -36,6 +36,18 @@ function visibleHeightAboveKeyboard() {
   return hidden > SMALLEST_KEYBOARD ? Math.round(viewport.height) : 0
 }
 
+function visibleTop() {
+  return Math.round(window.visualViewport?.offsetTop ?? 0)
+}
+
+/**
+ * How far down the page's fixed layer the visible part starts. An iPhone moves it when the page is
+ * scrolled with the keyboard open, so anything fixed to the top can end up out of sight.
+ */
+export function useVisibleTop(): number {
+  return useSyncExternalStore(subscribe, visibleTop)
+}
+
 /** The height left to see while the on-screen keyboard is open, or 0 while it is closed. */
 export function useHeightAboveKeyboard(): number {
   return useSyncExternalStore(subscribe, visibleHeightAboveKeyboard)

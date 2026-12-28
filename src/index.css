@@ -2248,6 +2248,8 @@ button.quiet.danger-text {
 .above-keyboard > .sheet:not(.form-sheet) {
   max-height: calc(var(--visible-height) - var(--space-6) - env(safe-area-inset-top));
   overflow-y: auto;
+  /* Brings the buttons under a field into view with it. */
+  scroll-padding-bottom: 6rem;
 }
 
 /* The keyboard covers the home indicator, so no room is left for it. */
@@ -2260,6 +2262,9 @@ button.quiet.danger-text {
  * behind the keyboard, so its top never moves. Only its buttons slide up and down with the keyboard.
  */
 .sheet-backdrop.above-keyboard:has(> .form-sheet) {
+  /* The page behind may have been scrolled with the keyboard open. */
+  top: var(--visible-top);
+  bottom: calc(-1 * var(--visible-top));
   padding-bottom: 0;
 }
 
@@ -2282,7 +2287,7 @@ button.quiet.danger-text {
 }
 
 .keyboard-used.above-keyboard > .form-sheet::after {
-  height: var(--covered-height);
+  height: var(--keyboard-height);
   transition: none;
 }
 
@@ -2293,23 +2298,26 @@ button.quiet.danger-text {
 .keyboard-used > .form-sheet .sheet-footer {
   /* Hides the fields that the buttons slide over before the keyboard does. */
   box-shadow:
-    0 4rem 0 var(--surface),
-    0 8rem 0 var(--surface),
+    0 3rem 0 var(--surface),
+    0 6rem 0 var(--surface),
+    0 9rem 0 var(--surface),
     0 12rem 0 var(--surface);
-  transition: bottom var(--keyboard-slide);
+  transition:
+    bottom var(--keyboard-slide),
+    padding-bottom var(--keyboard-slide);
 }
 
 .keyboard-used.above-keyboard > .form-sheet {
-  scroll-padding-bottom: calc(var(--covered-height) + 6rem);
+  scroll-padding-bottom: calc(var(--keyboard-height) + 6rem);
 }
 
 /* An error makes the pinned part taller. */
 .keyboard-used.above-keyboard > .form-sheet:has(.sheet-footer .error) {
-  scroll-padding-bottom: calc(var(--covered-height) + 11rem);
+  scroll-padding-bottom: calc(var(--keyboard-height) + 11rem);
 }
 
 .keyboard-used.above-keyboard > .form-sheet .sheet-footer {
-  bottom: var(--covered-height);
+  bottom: var(--keyboard-height);
 }
 
 @media (prefers-reduced-motion: reduce) {
