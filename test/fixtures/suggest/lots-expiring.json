@@ -1,0 +1,15 @@
+{
+  "about": "Much of the food expires soon. Good ideas use a lot of it.",
+  "pantry": [
+    { "name": "Spinach", "qty": 200, "unit": "g", "expiresIn": 1, "category": "produce" },
+    { "name": "Mushrooms", "qty": 250, "unit": "g", "expiresIn": 0, "category": "produce" },
+    { "name": "Greek yogurt", "qty": 500, "unit": "g", "expiresIn": -1, "category": "dairy" },
+    { "name": "Tomatoes", "qty": 6, "unit": "count", "expiresIn": 2, "category": "produce" },
+    { "name": "Chicken thighs", "qty": 600, "unit": "g", "expiresIn": 1, "category": "meat_fish" },
+    { "name": "Heavy cream", "qty": 250, "unit": "ml", "expiresIn": 3, "category": "dairy" },
+    { "name": "Zucchini", "qty": 2, "unit": "count", "expiresIn": 2, "category": "produce" },
+    { "name": "Rice", "qty": 1, "unit": "kg" },
+    { "name": "Eggs", "qty": 8, "unit": "count", "expiresIn": 10, "category": "dairy" },
+    { "name": "Garlic", "qty": 1, "unit": "heads", "expiresIn": 14 }
+  ]
+}

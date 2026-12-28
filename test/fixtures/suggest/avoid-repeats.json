@@ -1,0 +1,13 @@
+{
+  "about": "A pasta-heavy pantry after two ideas were already shown. New dishes, please.",
+  "avoid": ["Zucchini Ricotta Penne", "Spaghetti Pomodoro"],
+  "pantry": [
+    { "name": "Spaghetti", "qty": 500, "unit": "g" },
+    { "name": "Penne", "qty": 500, "unit": "g" },
+    { "name": "Canned tomatoes", "qty": 3, "unit": "cans" },
+    { "name": "Zucchini", "qty": 3, "unit": "count", "expiresIn": 1, "category": "produce" },
+    { "name": "Parmesan", "qty": 150, "unit": "g", "expiresIn": 20, "category": "dairy" },
+    { "name": "Ricotta", "qty": 250, "unit": "g", "expiresIn": 1, "category": "dairy" },
+    { "name": "Eggs", "qty": 6, "unit": "count", "expiresIn": 8, "category": "dairy" }
+  ]
+}

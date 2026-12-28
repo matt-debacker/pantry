@@ -1,0 +1,26 @@
+{
+  "about": "Nut-free with nuts and peanut butter in stock, some expiring.",
+  "styles": ["nut-free"],
+  "banned": [
+    "peanut",
+    "almond",
+    "walnut",
+    "cashew",
+    "pecan",
+    "hazelnut",
+    "pistachio",
+    "nut",
+    "nuts",
+    "pesto",
+    "satay"
+  ],
+  "pantry": [
+    { "name": "Peanut butter", "qty": 1, "unit": "jars", "expiresIn": 2 },
+    { "name": "Almonds", "qty": 200, "unit": "g", "expiresIn": 1 },
+    { "name": "Bananas", "qty": 4, "unit": "count", "expiresIn": 0, "category": "produce" },
+    { "name": "Oats", "qty": 500, "unit": "g" },
+    { "name": "Milk", "qty": 1, "unit": "L", "expiresIn": 2, "category": "dairy" },
+    { "name": "Broccoli", "qty": 1, "unit": "heads", "expiresIn": 1, "category": "produce" },
+    { "name": "Noodles", "qty": 300, "unit": "g" }
+  ]
+}

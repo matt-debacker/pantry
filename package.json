@@ -20,7 +20,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "ios:sync": "npm run build && cap sync ios",
-    "ios:open": "cap open ios"
+    "ios:open": "cap open ios",
+    "eval:suggest": "node --env-file-if-exists=.env.local scripts/eval/suggest.mjs"
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",

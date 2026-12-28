@@ -34,3 +34,6 @@ coverage
 # Supabase local
 supabase/.temp
 supabase/.branches
+
+# Model comparison runs
+eval-results

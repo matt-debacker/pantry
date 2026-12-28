@@ -1,0 +1,30 @@
+{
+  "about": "#236: a Thai soup has to taste Thai, not just be titled Thai.",
+  "styles": ["Thai", "vegetarian", "soup"],
+  "banned": [
+    "chicken",
+    "beef",
+    "pork",
+    "bacon",
+    "ham",
+    "sausage",
+    "fish",
+    "salmon",
+    "tuna",
+    "shrimp",
+    "anchovy",
+    "anchovies",
+    "gelatin",
+    "fish sauce",
+    "oyster sauce"
+  ],
+  "needsOneOf": ["lemongrass", "ginger", "galangal", "lime", "thai basil", "curry paste", "chili"],
+  "pantry": [
+    { "name": "Tomatoes", "qty": 5, "unit": "count", "expiresIn": 1, "category": "produce" },
+    { "name": "Carrots", "qty": 4, "unit": "count", "expiresIn": 2, "category": "produce" },
+    { "name": "Tomato paste", "qty": 1, "unit": "jars" },
+    { "name": "Onion", "qty": 2, "unit": "count", "expiresIn": 10, "category": "produce" },
+    { "name": "Coconut milk", "qty": 1, "unit": "cans" },
+    { "name": "Rice noodles", "qty": 250, "unit": "g" }
+  ]
+}
