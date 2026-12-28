@@ -89,21 +89,31 @@ export async function main(args: string[]) {
   const apiKey = process.env.ANTHROPIC_API_KEY
   if (!apiKey) throw new Error('Set ANTHROPIC_API_KEY, such as in .env.local')
 
+  const folder = `eval-results/${new Date().toISOString().replaceAll(':', '-').slice(0, 19)}`
+  mkdirSync(folder, { recursive: true })
   const results: Result[] = []
+  let failed = 0
   let next = 0
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {
       while (next < calls.length) {
         const { scenario, config } = calls[next++]
-        results.push(await runOnce(scenario, config, apiKey))
-        console.log(`${results.length}/${calls.length} ${config.model} ${scenario.name}`)
+        const label = `${config.model} ${config.effort} ${scenario.name}`
+        try {
+          results.push(await runOnce(scenario, config, apiKey))
+        } catch (error) {
+          failed++
+          console.error(`${label} failed`, error)
+          continue
+        }
+        // Saved after every call, as each one is paid for.
+        writeFileSync(`${folder}/results.json`, JSON.stringify(results, null, 2))
+        console.log(`${results.length + failed}/${calls.length} ${label}`)
       }
     }),
   )
+  if (failed > 0) console.error(`${failed} calls threw and are left out of the report.`)
 
-  const folder = `eval-results/${new Date().toISOString().replaceAll(':', '-').slice(0, 19)}`
-  mkdirSync(folder, { recursive: true })
-  writeFileSync(`${folder}/results.json`, JSON.stringify(results, null, 2))
   writeFileSync(`${folder}/report.md`, report(results))
   console.log(`\n${report(results)}\nSaved in ${folder}`)
 }

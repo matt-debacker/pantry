@@ -35,14 +35,18 @@ const percentile = (values: number[], share: number) =>
 
 /** One row per model and effort, then every broken rule, then the recipes to score by hand. */
 export function report(results: Result[]): string {
-  const groups = Map.groupBy(results, (r) => `${r.model} ${r.effort}`)
+  const groups = new Map<string, Result[]>()
+  for (const result of results) {
+    const name = `${result.model} ${result.effort}`
+    groups.set(name, [...(groups.get(name) ?? []), result])
+  }
   const rows = [...groups].map(([name, group]) => {
     const grades = group.flatMap((r) => r.grade ?? [])
     const answered = group.filter((r) => r.inputTokens !== null)
     const cost = mean(
       answered.map((r) => dollars(r.model, r.inputTokens ?? 0, r.outputTokens ?? 0)),
     )
-    const seconds = group.map((r) => r.latencyMs / 1000)
+    const seconds = answered.map((r) => r.latencyMs / 1000)
     const expiring = grades.flatMap((g) => g.expiringUsed ?? [])
     return [
       name,
