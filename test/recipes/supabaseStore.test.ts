@@ -152,6 +152,27 @@ describe('SupabaseRecipeStore', () => {
     warn.mockRestore()
   })
 
+  it('marks a recipe Claude wrote, trying once more because the mark can’t be put back', async () => {
+    const rpc = vi.fn(async () => ({ data: 'r1', error: null }))
+    const failed = query({ data: null, error: { message: 'timeout' } })
+    const done = query({ data: null, error: null })
+    const read = query({ data: { ...recipeRow, source: 'ai' }, error: null })
+    const from = vi.fn().mockReturnValueOnce(failed).mockReturnValueOnce(done)
+    from.mockReturnValueOnce(read)
+    const store = new SupabaseRecipeStore({ rpc, from } as unknown as SupabaseClient)
+
+    const saved = await store.saveRecipe(null, {
+      title: 'Pancakes',
+      steps: [],
+      ingredients: [],
+      source: 'ai',
+    })
+    expect(done.update).toHaveBeenCalledWith({ source: 'ai' })
+    // Named columns would fail on a database that doesn't have `source` yet.
+    expect(read.select).toHaveBeenCalledWith(expect.stringMatching(/^\*, /))
+    expect(saved.source).toBe('ai')
+  })
+
   it('leaves the link alone when editing', async () => {
     const rpc = vi.fn(async () => ({ data: 'r1', error: null }))
     const from = vi.fn(() => query({ data: recipeRow, error: null }))

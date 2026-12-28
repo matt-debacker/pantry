@@ -208,6 +208,7 @@ export class LocalRecipeStore extends LocalStore implements RecipeStore {
         ...clean,
         id: crypto.randomUUID(),
         sourceUrl: cleanSourceUrl(input.sourceUrl),
+        source: input.source ?? null,
         createdAt: now,
         updatedAt: now,
       }

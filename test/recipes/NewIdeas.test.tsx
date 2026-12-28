@@ -196,9 +196,19 @@ describe('New recipe ideas', () => {
 
     await user.click(await screen.findByRole('button', { name: /Crisp and green/ }))
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
-    await user.click(await screen.findByRole('button', { name: 'Back to recipes' }))
+    expect(await screen.findByText('Drafted by AI')).toBeInTheDocument()
+
+    // Still there after an edit, on the recipe and in the list.
+    await user.click(screen.getByRole('button', { name: 'Edit recipe' }))
+    await user.type(screen.getByLabelText('Title'), ' for two')
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+    expect(await screen.findByText('Drafted by AI')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Back to recipes' }))
+    await user.click(screen.getByRole('tab', { name: 'All recipes' }))
+    expect(screen.getByRole('button', { name: /Spinach pie for two.*Drafted by AI/ })).toBeVisible()
+    await user.click(screen.getByRole('tab', { name: 'What can I cook?' }))
     const [saved] = await store.listRecipes()
-    expect(saved.title).toBe('Spinach pie')
+    expect(saved).toMatchObject({ title: 'Spinach pie for two', source: 'ai' })
     expect(await store.listShoppingList()).toMatchObject([{ name: 'Feta', recipeId: saved.id }])
     // It is a saved recipe now, so it is only in the ranking.
     expect(screen.queryByText('Crisp and green.')).not.toBeInTheDocument()

@@ -39,6 +39,8 @@ interface RecipeRow {
   steps: string[]
   source_url: string | null
   photo_path: string | null
+  /** Left out until the database has the column. */
+  source?: 'ai' | null
   created_at: string
   updated_at: string
   recipe_ingredients: IngredientRow[]
@@ -65,8 +67,9 @@ interface ShoppingRow {
   created_at: string
 }
 
-const RECIPE_COLUMNS =
-  'id, title, steps, source_url, photo_path, created_at, updated_at, recipe_ingredients (position, name, amount, unit, note, section)'
+// `*` rather than a list of names, so the app still reads recipes from a database that doesn't have
+// the newest column yet.
+const RECIPE_COLUMNS = '*, recipe_ingredients (position, name, amount, unit, note, section)'
 const COOK_COLUMNS = 'id, recipe_id, cooked_on, rating, notes, cooked_by, created_at'
 const PHOTOS = 'recipe-photos'
 const SHOPPING_COLUMNS = 'id, name, amount, unit, recipe_id, checked_at, added_by, created_at'
@@ -89,6 +92,7 @@ const toRecipe = (row: RecipeRow): Recipe => ({
     })),
   sourceUrl: row.source_url,
   photoPath: row.photo_path,
+  source: row.source,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 })
@@ -144,8 +148,9 @@ export class SupabaseRecipeStore implements RecipeStore {
       }),
     )
     const sourceUrl = cleanSourceUrl(input.sourceUrl)
-    if (id === null && (sourceUrl || photoPath)) {
-      // The recipe is already saved; losing its link or photo isn't worth failing the save
+    const { source } = input
+    if (id === null && (sourceUrl || photoPath || source)) {
+      // The recipe is already saved; losing where it came from isn't worth failing the save
       // (and a retry would save it twice).
       const link = () =>
         this.client
@@ -153,11 +158,13 @@ export class SupabaseRecipeStore implements RecipeStore {
           .update({
             ...(sourceUrl && { source_url: sourceUrl }),
             ...(photoPath && { photo_path: photoPath }),
+            ...(source && { source }),
           })
           .eq('id', savedId)
       let linked = await link()
-      // A photo no recipe points at gets deleted, so it is worth a second try.
-      if (linked.error && photoPath) linked = await link()
+      // A photo no recipe points at gets deleted, and a lost AI mark can't be put back, so both
+      // are worth a second try.
+      if (linked.error && (photoPath || source)) linked = await link()
       if (linked.error) console.warn('Could not save where the recipe came from', linked.error)
     }
     const result = await this.client
