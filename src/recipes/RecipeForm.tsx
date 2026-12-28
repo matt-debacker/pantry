@@ -4,9 +4,17 @@ import { amountToSave } from '@shelftotable/core/recipes/format'
 import { splitCombined } from '@shelftotable/core/recipes/parseIngredient'
 import type { Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
 import { ErrorMessage } from '../ui/ErrorMessage'
-import { isBlank, sectionDrafts, type SectionDraft } from './ingredientDrafts'
+import {
+  addSection,
+  editSection,
+  isBlank,
+  removeSection,
+  sectionDrafts,
+  type SectionDraft,
+} from './ingredientDrafts'
 import { IngredientFields } from './IngredientFields'
 import { PhotoViewer } from './PhotoViewer'
+import { SectionSheet } from './SectionSheet'
 import { useOneAtATime } from '../ui/useOneAtATime'
 
 /**
@@ -56,6 +64,8 @@ export function RecipeForm({
   const start = initial ?? imported ?? idea
   const [title, setTitle] = useState(start?.title ?? '')
   const [sections, setSections] = useState(() => sectionDrafts(start?.ingredients))
+  // The section sheet: open to add one, or to edit the one with this key.
+  const [sheet, setSheet] = useState<'new' | number | null>(null)
   const [steps, setSteps] = useState(start?.steps.join('\n') ?? '')
   const [error, setError] = useState<string | null>(null)
   const [viewing, setViewing] = useState(false)
@@ -68,6 +78,12 @@ export function RecipeForm({
     onUnsaved?.(unsaved)
     return () => onUnsaved?.(null)
   }, [onUnsaved, unsaved])
+
+  const editing = sections.find((section) => section.key === sheet)
+  function closeSheetWith(next: SectionDraft[]) {
+    setSections(next)
+    setSheet(null)
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -115,66 +131,91 @@ export function RecipeForm({
         : 'New recipe'
 
   return (
-    <form className="item-form recipe-form" onSubmit={submit} aria-label={heading} noValidate>
-      <h2>{heading}</h2>
-      {imported?.photo && (
-        <>
-          <button type="button" className="photo-card" onClick={() => setViewing(true)}>
-            <img src={imported.photo} alt="" />
-            <span>
-              <span className="photo-card-title">View photo</span>
-              <span className="hint">Compare the amounts and steps with it before you save.</span>
-            </span>
-          </button>
-          <p className="hint">
-            Cups and ounces are changed to metric, so those amounts won’t match the photo.
-          </p>
-        </>
-      )}
-      {imported && !imported.photo && (
-        <p className="hint">
-          Check the amounts and units. A line the app couldn't split is kept whole in its name.
-        </p>
-      )}
-      {idea && (
-        <p className="hint">
-          Claude wrote this recipe and nobody has tested it. Check the ingredients for allergies,
-          and the amounts and cooking times, before you save it.
-        </p>
-      )}
-      <label>
-        Title
-        <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus required />
-      </label>
-
-      <IngredientFields sections={sections} units={units} onChange={setSections} />
-
-      <label>
-        Steps, one per line
-        <textarea rows={6} value={steps} onChange={(e) => setSteps(e.target.value)} />
-      </label>
-
-      <ErrorMessage>{error ?? saveError}</ErrorMessage>
-      <div className="actions">
-        <button type="submit" className="primary" disabled={saving}>
-          Save recipe
-        </button>
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-        {onDelete && (
-          <button type="button" className="danger" onClick={onDelete}>
-            Delete recipe
-          </button>
+    <>
+      <form className="item-form recipe-form" onSubmit={submit} aria-label={heading} noValidate>
+        <h2>{heading}</h2>
+        {imported?.photo && (
+          <>
+            <button type="button" className="photo-card" onClick={() => setViewing(true)}>
+              <img src={imported.photo} alt="" />
+              <span>
+                <span className="photo-card-title">View photo</span>
+                <span className="hint">Compare the amounts and steps with it before you save.</span>
+              </span>
+            </button>
+            <p className="hint">
+              Cups and ounces are changed to metric, so those amounts won’t match the photo.
+            </p>
+          </>
         )}
-      </div>
-      {viewing && imported?.photo && (
-        <PhotoViewer
-          title={title.trim() || 'Recipe photo'}
-          src={imported.photo}
-          onClose={() => setViewing(false)}
+        {imported && !imported.photo && (
+          <p className="hint">
+            Check the amounts and units. A line the app couldn't split is kept whole in its name.
+          </p>
+        )}
+        {idea && (
+          <p className="hint">
+            Claude wrote this recipe and nobody has tested it. Check the ingredients for allergies,
+            and the amounts and cooking times, before you save it.
+          </p>
+        )}
+        <label>
+          Title
+          <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus required />
+        </label>
+
+        <IngredientFields
+          sections={sections}
+          units={units}
+          onChange={setSections}
+          onAddSection={() => setSheet('new')}
+          onEditSection={setSheet}
+        />
+
+        <label>
+          Steps, one per line
+          <textarea rows={6} value={steps} onChange={(e) => setSteps(e.target.value)} />
+        </label>
+
+        <ErrorMessage>{error ?? saveError}</ErrorMessage>
+        <div className="actions">
+          <button type="submit" className="primary" disabled={saving}>
+            Save recipe
+          </button>
+          <button type="button" onClick={onCancel}>
+            Cancel
+          </button>
+          {onDelete && (
+            <button type="button" className="danger" onClick={onDelete}>
+              Delete recipe
+            </button>
+          )}
+        </div>
+        {viewing && imported?.photo && (
+          <PhotoViewer
+            title={title.trim() || 'Recipe photo'}
+            src={imported.photo}
+            onClose={() => setViewing(false)}
+          />
+        )}
+      </form>
+      {/* Outside the form, as it has one of its own. */}
+      {(sheet === 'new' || editing) && (
+        <SectionSheet
+          sections={sections}
+          units={units}
+          editing={editing}
+          onSave={(name, picked) =>
+            closeSheetWith(
+              editing
+                ? editSection(sections, editing.key, name, picked)
+                : addSection(sections, name, picked),
+            )
+          }
+          onRemove={editing && (() => closeSheetWith(removeSection(sections, editing.key)))}
+          onClose={() => setSheet(null)}
         />
       )}
-    </form>
+    </>
   )
 }

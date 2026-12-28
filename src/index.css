@@ -1035,7 +1035,8 @@ div.household-bar {
   gap: 0.5rem;
 }
 
-.ingredient-group + .ingredient-group {
+.ingredient-group + .ingredient-group,
+.ingredient-actions.sectioned {
   margin-top: 0.5rem;
   padding-top: 0.5rem;
   border-top: 1px solid var(--line-strong);
@@ -1058,6 +1059,90 @@ div.household-bar {
   font-weight: 600;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.group-head button {
+  flex: none;
+}
+
+.ingredient-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.ingredient-actions button {
+  flex: 1;
+}
+
+.ingredient-actions.sectioned {
+  padding-top: var(--space-3);
+}
+
+/* The sheet that names a section and picks its ingredients. */
+.section-form fieldset {
+  min-width: 0;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.section-form legend {
+  padding: 0;
+  font-weight: 500;
+}
+
+.section-form .hint {
+  margin: 0;
+}
+
+.section-form ul {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.section-form li {
+  border-top: 1px solid var(--line);
+}
+
+.section-form li label {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.section-form input[type='checkbox'] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--herb);
+}
+
+.section-pick {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.section-now {
+  max-width: 45%;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.section-remove {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.section-remove button {
+  margin-left: calc(-1 * var(--space-2));
 }
 
 .recipe-form legend {

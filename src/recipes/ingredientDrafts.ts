@@ -58,6 +58,77 @@ function tidy(sections: SectionDraft[]): SectionDraft[] {
   return tidied.length > 0 ? tidied : [sectionDraft(null, [])]
 }
 
+/** Takes the picked rows out, along with any section that has nothing left once they are gone. */
+const withoutPicked = (sections: SectionDraft[], picked: ReadonlySet<number>) =>
+  sections.flatMap((section) => {
+    const rows = section.rows.filter((row) => !picked.has(row.key))
+    if (rows.length === section.rows.length) return [section]
+    return rows.every(isBlank) ? [] : [{ ...section, rows }]
+  })
+
+const pickedRows = (sections: SectionDraft[], picked: ReadonlySet<number>) =>
+  sections.flatMap((section) => section.rows.filter((row) => picked.has(row.key)))
+
+/**
+ * Adds a section with the picked rows. It goes where the first of them was or, when that is inside
+ * another section, right after that one. With none picked it goes last, with an empty row.
+ */
+export function addSection(
+  sections: SectionDraft[],
+  name: string,
+  picked: ReadonlySet<number>,
+): SectionDraft[] {
+  // The empty rows a new recipe starts with would otherwise stay above its first section.
+  const filled = sections.map((s) =>
+    s.name === null ? { ...s, rows: s.rows.filter((row) => !isBlank(row)) } : s,
+  )
+  const rows = pickedRows(filled, picked)
+  const added = sectionDraft(name, rows.length > 0 ? rows : [draft()])
+  if (rows.length === 0) return tidy([...filled, added])
+
+  const at = filled.findIndex((s) => s.rows.includes(rows[0]))
+  const home = filled[at]
+  const split = home.name === null ? home.rows.indexOf(rows[0]) : home.rows.length
+  return tidy([
+    ...withoutPicked(filled.slice(0, at), picked),
+    ...withoutPicked([{ ...home, rows: home.rows.slice(0, split) }], picked),
+    added,
+    ...withoutPicked([sectionDraft(null, home.rows.slice(split))], picked),
+    ...withoutPicked(filled.slice(at + 1), picked),
+  ])
+}
+
+/**
+ * Renames a section and sets which rows are in it. Rows picked from elsewhere move to its end, and
+ * its own rows that aren't picked land just below it, in no section.
+ */
+export function editSection(
+  sections: SectionDraft[],
+  key: number,
+  name: string,
+  picked: ReadonlySet<number>,
+): SectionDraft[] {
+  return tidy(
+    sections.flatMap((section) => {
+      if (section.key !== key) return withoutPicked([section], picked)
+      // An empty row can't be picked, so it stays.
+      const stays = (row: IngredientDraft) => picked.has(row.key) || isBlank(row)
+      const others = sections.filter((s) => s.key !== key)
+      return [
+        { ...section, name, rows: [...section.rows.filter(stays), ...pickedRows(others, picked)] },
+        sectionDraft(
+          null,
+          section.rows.filter((row) => !stays(row)),
+        ),
+      ]
+    }),
+  )
+}
+
+/** Takes away a section's heading. Its rows stay where they are. */
+export const removeSection = (sections: SectionDraft[], key: number) =>
+  tidy(sections.map((s) => (s.key === key ? { ...s, name: null } : s)))
+
 export const addRow = (sections: SectionDraft[], key: number) =>
   sections.map((s) => (s.key === key ? { ...s, rows: [...s.rows, draft()] } : s))
 

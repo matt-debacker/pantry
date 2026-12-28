@@ -56,6 +56,7 @@ function setup(initial?: Recipe) {
 
 const groups = () =>
   screen.getAllByRole('group').flatMap((group) => group.getAttribute('aria-label') ?? [])
+const sheet = () => within(screen.getByRole('dialog'))
 
 describe('Sections in the recipe form', () => {
   it('groups a recipe by section, and adds an ingredient to one', async () => {
@@ -74,5 +75,50 @@ describe('Sections in the recipe form', () => {
       'flour: Batter',
       'mint: -',
     ])
+  })
+
+  it('adds a section with the ticked ingredients to a recipe without any', async () => {
+    const plain = cake.ingredients.map((i) => ({ ...i, section: null }))
+    const { user, press, saved, onUnsaved } = setup({ ...cake, ingredients: plain })
+    expect(groups()).toEqual([])
+    await press('Add section')
+    expect(sheet().getByLabelText('Name')).toHaveFocus()
+    await user.click(sheet().getByRole('button', { name: 'Add section' }))
+    expect(sheet().getByRole('alert')).toHaveTextContent('Enter a name for the section.')
+    await user.click(sheet().getByRole('checkbox', { name: '150 g sugar' }))
+    await user.click(sheet().getByRole('checkbox', { name: '3 eggs' }))
+    // Return in the name saves the section, not the recipe.
+    await user.type(sheet().getByLabelText('Name'), ' Curd {Enter}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    // Only the sections changed.
+    expect(onUnsaved).toHaveBeenLastCalledWith('changed')
+    expect(await saved()).toEqual(['sugar: Curd', 'eggs: Curd', 'flour: -', 'mint: -'])
+  })
+
+  it('renames a section, moves ingredients in and out, and refuses a name in use', async () => {
+    const { user, press, saved } = setup(cake)
+    await press('Edit section Batter')
+    expect(sheet().getByRole('checkbox', { name: '200 g flour' })).toBeChecked()
+    await user.click(sheet().getByRole('checkbox', { name: '3 eggs In Curd' }))
+    await user.click(sheet().getByRole('checkbox', { name: '200 g flour' }))
+    await user.clear(sheet().getByLabelText('Name'))
+    await user.type(sheet().getByLabelText('Name'), 'curd')
+    await user.click(sheet().getByRole('button', { name: 'Save section' }))
+    expect(sheet().getByRole('alert')).toHaveTextContent('already a section called Curd')
+    await user.clear(sheet().getByLabelText('Name'))
+    await user.type(sheet().getByLabelText('Name'), 'Sponge')
+    await user.click(sheet().getByRole('button', { name: 'Save section' }))
+    expect(await saved()).toEqual(['sugar: Curd', 'eggs: Sponge', 'flour: -', 'mint: -'])
+  })
+
+  it('removes a section but not its ingredients, and saves no empty one', async () => {
+    const { user, press, saved } = setup(cake)
+    await press('Edit section Curd')
+    await user.click(sheet().getByRole('button', { name: 'Remove section' }))
+    await press('Add section')
+    await user.type(sheet().getByLabelText('Name'), 'Topping')
+    await user.click(sheet().getByRole('button', { name: 'Add section' }))
+    expect(groups()).toEqual(['Not in a section', 'Batter', 'Not in a section', 'Topping'])
+    expect(await saved()).toEqual(['sugar: -', 'eggs: -', 'flour: Batter', 'mint: -'])
   })
 })
