@@ -44,6 +44,12 @@ export interface Platform {
    * opened while it runs. The web never has any. Returns a function that stops listening.
    */
   onOpenUrl(handler: (address: string) => void): () => void
+  /**
+   * Stops the phone from scrolling the page to a field when the keyboard opens, for a sheet that
+   * makes room for the keyboard itself. Returns a function that lets it scroll again. Absent in a
+   * browser.
+   */
+  holdPage?(): () => void
   /** Notifications through the phone's own push service. Absent in a browser. */
   nativePush?: {
     /** Asks to show notifications, if the phone hasn't asked yet, and returns its push token. */

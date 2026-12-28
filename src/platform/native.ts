@@ -3,6 +3,7 @@ import { Browser } from '@capacitor/browser'
 import { PushNotifications } from '@capacitor/push-notifications'
 import { askApple } from './appleSignIn'
 import { APP_SCHEME } from './deepLink'
+import { holdPage } from './pageHold'
 import type { Platform } from './platform'
 import { webPlatform } from './web'
 
@@ -63,6 +64,7 @@ export const nativePlatform: Platform = {
   // Google blocks sign-in inside an app's web view, so it opens in Safari's in-app browser.
   openAuthPage: (url) => Browser.open({ url }),
   askApple,
+  holdPage,
   // Neither works reliably on iPhone yet (#157). Set to true to bring both back.
   offersEmailAndGoogle: false,
   onOpenUrl(handler) {
