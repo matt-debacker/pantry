@@ -7,6 +7,7 @@ import {
 import type { Unit } from '../inventory/types'
 import { tidyIngredient } from './ideas'
 import { splitCombined } from './parseIngredient'
+import { MAX_SECTION_LENGTH } from './store'
 import { AI_TIMEOUT_MS, aiErrorFrom, type SuggestError } from './suggestClient'
 import type { RecipeInput } from './types'
 
@@ -50,7 +51,7 @@ export async function importRecipeFromPhoto(
         ingredients: splitCombined(
           recipe.ingredients.map((ingredient) => ({
             ...tidyIngredient(ingredient, units),
-            section: ingredient.section?.trim() || null,
+            section: ingredient.section?.trim().slice(0, MAX_SECTION_LENGTH) || null,
           })),
           units,
         ),
