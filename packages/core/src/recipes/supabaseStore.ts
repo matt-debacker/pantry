@@ -30,6 +30,7 @@ interface IngredientRow {
   amount: number | string | null
   unit: string | null
   note: string | null
+  section: string | null
 }
 
 interface RecipeRow {
@@ -65,7 +66,7 @@ interface ShoppingRow {
 }
 
 const RECIPE_COLUMNS =
-  'id, title, steps, source_url, photo_path, created_at, updated_at, recipe_ingredients (position, name, amount, unit, note)'
+  'id, title, steps, source_url, photo_path, created_at, updated_at, recipe_ingredients (position, name, amount, unit, note, section)'
 const COOK_COLUMNS = 'id, recipe_id, cooked_on, rating, notes, cooked_by, created_at'
 const PHOTOS = 'recipe-photos'
 const SHOPPING_COLUMNS = 'id, name, amount, unit, recipe_id, checked_at, added_by, created_at'
@@ -84,6 +85,7 @@ const toRecipe = (row: RecipeRow): Recipe => ({
       amount: toAmount(i.amount),
       unit: i.unit,
       note: i.note,
+      section: i.section,
     })),
   sourceUrl: row.source_url,
   photoPath: row.photo_path,
