@@ -2176,6 +2176,8 @@ button.quiet.danger-text {
 /* A form's buttons are pinned to the bottom, and bring their own space. */
 .form-sheet {
   padding-bottom: 0;
+  /* Keeps a field that is scrolled into view from ending up behind them. */
+  scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
 }
 
 .sheet-footer {
@@ -2684,7 +2686,8 @@ button.quiet.remove-line {
   color: var(--ink-muted);
 }
 
-.scan-instead {
+.scan-instead,
+.add-pack {
   align-self: flex-start;
 }
 
