@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { guessCategoryFromName } from '@shelftotable/core/inventory/guessCategory'
 import { usualLocation } from '@shelftotable/core/inventory/usualLocation'
 import { PackField, type PackDraft } from './PackField'
@@ -135,8 +136,15 @@ export function BatchForm({
   // Like the unit, the pack follows the name until the user changes it.
   const [packTouched, setPackTouched] = useState(Boolean(initial || startProduct?.pack))
 
+  /** Set once the person opens or changes the pack, so clearing its amount doesn't fold it away. */
+  const [packOpened, setPackOpened] = useState(false)
+  const packAmountInput = useRef<HTMLInputElement>(null)
+
   const known = productForName(products, origin, name)
   const shared = known !== undefined && known.householdId === null
+  // Few items need a pack, so it's folded away until there is one to show. A shared product's
+  // can't be changed here, so without one there's nothing to open.
+  const packShown = pack.amount !== '' || (packOpened && !shared)
 
   // A shared product's category is read-only. Empty when nothing settles it, so the person has
   // to choose: a wrong guess would suggest a date that hides spoiled food.
@@ -175,6 +183,14 @@ export function BatchForm({
     // let it carry over to whatever name comes next.
     if (!packTouched || sharedMatch) setPack(draftOf(match?.pack ?? scan?.pack))
     if (sharedMatch) setPackTouched(false)
+  }
+
+  function openPack() {
+    // Rendered at once so the amount can take over the focus from the button this replaces.
+    flushSync(() => setPackOpened(true))
+    packAmountInput.current?.focus()
+    // Focus alone can leave it behind the pinned buttons.
+    packAmountInput.current?.scrollIntoView?.({ block: 'nearest' })
   }
 
   async function submit(event: FormEvent) {
@@ -351,19 +367,6 @@ export function BatchForm({
         </div>
       </fieldset>
 
-      <PackField
-        value={pack}
-        units={inventoryUnits}
-        disabled={shared}
-        onChange={(next) => {
-          setPackTouched(true)
-          setPack(next)
-          // Filling in a pack means the batch is counted in packs, unless a unit was picked.
-          // Clearing it goes back to what the unit would be without one.
-          if (!unitTouched) setUnit(filledIn(next) ? next.unit : unitForName(name))
-        }}
-      />
-
       <label>
         Expiry date
         <input type="date" value={expiryDate} onChange={(e) => setPickedDate(e.target.value)} />
@@ -374,6 +377,29 @@ export function BatchForm({
             ? `Suggested from the usual shelf life for ${chosenCategory.label.toLowerCase()}.`
             : 'Choose a category to get a suggested date.'}
         </p>
+      )}
+
+      {packShown ? (
+        <PackField
+          value={pack}
+          units={inventoryUnits}
+          disabled={shared}
+          amountRef={packAmountInput}
+          onChange={(next) => {
+            setPackOpened(true)
+            setPackTouched(true)
+            setPack(next)
+            // Filling in a pack means the batch is counted in packs, unless a unit was picked.
+            // Clearing it goes back to what the unit would be without one.
+            if (!unitTouched) setUnit(filledIn(next) ? next.unit : unitForName(name))
+          }}
+        />
+      ) : (
+        !shared && (
+          <button type="button" className="add-pack" disabled={saving} onClick={openPack}>
+            Add package contents
+          </button>
+        )
       )}
 
       <div className="actions sheet-footer">

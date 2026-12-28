@@ -243,6 +243,7 @@ describe('InventoryScreen', () => {
     const { user } = await setup([{ ...rice, name: 'Tea', unit: 'count' }])
     await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
+    await user.click(within(form).getByRole('button', { name: 'Add package contents' }))
     await user.type(within(form).getByLabelText('holds'), '50')
     await user.type(within(form).getByLabelText('Name'), 'Tea')
     expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
@@ -264,11 +265,29 @@ describe('InventoryScreen', () => {
     expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
   })
 
+  it('folds package contents away below the expiry date until asked for', async () => {
+    const { user } = await setup()
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
+    const form = screen.getByRole('form', { name: 'Add item' })
+    expect(within(form).queryByLabelText('holds')).not.toBeInTheDocument()
+
+    const open = within(form).getByRole('button', { name: 'Add package contents' })
+    const expiry = within(form).getByLabelText('Expiry date')
+    expect(expiry.compareDocumentPosition(open)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    await user.click(open)
+    expect(open).not.toBeInTheDocument()
+    expect(within(form).getByLabelText('holds')).toHaveFocus()
+    expect(expiry.compareDocumentPosition(within(form).getByLabelText('holds'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
   it('saves, shows and changes what one package of a product holds', async () => {
     const { store, user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     let form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'Tea')
+    await user.click(within(form).getByRole('button', { name: 'Add package contents' }))
     await user.type(within(form).getByLabelText('holds'), '20')
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     await screen.findByRole('heading', { name: 'Tea' })
@@ -284,6 +303,8 @@ describe('InventoryScreen', () => {
     await user.type(within(form).getByLabelText('Name'), 'tea')
     expect(within(form).getByLabelText('holds')).toHaveValue(20)
     await user.clear(within(form).getByLabelText('holds'))
+    // It stays open, so another amount can be typed.
+    expect(within(form).getByLabelText('holds')).toHaveFocus()
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     expect(await screen.findByText(/2 batches/)).toBeInTheDocument()
     expect((await store.listProducts())[0].pack).toBeNull()
@@ -311,6 +332,7 @@ describe('InventoryScreen', () => {
     await user.type(within(form).getByLabelText('Name'), 'Tea')
     expect(within(form).getByLabelText('Unit')).toHaveValue('count')
     // An amount that isn't above 0 yet doesn't count as a pack.
+    await user.click(within(form).getByRole('button', { name: 'Add package contents' }))
     await user.type(within(form).getByLabelText('holds'), '0')
     expect(within(form).getByLabelText('Unit')).toHaveValue('count')
     await user.clear(within(form).getByLabelText('holds'))
@@ -326,6 +348,7 @@ describe('InventoryScreen', () => {
     const { user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
+    await user.click(within(form).getByRole('button', { name: 'Add package contents' }))
     await user.type(within(form).getByLabelText('holds'), '50')
     await user.type(within(form).getByLabelText('Name'), 'Tea')
     expect(within(form).getByLabelText('Unit')).toHaveValue('boxes')
@@ -339,6 +362,7 @@ describe('InventoryScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.selectOptions(within(form).getByLabelText('Unit'), 'bags')
+    await user.click(within(form).getByRole('button', { name: 'Add package contents' }))
     await user.type(within(form).getByLabelText('holds'), '50')
     expect(within(form).getByLabelText('Unit')).toHaveValue('bags')
   })
@@ -348,6 +372,7 @@ describe('InventoryScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'Tea')
+    await user.click(within(form).getByRole('button', { name: 'Add package contents' }))
     await user.type(within(form).getByLabelText('holds'), '0')
     await user.click(within(form).getByRole('button', { name: 'Add item' }))
     expect(within(form).getByRole('alert')).toHaveTextContent(/how many each package holds/)
@@ -371,6 +396,7 @@ describe('InventoryScreen', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
+    await user.click(within(form).getByRole('button', { name: 'Add package contents' }))
     await user.type(within(form).getByLabelText('holds'), '0')
     await user.selectOptions(within(form).getByLabelText('Category'), 'snacks')
     await user.type(within(form).getByLabelText('Name'), 'Coffee')
@@ -388,7 +414,7 @@ describe('InventoryScreen', () => {
     const next = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(next).getByLabelText('Name'), 'Coffee')
     await user.type(within(next).getByLabelText('Name'), ' beans')
-    expect(within(next).getByLabelText('holds')).toHaveValue(null)
+    expect(within(next).queryByLabelText('holds')).not.toBeInTheDocument()
   })
 
   it("doesn't keep a typed pack's unit for a shared product without a pack", async () => {
@@ -401,9 +427,12 @@ describe('InventoryScreen', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
+    await user.click(within(form).getByRole('button', { name: 'Add package contents' }))
     await user.type(within(form).getByLabelText('holds'), '50')
     await user.type(within(form).getByLabelText('Name'), 'Salt')
-    expect(within(form).getByLabelText('holds')).toHaveValue(null)
+    // Its pack can't be changed here, so there's nothing to show or open.
+    expect(within(form).queryByLabelText('holds')).not.toBeInTheDocument()
+    expect(within(form).queryByRole('button', { name: /package contents/ })).not.toBeInTheDocument()
     expect(within(form).getByLabelText('Unit')).toHaveValue('count')
   })
 
@@ -412,6 +441,7 @@ describe('InventoryScreen', () => {
     await user.click(await screen.findByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
     await user.type(within(form).getByLabelText('Name'), 'Flour')
+    await user.click(within(form).getByRole('button', { name: 'Add package contents' }))
     await user.selectOptions(within(form).getByLabelText('Each'), 'kg')
     await user.type(within(form).getByLabelText('holds'), '1000')
     await user.selectOptions(within(form).getByLabelText('of'), 'g')

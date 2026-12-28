@@ -1,3 +1,4 @@
+import type { Ref } from 'react'
 import type { Unit } from '@shelftotable/core/inventory/types'
 
 /** The pack field's raw values; an empty amount means the product has no pack. */
@@ -11,11 +12,13 @@ interface Props {
   value: PackDraft
   units: Unit[]
   disabled?: boolean
+  /** For a form that moves the focus to the amount itself. */
+  amountRef?: Ref<HTMLInputElement>
   onChange: (next: PackDraft) => void
 }
 
 /** "Each [box] holds [20] [bags]": what one package of the product holds. */
-export function PackField({ value, units, disabled, onChange }: Props) {
+export function PackField({ value, units, disabled, amountRef, onChange }: Props) {
   // "Each box holds 20 bags": singular for the package, plural for its contents.
   const options = (plural: boolean) =>
     units.map((u) => (
@@ -36,6 +39,7 @@ export function PackField({ value, units, disabled, onChange }: Props) {
         <label>
           holds
           <input
+            ref={amountRef}
             type="number"
             inputMode="decimal"
             min="0"
