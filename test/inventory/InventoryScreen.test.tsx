@@ -188,6 +188,16 @@ describe('InventoryScreen', () => {
     expect(await store.listBatches()).toHaveLength(2)
   })
 
+  it('opens on the name without suggesting any', async () => {
+    const { user } = await setup([rice])
+    await user.click(await screen.findByRole('button', { name: 'Open add form' }))
+    const name = within(screen.getByRole('form', { name: 'Add item' })).getByLabelText('Name')
+    expect(name).toHaveFocus()
+    expect(name).not.toHaveAttribute('list')
+    // Otherwise iOS can offer names from the person's contacts.
+    expect(name).toHaveAttribute('autocomplete', 'off')
+  })
+
   it('offers inventory units grouped by kind', async () => {
     const { user } = await setup()
     await user.click(await screen.findByRole('button', { name: 'Open add form' }))
