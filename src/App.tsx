@@ -107,9 +107,16 @@ function MainScreens({
   const ideas = useRecipeIdeas(suggest, householdId)
   const closeSheet = useCallback(() => setAdding(false), [])
   const shown: Tab = tab === 'household' && !household ? 'pantry' : tab
+  const scrolledTab = useRef(shown)
   useLayoutEffect(() => {
+    scrolledTab.current = shown
     document.documentElement.scrollTop = scrolls.current[shown] ?? 0
   }, [shown])
+  // A save can finish behind another tab; that tab stays put, and Recipes scrolls on return.
+  const scrollRecipes = useCallback((top: number) => {
+    if (scrolledTab.current === 'recipes') document.documentElement.scrollTop = top
+    else scrolls.current.recipes = top
+  }, [])
   // A failed change is about the tab it was made on.
   const goTo = (next: Tab) => {
     scrolls.current[shown] = document.documentElement.scrollTop
@@ -165,6 +172,7 @@ function MainScreens({
             onUnsaved={setUnsaved}
             onRecipeOpen={setRecipeOpen}
             listTaps={listTaps}
+            onScrollTo={scrollRecipes}
             search={recipeSearch}
             onSearch={setRecipeSearch}
           />

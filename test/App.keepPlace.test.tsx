@@ -1,8 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { LocalInventoryStore } from '@shelftotable/core/inventory/store'
 import { LocalRecipeStore } from '@shelftotable/core/recipes/store'
 import App from '../src/App'
+import { holdNextCall } from './holdCall'
 
 /** Opens the app with milk and rice in stock and two saved recipes, Toast and Soup. */
 async function open() {
@@ -128,5 +129,59 @@ describe('Switching tabs', () => {
     expect(document.documentElement.scrollTop).toBe(0)
     await goTo('Recipes')
     expect(document.documentElement.scrollTop).toBe(300)
+  })
+})
+
+/** Scrolls the page, with the event a browser sends. */
+function scrollTo(top: number) {
+  document.documentElement.scrollTop = top
+  fireEvent.scroll(window)
+}
+
+describe('Scrolling in Recipes', () => {
+  it('opens a recipe at the top after saving, then the list where it was left', async () => {
+    const { user, goTo } = await open()
+    await goTo('Recipes')
+    await screen.findByRole('button', { name: /Toast/ })
+    scrollTo(200)
+    await user.click(screen.getByRole('button', { name: /Toast/ }))
+    expect(document.documentElement.scrollTop).toBe(0)
+    await user.click(screen.getByRole('button', { name: 'Edit recipe' }))
+    scrollTo(500)
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+    expect(await screen.findByRole('article', { name: 'Toast' })).toBeInTheDocument()
+    expect(document.documentElement.scrollTop).toBe(0)
+    await user.click(screen.getByRole('button', { name: 'Back to recipes' }))
+    expect(document.documentElement.scrollTop).toBe(200)
+  })
+
+  it('keeps the list’s place through a look at another tab', async () => {
+    const { user, goTo } = await open()
+    await goTo('Recipes')
+    await screen.findByRole('button', { name: /Toast/ })
+    scrollTo(500)
+    await goTo('Pantry')
+    // Same place as the list, so a browser sends no scroll event on return.
+    scrollTo(500)
+    await goTo('Recipes')
+    await user.click(await screen.findByRole('button', { name: /Toast/ }))
+    await user.click(screen.getByRole('button', { name: 'Back to recipes' }))
+    expect(document.documentElement.scrollTop).toBe(500)
+  })
+
+  it('leaves another tab where it is when a save finishes behind it', async () => {
+    const { user, recipeStore, goTo, openToast } = await open()
+    await openToast()
+    await user.click(screen.getByRole('button', { name: 'Edit recipe' }))
+    scrollTo(500)
+    const { release } = holdNextCall(recipeStore, 'saveRecipe')
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+    await goTo('Shopping')
+    scrollTo(100)
+    release()
+    await screen.findByRole('article', { name: 'Toast', hidden: true })
+    expect(document.documentElement.scrollTop).toBe(100)
+    await goTo('Recipes')
+    expect(document.documentElement.scrollTop).toBe(0)
   })
 })
