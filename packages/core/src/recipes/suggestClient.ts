@@ -6,7 +6,10 @@ import {
   MAX_STYLE_LENGTH,
   MAX_STYLES,
   MAX_UNITS,
-  suggestionsSchema,
+  suggestReplySchema,
+  type DislikedIdea,
+  type FeedbackReason,
+  type SuggestReply,
   type SuggestedRecipe,
   type SuggestError,
   type SuggestRequest,
@@ -19,9 +22,16 @@ import { unwrap } from '../lib/supabaseError'
 import { cookableStock } from './stock'
 
 export { MAX_STYLE_LENGTH }
-export type { SuggestedRecipe, SuggestError, SuggestRequest, Suggestions }
+export type {
+  DislikedIdea,
+  FeedbackReason,
+  SuggestedRecipe,
+  SuggestError,
+  SuggestRequest,
+  Suggestions,
+}
 
-export type SuggestResult = Suggestions | { error: SuggestError }
+export type SuggestResult = SuggestReply | { error: SuggestError }
 
 /** New recipes from Claude for one household. */
 export interface SuggestClient {
@@ -55,17 +65,21 @@ export interface SuggestOptions {
   /** Titles already suggested, oldest first. */
   avoid?: string[]
   today?: Date
+  /** Titles of Claude's earlier ideas the household wanted more, or less, of. */
+  liked?: string[]
+  disliked?: DislikedIdea[]
 }
 
 /**
- * What to ask Claude: what's in stock and the styles picked. Nothing else about the household goes
- * along (no names, saved recipes or cook log). A very large pantry keeps what expires soonest.
+ * What to ask Claude: what's in stock, the styles picked, and which of its own earlier ideas were
+ * wanted more or less of. Nothing else about the household goes along (no names, saved recipes,
+ * cook log or feedback on saved recipes). A very large pantry keeps what expires soonest.
  * Null when there is nothing to use.
  */
 export function suggestRequest(
   stocked: StockedBatch[],
   units: Unit[],
-  { styles = [], avoid = [], today = new Date() }: SuggestOptions = {},
+  { styles = [], avoid = [], today = new Date(), liked = [], disliked = [] }: SuggestOptions = {},
 ): SuggestRequest | null {
   const inStock = cookableStock(stocked, today)
   if (inStock.length === 0) return null
@@ -83,6 +97,9 @@ export function suggestRequest(
     units: units.slice(0, MAX_UNITS).map((unit) => unit.code),
     styles: styles.slice(0, MAX_STYLES),
     avoid: avoid.slice(-MAX_AVOID),
+    // Left out when empty, so a function deployed before these fields still accepts the request.
+    ...(liked.length > 0 && { liked }),
+    ...(disliked.length > 0 && { disliked }),
   }
 }
 
@@ -94,7 +111,7 @@ export function supabaseSuggestClient(client: SupabaseClient, householdId: strin
         timeout: AI_TIMEOUT_MS,
       })
       if (error) return { error: await aiErrorFrom(error) }
-      const reply = suggestionsSchema.safeParse(data)
+      const reply = suggestReplySchema.safeParse(data)
       return reply.success ? reply.data : { error: 'unavailable' }
     } catch {
       return { error: 'unavailable' }

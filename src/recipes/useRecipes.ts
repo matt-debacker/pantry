@@ -4,6 +4,12 @@ import type { InventoryStore } from '@shelftotable/core/inventory/store'
 import type { Reference } from '@shelftotable/core/inventory/types'
 import { matchingOneOffs, notYetListed } from '@shelftotable/core/shopping/lines'
 import { splitCombined } from '@shelftotable/core/recipes/parseIngredient'
+import {
+  sameTarget,
+  type Feedback,
+  type FeedbackInput,
+  type FeedbackTarget,
+} from '@shelftotable/core/recipes/feedback'
 import type { RecipeStore } from '@shelftotable/core/recipes/store'
 import type {
   Cook,
@@ -24,6 +30,8 @@ interface State {
   matches: IngredientMatch[]
   /** Names of what the household always has, such as salt. */
   staples: string[]
+  /** Feedback on suggestions, newest first. */
+  feedback: Feedback[]
 }
 
 const EMPTY: State = {
@@ -32,6 +40,7 @@ const EMPTY: State = {
   cooks: [],
   matches: [],
   staples: [],
+  feedback: [],
 }
 
 /** The list before it has loaded, which is different from an empty one. */
@@ -48,18 +57,19 @@ interface Tick {
  */
 export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
   const load = useCallback(async (): Promise<State> => {
-    const [reference, saved, cooks, matches, staples] = await Promise.all([
+    const [reference, saved, cooks, matches, staples, feedback] = await Promise.all([
       inventory.loadReference(),
       store.listRecipes(),
       store.listCooks(),
       store.listMatches(),
       store.listStaples(),
+      store.listFeedback(),
     ])
     const recipes = saved.map((recipe) => ({
       ...recipe,
       ingredients: splitCombined(recipe.ingredients, reference.units),
     }))
-    return { reference, recipes, cooks, matches, staples }
+    return { reference, recipes, cooks, matches, staples, feedback }
   }, [store, inventory])
   // The same function between renders, so a photo on screen isn't loaded again.
   const loadPhoto = useMemo(() => store.loadPhoto?.bind(store), [store])
@@ -152,6 +162,16 @@ export function useRecipes(store: RecipeStore, inventory: InventoryStore) {
     removeRecipe: (id: string) => runOnBoth(() => store.removeRecipe(id)),
     /** Cooks a recipe: logs it, remembers the matches and subtracts the uses from stock. */
     cookRecipe: (input: CookInput, uses: CookUse[]) => run(() => store.cookRecipe(input, uses)),
+    addFeedback: (input: FeedbackInput) => run(() => store.addFeedback(input)),
+    removeFeedback: (ids: string[]) => run(() => store.removeFeedback(ids)),
+    /** Takes back "not tonight". Asked afresh, as restoreShoppingItems is. */
+    unhide: (target: FeedbackTarget) =>
+      run(async () => {
+        const hidden = (await store.listFeedback()).filter(
+          (f) => f.kind === 'not_tonight' && sameTarget(f, target),
+        )
+        await store.removeFeedback(hidden.map((f) => f.id))
+      }),
     addStaple: (name: string) => run(() => store.addStaple(name)),
     removeStaple: (name: string) => run(() => store.removeStaple(name)),
     /**

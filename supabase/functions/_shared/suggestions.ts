@@ -19,7 +19,18 @@ const unitCode = z.string().min(1).max(40)
 export const MAX_STYLES = 20
 export const MAX_STYLE_LENGTH = 30
 
-/** What the app sends: only pantry items, unit codes, styles and past titles. Unknown fields are refused. */
+/** What the app sends: only pantry items, unit codes, styles, past titles and feedback on them. Unknown fields are refused. */
+/** The most ideas the household wanted more, or less, of that go along. */
+export const MAX_FEEDBACK = 10
+export const FEEDBACK_REASON_CODES = ['too_long', 'not_our_taste', 'too_much_to_buy'] as const
+export type FeedbackReason = (typeof FEEDBACK_REASON_CODES)[number]
+
+const dislikedSchema = z.strictObject({
+  title: name,
+  reason: z.enum(FEEDBACK_REASON_CODES).nullable(),
+})
+export type DislikedIdea = z.infer<typeof dislikedSchema>
+
 export const suggestRequestSchema = z.strictObject({
   /** The person's own date, to judge what expires soon. */
   today: date,
@@ -39,6 +50,10 @@ export const suggestRequestSchema = z.strictObject({
   units: z.array(unitCode).min(1).max(MAX_UNITS),
   styles: z.array(z.string().trim().min(1).max(MAX_STYLE_LENGTH)).max(MAX_STYLES),
   avoid: z.array(name).max(MAX_AVOID),
+  /** Titles of earlier ideas the household wanted more of. Left out when there are none. */
+  liked: z.array(name).max(MAX_FEEDBACK).optional(),
+  /** The same for less of, with why. */
+  disliked: z.array(dislikedSchema).max(MAX_FEEDBACK).optional(),
 })
 
 export type SuggestRequest = z.infer<typeof suggestRequestSchema>
@@ -75,6 +90,10 @@ export const suggestionsSchema = z.object({
 })
 
 export type Suggestions = z.infer<typeof suggestionsSchema>
+
+/** What the function answers: Claude's reply and the logged call it came from. */
+export const suggestReplySchema = suggestionsSchema.extend({ callId: z.uuid().optional() })
+export type SuggestReply = z.infer<typeof suggestReplySchema>
 export type SuggestedRecipe = Suggestions['recipes'][number]
 
 /** Why Claude couldn't be asked, for the app to show the right note. */

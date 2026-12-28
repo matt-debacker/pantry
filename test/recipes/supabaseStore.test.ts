@@ -364,7 +364,8 @@ describe('SupabaseRecipeStore', () => {
     const [first, second] = client.channel.mock.calls.map((call: unknown[]) => call[0])
     expect(first).not.toBe(second)
     const rest = ['recipes', 'recipe_ingredients', 'cook_log', 'ingredient_matches', 'staples']
-    expect(tables()).toEqual([...rest, ...rest])
+    const each = [...rest, 'suggestion_feedback']
+    expect(tables()).toEqual([...each, ...each])
 
     channel.on.mockClear()
     store.subscribeShoppingList(() => {})

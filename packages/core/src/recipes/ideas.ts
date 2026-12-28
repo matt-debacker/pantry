@@ -2,7 +2,7 @@ import { roundTo3Decimals } from '../lib/round'
 import type { Unit } from '../inventory/types'
 import { splitCombined } from './parseIngredient'
 import { planStock, type StockInput, type StockPlan } from './rank'
-import type { SuggestedRecipe } from './suggestClient'
+import type { SuggestedRecipe, SuggestRequest } from './suggestClient'
 import type { Ingredient, RecipeInput } from './types'
 
 /** More to buy than this is called a big shop. */
@@ -11,6 +11,9 @@ const BIG_SHOP = 8
 /** A recipe Claude wrote, as it was received. */
 export interface Suggestion extends SuggestedRecipe {
   id: string
+  /** The logged AI call that wrote it, and what was sent. */
+  callId?: string
+  request?: SuggestRequest
 }
 
 /** A suggestion ready to show: tidied up, and checked against what's in stock. */
@@ -19,6 +22,8 @@ export interface RecipeIdea extends StockPlan {
   description: string
   recipe: RecipeInput
   bigShop: boolean
+  callId?: string
+  request?: SuggestRequest
 }
 
 /** An ingredient the recipe form accepts. A unit the app doesn't know goes in the note with its amount. */
@@ -45,7 +50,7 @@ export function tidyIngredient(
  */
 export function recipeIdeas(suggestions: Suggestion[], stock: StockInput): RecipeIdea[] {
   return suggestions
-    .map(({ id, title, description, steps, ingredients }): RecipeIdea => {
+    .map(({ id, title, description, steps, ingredients, callId, request }): RecipeIdea => {
       const recipe = {
         title,
         steps,
@@ -60,7 +65,16 @@ export function recipeIdeas(suggestions: Suggestion[], stock: StockInput): Recip
       )
       // Not saved yet, so there is no recipe for the shopping list to point at.
       const toBuy = plan.toBuy.map((item) => ({ ...item, recipeId: null }))
-      return { ...plan, id, description, recipe, toBuy, bigShop: toBuy.length > BIG_SHOP }
+      return {
+        ...plan,
+        id,
+        description,
+        recipe,
+        toBuy,
+        bigShop: toBuy.length > BIG_SHOP,
+        callId,
+        request,
+      }
     })
     .sort((a, b) => b.usesUp.length - a.usesUp.length || a.toBuy.length - b.toBuy.length)
 }

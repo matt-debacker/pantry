@@ -2,6 +2,7 @@ import { LocalStore } from '../lib/localStore'
 import { planProductUse } from '../inventory/consume'
 import { BUILT_IN_UNITS } from '../inventory/reference'
 import type { Batch, Product, StockedBatch } from '../inventory/types'
+import { sameTarget, type Feedback, type FeedbackInput } from './feedback'
 import { ingredientKey } from './matching'
 import type {
   Cook,
@@ -34,6 +35,11 @@ export interface RecipeStore {
   /** Every logged cook, newest first. */
   listCooks(): Promise<Cook[]>
   removeCook(id: string): Promise<void>
+  /** Feedback on suggestions, newest first. */
+  listFeedback(): Promise<Feedback[]>
+  /** Saves feedback. A more or less like this replaces the one before it on the same target. */
+  addFeedback(input: FeedbackInput): Promise<void>
+  removeFeedback(ids: string[]): Promise<void>
   /** Remembered ingredient-to-product matches. */
   listMatches(): Promise<IngredientMatch[]>
   /**
@@ -231,6 +237,10 @@ export class LocalRecipeStore extends LocalStore implements RecipeStore {
       'cooks',
       this.read<Cook>('cooks').filter((c) => c.recipeId !== id),
     )
+    this.write(
+      'suggestionFeedback',
+      this.read<Feedback>('suggestionFeedback').filter((f) => f.recipeId !== id),
+    )
     // Like the database, list items stay as one-offs.
     this.write(
       'shoppingList',
@@ -248,6 +258,28 @@ export class LocalRecipeStore extends LocalStore implements RecipeStore {
     this.write(
       'cooks',
       this.read<Cook>('cooks').filter((c) => c.id !== id),
+    )
+  }
+
+  async listFeedback() {
+    return this.read<Feedback>('suggestionFeedback').sort((a, b) =>
+      b.createdAt.localeCompare(a.createdAt),
+    )
+  }
+
+  async addFeedback(input: FeedbackInput) {
+    const { recipeId, title, kind, reason } = input
+    const kept = this.read<Feedback>('suggestionFeedback').filter(
+      (f) => kind === 'not_tonight' || f.kind === 'not_tonight' || !sameTarget(f, input),
+    )
+    const added = { id: crypto.randomUUID(), recipeId, title, kind, reason }
+    this.write('suggestionFeedback', [...kept, { ...added, createdAt: new Date().toISOString() }])
+  }
+
+  async removeFeedback(ids: string[]) {
+    this.write(
+      'suggestionFeedback',
+      this.read<Feedback>('suggestionFeedback').filter((f) => !ids.includes(f.id)),
     )
   }
 

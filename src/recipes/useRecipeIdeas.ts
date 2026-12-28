@@ -6,6 +6,7 @@ import {
   type SuggestClient,
   type SuggestError,
 } from '@shelftotable/core/recipes/suggestClient'
+import { feedbackForClaude, type Feedback } from '@shelftotable/core/recipes/feedback'
 import { loadOwnTags, saveOwnTags } from './ownTags'
 import { useOneAtATime } from '../ui/useOneAtATime'
 
@@ -51,8 +52,12 @@ export function useRecipeIdeas(client: SuggestClient | undefined, householdId = 
     }
   }
 
-  async function ask(stocked: StockedBatch[], units: Unit[]) {
-    const request = suggestRequest(stocked, units, { styles: tags, avoid: titles.current })
+  async function ask(stocked: StockedBatch[], units: Unit[], feedback: Feedback[]) {
+    const request = suggestRequest(stocked, units, {
+      styles: tags,
+      avoid: titles.current,
+      ...feedbackForClaude(feedback),
+    })
     if (!client || !request) return
     await run(async () => {
       setFailure(null)
@@ -64,7 +69,15 @@ export function useRecipeIdeas(client: SuggestClient | undefined, householdId = 
         return
       }
       titles.current.push(...result.recipes.map((recipe) => recipe.title))
-      setSuggestions(result.recipes.map((recipe) => ({ ...recipe, id: crypto.randomUUID() })))
+      const { callId } = result
+      setSuggestions(
+        result.recipes.map((recipe) => ({
+          ...recipe,
+          id: crypto.randomUUID(),
+          callId,
+          request,
+        })),
+      )
     })
   }
 

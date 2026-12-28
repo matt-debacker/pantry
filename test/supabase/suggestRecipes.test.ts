@@ -85,7 +85,7 @@ afterEach(() => {
 describe('handleSuggest', () => {
   it('returns the recipes and logs the call', async () => {
     const { deps, asked, call } = setup()
-    expect(await call()).toEqual({ status: 200, json: reply })
+    expect(await call()).toEqual({ status: 200, json: { ...reply, callId: 'call-1' } })
     expect(deps.startCall).toHaveBeenCalledWith('user-1')
     expect(deps.finishCall).toHaveBeenCalledWith('call-1', { ...stats, outcome: 'passed' })
     expect(asked[0]).toMatchObject({ model: 'claude-haiku-5-5', effort: 'low' })
@@ -189,5 +189,29 @@ describe('handleSuggest', () => {
       deps,
     )
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*')
+  })
+})
+
+describe('feedback on earlier ideas', () => {
+  it('reaches Claude as titles and reasons', async () => {
+    const { asked, call } = setup()
+    const feedback = {
+      liked: ['Spinach pie'],
+      disliked: [{ title: 'Slow stew', reason: 'too_long' as const }],
+    }
+    await call({ ...body, ...feedback })
+    expect(JSON.parse(asked[0].input)).toMatchObject(feedback)
+  })
+
+  it('refuses anything else about it, or too much of it', async () => {
+    const { asked, call } = setup()
+    for (const sent of [
+      { disliked: [{ title: 'Stew', reason: null, rating: 1 }] },
+      { disliked: [{ title: 'Stew', reason: 'because' }] },
+      { liked: Array.from({ length: 11 }, (_, i) => `Dish ${i}`) },
+    ]) {
+      expect((await call({ ...body, ...sent })).status).toBe(400)
+    }
+    expect(asked).toHaveLength(0)
   })
 })

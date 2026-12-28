@@ -16,11 +16,14 @@ import { TierLabel } from './TierLabel'
 import { WhatToCook } from './WhatToCook'
 import { recipeTier } from '@shelftotable/core/recipes/tiers'
 import { searchRecipes } from '@shelftotable/core/recipes/search'
+import { sameTarget } from '@shelftotable/core/recipes/feedback'
 import { rankRecipes } from '@shelftotable/core/recipes/rank'
 import { checkRecipe } from '@shelftotable/core/recipes/matching'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import type { Cook, Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
 import type { RecipeIdeas } from './useRecipeIdeas'
+import type { FeedbackInput } from '@shelftotable/core/recipes/feedback'
+import { useUndo } from '../ui/useUndo'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import { ErrorToast } from '../ui/ErrorToast'
@@ -33,7 +36,7 @@ type View =
   | { name: 'add'; imported?: RecipeInput; idea?: RecipeIdea }
   | { name: 'import' }
   | { name: 'importPhoto' }
-  | { name: 'show'; id: string }
+  | { name: 'show'; id: string; cook?: boolean }
   | { name: 'edit'; recipe: Recipe }
 
 export function RecipesScreen({
@@ -125,6 +128,8 @@ export function RecipesScreen({
     return () => window.removeEventListener('scroll', follow)
   }, [view])
 
+  const undo = useUndo()
+
   // Each recipe's cooks, newest first (listCooks is already in that order).
   const cooksByRecipe = useMemo(() => {
     const map = new Map<string, Cook[]>()
@@ -160,6 +165,7 @@ export function RecipesScreen({
           batches={stocked.batches}
           stockLoading={stocked.loading}
           onBack={toList}
+          startCooking={view.name === 'show' && view.cook}
           onEdit={() => openForm({ name: 'edit', recipe })}
           matches={recipes.matches}
           staples={recipes.staples}
@@ -237,6 +243,45 @@ export function RecipesScreen({
   // New ideas need no saved recipes; ranking does.
   const canSuggest = recipes.recipes.length > 0 || ideas.available
 
+  /** What the feedback sheet does for one suggestion. */
+  function feedbackActions(
+    target: Pick<FeedbackInput, 'recipeId' | 'title' | 'suggestionLogId' | 'context'>,
+  ) {
+    const { recipeId, title, suggestionLogId, context } = target
+    return {
+      onCooked: recipeId ? () => setView({ name: 'show', id: recipeId, cook: true }) : undefined,
+      onMark: (kind: 'up' | 'down' | null, reason: FeedbackInput['reason']) => {
+        if (kind) {
+          return recipes.addFeedback({
+            recipeId,
+            title,
+            kind,
+            reason,
+            suggestionLogId,
+            // Only an idea turned down is worth an evaluation case.
+            context: kind === 'down' ? context : undefined,
+          })
+        }
+        const marks = recipes.feedback.filter(
+          (f) => f.kind !== 'not_tonight' && sameTarget(f, target),
+        )
+        return recipes.removeFeedback(marks.map((f) => f.id))
+      },
+      onNotTonight: async () => {
+        const saved = await recipes.addFeedback({
+          recipeId,
+          title,
+          kind: 'not_tonight',
+          reason: null,
+          suggestionLogId,
+        })
+        if (saved)
+          undo.offer(`${title} is hidden until tomorrow`, () => void recipes.unhide(target))
+        return saved
+      },
+    }
+  }
+
   function suggestions() {
     // Without the inventory every recipe would look like it's missing everything.
     if (stocked.loading) return <p className="hint">Checking what’s in stock…</p>
@@ -258,15 +303,25 @@ export function RecipesScreen({
           onOpen={(idea) => openForm({ name: 'add', idea })}
           onAddToList={recipes.addToShoppingList}
           onOpenSetting={onOpenAiSetting}
+          feedback={recipes.feedback}
+          feedbackFor={feedbackActions}
         />
         {ideas.on !== null && <h3>From your recipes</h3>}
         <WhatToCook
-          ranked={rankRecipes({ ...stock, recipes: recipes.recipes, cooks: recipes.cooks })}
+          ranked={rankRecipes({
+            ...stock,
+            recipes: recipes.recipes,
+            cooks: recipes.cooks,
+            feedback: recipes.feedback,
+          })}
+          feedback={recipes.feedback}
+          feedbackFor={(recipeId, title) => feedbackActions({ recipeId, title })}
           cooksByRecipe={cooksByRecipe}
           shoppingList={recipes.shoppingList}
           onOpen={(id) => setView({ name: 'show', id })}
           onAddToList={recipes.addToShoppingList}
         />
+        {undo.toast}
       </>
     )
   }

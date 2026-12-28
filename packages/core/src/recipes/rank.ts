@@ -1,4 +1,5 @@
 import { daysUntil, expiryStatus } from '../inventory/dates'
+import { daysSince, DISLIKE_FADE_DAYS, hiddenTonight, markFor, type Feedback } from './feedback'
 import { unitFactor } from '../inventory/reference'
 import type { StockedBatch, Unit } from '../inventory/types'
 import { planCook, plannedPurchases, type PlanLine } from './matching'
@@ -17,6 +18,9 @@ export const RANKING = {
   recentCookDays: 14,
   /** Added for the recipe's tier. An unrated recipe gets nothing, like Just OK. */
   tier: { winner: 0.25, ok: 0, loser: -0.5 } satisfies Record<Tier, number>,
+  /** Added for "more like this", and taken off for "less like this", which fades. */
+  moreLike: 0.15,
+  lessLike: 0.5,
   /** Recipes covered less than this are left out, unless they use something expiring. */
   minCoverage: 0.5,
 }
@@ -33,9 +37,9 @@ export interface StockPlan {
 
 export interface RankedRecipe extends StockPlan {
   recipe: Recipe
-  /** The parts added up: coverage + expiry - recentCook + tier. */
+  /** The parts added up: coverage + expiry - recentCook + tier + feedback. */
   score: number
-  parts: { coverage: number; expiry: number; recentCook: number; tier: number }
+  parts: { coverage: number; expiry: number; recentCook: number; tier: number; feedback: number }
 }
 
 export interface StockInput {
@@ -51,6 +55,8 @@ export interface RankingInput extends StockInput {
   recipes: Recipe[]
   /** Newest first. */
   cooks: Cook[]
+  /** Newest first. */
+  feedback?: Feedback[]
 }
 
 /** The share of a recipe's ingredients in stock, 0 to 1. A short one counts for the part there is. */
@@ -121,10 +127,17 @@ function recentCookPenalty(cooks: Cook[], today: Date): number {
   return RANKING.recentCook * Math.max(0, 1 - daysAgo / RANKING.recentCookDays)
 }
 
+function feedbackScore(mark: Feedback | undefined, today: Date): number {
+  if (!mark) return 0
+  if (mark.kind === 'up') return RANKING.moreLike
+  return -RANKING.lessLike * (1 - daysSince(mark, today) / DISLIKE_FADE_DAYS)
+}
+
 /**
  * The household's recipes in the order to suggest them: ones that use up expiring food first, then
- * by how much is in stock, with Winners higher and recently cooked ones and Losers lower. Recipes
- * that use nothing expiring and are mostly missing are left out.
+ * by how much is in stock, with Winners higher and recently cooked ones and Losers lower, and what
+ * was asked for more or less of moved to match. Recipes that use nothing expiring and are mostly
+ * missing are left out, and so are those put off until tomorrow.
  */
 export function rankRecipes({
   recipes,
@@ -133,9 +146,12 @@ export function rankRecipes({
   matches,
   staples,
   cooks,
+  feedback = [],
   today = new Date(),
 }: RankingInput): RankedRecipe[] {
+  const target = ({ id, title }: Recipe) => ({ recipeId: id, title })
   return recipes
+    .filter((recipe) => !hiddenTonight(feedback, target(recipe), today))
     .map((recipe): RankedRecipe => {
       const plan = planStock(recipe, { stocked, units, matches, staples, today })
       const mine = cooks.filter((c) => c.recipeId === recipe.id)
@@ -145,8 +161,9 @@ export function rankRecipes({
         expiry: RANKING.expiringItem * plan.usesUp.length,
         recentCook: recentCookPenalty(mine, today),
         tier: tier ? RANKING.tier[tier] : 0,
+        feedback: feedbackScore(markFor(feedback, target(recipe), today), today),
       }
-      const score = parts.coverage + parts.expiry - parts.recentCook + parts.tier
+      const score = parts.coverage + parts.expiry - parts.recentCook + parts.tier + parts.feedback
       return { recipe, score, parts, ...plan }
     })
     .filter((r) => r.usesUp.length > 0 || r.parts.coverage >= RANKING.minCoverage)

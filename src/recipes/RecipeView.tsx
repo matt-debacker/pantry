@@ -41,6 +41,8 @@ interface Props {
   batches: StockedBatch[]
   stockLoading: boolean
   onBack: () => void
+  /** Opens on the first step of logging a cook. */
+  startCooking?: boolean
   onEdit: () => void
   /** Remembered ingredient-to-product matches. */
   matches: IngredientMatch[]
@@ -89,7 +91,9 @@ export function RecipeView(props: Props) {
   const { recipe, cooks, units, matches, staples, shoppingList, batches } = props
   const loading = props.stockLoading
   // The open step of logging a cook: the form, then confirming the ingredients.
-  const [logging, setLogging] = useState<'form' | 'confirm' | null>(null)
+  const [logging, setLogging] = useState<'form' | 'confirm' | null>(
+    props.startCooking ? 'form' : null,
+  )
   // The date, rating and notes from the form, kept so that Back shows them again.
   const [draft, setDraft] = useState<CookInput | null>(null)
   const [cookStatus, setCookStatus] = useState<string | null>(null)
