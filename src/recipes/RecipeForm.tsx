@@ -1,20 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import { amountToSave } from '@shelftotable/core/recipes/format'
-import { UnitSelect } from '../ui/UnitSelect'
+import { splitCombined } from '@shelftotable/core/recipes/parseIngredient'
 import type { Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
 import { ErrorMessage } from '../ui/ErrorMessage'
-import { GrowingInput } from '../ui/GrowingInput'
+import { isBlank, sectionDrafts, type SectionDraft } from './ingredientDrafts'
+import { IngredientFields } from './IngredientFields'
 import { PhotoViewer } from './PhotoViewer'
 import { useOneAtATime } from '../ui/useOneAtATime'
-
-interface IngredientDraft {
-  key: number
-  amount: string
-  unit: string
-  name: string
-  note: string
-}
 
 /**
  * What would be lost by closing the form: typing in a blank new recipe ('new') or in one that
@@ -39,28 +32,15 @@ interface Props {
   onUnsaved?: (unsaved: UnsavedRecipe | null) => void
 }
 
-let nextKey = 0
-const draft = (i?: RecipeInput['ingredients'][number]): IngredientDraft => ({
-  key: nextKey++,
-  amount: i?.amount === null || i?.amount === undefined ? '' : String(i.amount),
-  unit: i?.unit ?? '',
-  name: i?.name ?? '',
-  note: i?.note ?? '',
-})
-
-/** An untouched row, which isn't saved. */
-const isBlank = (row: IngredientDraft) =>
-  !row.name.trim() && !row.amount.trim() && !row.unit && !row.note.trim()
+/** The rows to save, each with the name of its section. Empty sections have none. */
+const filledRows = (sections: SectionDraft[]) =>
+  sections.flatMap(({ name, rows }) =>
+    rows.filter((row) => !isBlank(row)).map((row) => ({ ...row, section: name })),
+  )
 
 /** The form's contents as text, to tell whether anything was changed. */
-const contents = (title: string, ingredients: IngredientDraft[], steps: string) =>
-  JSON.stringify([
-    title,
-    ingredients
-      .filter((row) => !isBlank(row))
-      .map(({ amount, unit, name, note }) => [amount, unit, name, note]),
-    steps,
-  ])
+const contents = (title: string, sections: SectionDraft[], steps: string) =>
+  JSON.stringify([title, filledRows(sections).map(({ key: _key, ...row }) => row), steps])
 
 export function RecipeForm({
   units,
@@ -75,15 +55,13 @@ export function RecipeForm({
 }: Props) {
   const start = initial ?? imported ?? idea
   const [title, setTitle] = useState(start?.title ?? '')
-  const [ingredients, setIngredients] = useState<IngredientDraft[]>(() =>
-    start?.ingredients.length ? start.ingredients.map(draft) : [draft(), draft()],
-  )
+  const [sections, setSections] = useState(() => sectionDrafts(start?.ingredients))
   const [steps, setSteps] = useState(start?.steps.join('\n') ?? '')
   const [error, setError] = useState<string | null>(null)
   const [viewing, setViewing] = useState(false)
   const { busy: saving, run } = useOneAtATime()
 
-  const now = contents(title, ingredients, steps)
+  const now = contents(title, sections, steps)
   const [before] = useState(now)
   const unsaved = now !== before ? (start ? 'changed' : 'new') : imported ? 'imported' : null
   useEffect(() => {
@@ -91,16 +69,15 @@ export function RecipeForm({
     return () => onUnsaved?.(null)
   }, [onUnsaved, unsaved])
 
-  const change = (key: number, patch: Partial<IngredientDraft>) =>
-    setIngredients((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)))
-
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!title.trim()) return setError('Enter a title.')
     // A row with only an amount, unit or note is missing its name, not empty.
-    const unnamed = ingredients.findIndex((row) => !isBlank(row) && !row.name.trim())
+    const unnamed = sections
+      .flatMap((section) => section.rows)
+      .findIndex((row) => !isBlank(row) && !row.name.trim())
     if (unnamed !== -1) return setError(`Enter a name for ingredient ${unnamed + 1}, or remove it.`)
-    const filled = ingredients.filter((row) => !isBlank(row))
+    const filled = filledRows(sections)
     for (const row of filled) {
       if (Number.isNaN(amountToSave(row.amount)))
         return setError(`Enter an amount above 0 for ${row.name.trim()}, or leave it empty.`)
@@ -112,12 +89,17 @@ export function RecipeForm({
       onSubmit({
         title,
         steps: steps.split('\n'),
-        ingredients: filled.map((row) => ({
-          name: row.name,
-          amount: amountToSave(row.amount),
-          unit: row.unit || null,
-          note: row.note || null,
-        })),
+        // Split now rather than when shown, so an older app that saves it again keeps the section.
+        ingredients: splitCombined(
+          filled.map((row) => ({
+            name: row.name,
+            amount: amountToSave(row.amount),
+            unit: row.unit || null,
+            note: row.note || null,
+            section: row.section,
+          })),
+          units,
+        ),
         sourceUrl: imported?.sourceUrl,
         photo: imported?.photo,
       }),
@@ -165,51 +147,7 @@ export function RecipeForm({
         <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus required />
       </label>
 
-      <fieldset className="ingredients">
-        <legend>Ingredients</legend>
-        {ingredients.map((row, index) => (
-          <div className="ingredient-row" key={row.key}>
-            <GrowingInput
-              className="ingredient-name"
-              label={`Ingredient ${index + 1}`}
-              placeholder="flour"
-              value={row.name}
-              onChange={(name) => change(row.key, { name })}
-            />
-            <input
-              aria-label={`Amount ${index + 1}`}
-              inputMode="decimal"
-              placeholder="2"
-              value={row.amount}
-              onChange={(e) => change(row.key, { amount: e.target.value })}
-            />
-            <UnitSelect
-              label={`Unit ${index + 1}`}
-              units={units}
-              value={row.unit}
-              onChange={(unit) => change(row.key, { unit })}
-            />
-            <GrowingInput
-              className="ingredient-note"
-              label={`Note ${index + 1}`}
-              placeholder="note (optional)"
-              value={row.note}
-              onChange={(note) => change(row.key, { note })}
-            />
-            <button
-              type="button"
-              className="ingredient-remove"
-              aria-label={`Remove ingredient ${index + 1}`}
-              onClick={() => setIngredients((rows) => rows.filter((r) => r.key !== row.key))}
-            >
-              ✕
-            </button>
-          </div>
-        ))}
-        <button type="button" onClick={() => setIngredients((rows) => [...rows, draft()])}>
-          Add ingredient
-        </button>
-      </fieldset>
+      <IngredientFields sections={sections} units={units} onChange={setSections} />
 
       <label>
         Steps, one per line

@@ -48,9 +48,9 @@ describe('RecipesScreen', () => {
     const [saved] = await store.listRecipes()
     expect(saved.steps).toEqual(['Mix', 'Fry'])
     expect(saved.ingredients).toEqual([
-      { name: 'flour', amount: 2, unit: 'cups', note: 'sifted' },
-      { name: 'salt', amount: null, unit: null, note: null },
-      { name: 'egg', amount: 1.5, unit: null, note: null },
+      { name: 'flour', amount: 2, unit: 'cups', note: 'sifted', section: null },
+      { name: 'salt', amount: null, unit: null, note: null, section: null },
+      { name: 'egg', amount: 1.5, unit: null, note: null, section: null },
     ])
   })
 
