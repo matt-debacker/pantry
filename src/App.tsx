@@ -474,6 +474,7 @@ export default function App({
                             client={settings}
                             onLeft={refresh}
                             onRenamed={refresh}
+                            onInviteCode={receiveInvite}
                             besideLeave={deleteAccount(household)}
                           >
                             <StaplesSection />
