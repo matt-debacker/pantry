@@ -6,8 +6,16 @@ export interface ImportedRecipe {
    * metric amount added when it keeps that elsewhere: "2 cups (260 g) flour, sifted".
    */
   ingredients: string[]
+  /**
+   * The section of each ingredient, in the same order, such as "Curd", or null for none. Left out
+   * when the page has no sections, and ignored by app builds from before sections.
+   */
+  sections?: (string | null)[]
   steps: string[]
 }
+
+import { headingLines, pageSections } from './sections.ts'
+import { cleanText } from './text.ts'
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 type JsonObject = { [key: string]: Json }
@@ -26,12 +34,18 @@ export function extractRecipe(html: string): ImportedRecipe | null {
     if (!recipe) continue
     const title = cleanText(recipe.name)
     const ingredients = textList(recipe.recipeIngredient ?? recipe.ingredients)
-    if (title && ingredients.length > 0)
+    if (title && ingredients.length > 0) {
+      const listed = headingLines(ingredients)
+      const lines = listed.map((line) => line.text)
+      // The page's own groups come first; headings among the lines are the fallback.
+      const sections = pageSections(lines, html) ?? listed.map((line) => line.section)
       return {
         title,
-        ingredients: withMetric(ingredients, html),
+        ingredients: withMetric(lines, html),
+        ...(sections.some((section) => section !== null) && { sections }),
         steps: instructionSteps(recipe.recipeInstructions),
       }
+    }
   }
   return null
 }
@@ -110,47 +124,6 @@ function findRecipe(data: Json, depth = 0): JsonObject | null {
     if (found) return found
   }
   return null
-}
-
-const ENTITIES: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: "'",
-  nbsp: ' ',
-  frac12: '½',
-  frac14: '¼',
-  frac34: '¾',
-  deg: '°',
-  ndash: '–',
-  mdash: '—',
-  rsquo: '’',
-  lsquo: '‘',
-  rdquo: '”',
-  ldquo: '“',
-  hellip: '…',
-}
-
-function decodeEntities(text: string): string {
-  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (match, code: string) => {
-    if (code[0] === '#') {
-      const point =
-        code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : Number(code.slice(1))
-      return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : match
-    }
-    return ENTITIES[code.toLowerCase()] ?? match
-  })
-}
-
-/** Plain text: no HTML tags or entities, and runs of whitespace made one space. */
-function cleanText(value: Json | undefined): string {
-  if (typeof value !== 'string') return ''
-  // Entities are decoded twice because some sites escape them twice ("&amp;frac12;").
-  // Block tags become a space; inline tags such as <b> go without one.
-  const noTags = value.replace(/<\/?(p|br|div|li|ul|ol|h\d)\b[^>]*>/gi, ' ').replace(/<[^>]*>/g, '')
-  const decoded = decodeEntities(decodeEntities(noTags))
-  return decoded.replace(/\s+/g, ' ').trim()
 }
 
 function textList(value: Json | undefined): string[] {

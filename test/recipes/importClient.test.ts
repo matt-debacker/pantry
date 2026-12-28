@@ -47,6 +47,30 @@ describe('importRecipeFromLink', () => {
     })
   })
 
+  it('puts each line in its section, keeping them aligned past a blank line', async () => {
+    const { client } = clientReturning({
+      data: {
+        recipe: {
+          title: 'Tart',
+          ingredients: ['1 lemon', ' ', 'Salt and pepper', '2 eggs'],
+          sections: ['Curd', null, 'Crust', null],
+          steps: [],
+          sourceUrl: 'https://food.example/tart',
+        },
+      },
+      error: null,
+    })
+    const result = await importRecipeFromLink(client, 'https://food.example/tart', BUILT_IN_UNITS)
+    expect('recipe' in result && result.recipe.ingredients.map((i) => [i.name, i.section])).toEqual(
+      [
+        ['lemon', 'Curd'],
+        ['Salt', 'Crust'],
+        ['pepper', 'Crust'],
+        ['eggs', undefined],
+      ],
+    )
+  })
+
   it('drops blank ingredient lines', async () => {
     const { client } = clientReturning({
       data: {
