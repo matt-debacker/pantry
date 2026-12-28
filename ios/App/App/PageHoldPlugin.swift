@@ -64,6 +64,8 @@ public class PageHoldPlugin: CAPPlugin, CAPBridgedPlugin {
         // With the keyboard open the page can be scrolled further than it goes without it, and iOS
         // moves it back as the keyboard closes, a frame before the sheet can follow. So it is moved
         // back now, behind the sheet.
+        // No bottom inset is added, unlike in putBack: the aim is where the page rests with the
+        // keyboard closed, and Capacitor's web view adds no inset of its own (`never`).
         let offset = scrollView.contentOffset
         let lowest = max(0, scrollView.contentSize.height - scrollView.bounds.height)
         held = CGPoint(x: offset.x, y: min(offset.y, lowest))
