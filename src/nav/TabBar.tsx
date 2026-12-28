@@ -1,4 +1,5 @@
 import { Icon, type IconName } from '../ui/icons'
+import { useHeightAboveKeyboard } from '../ui/useCoveredHeight'
 
 export type Tab = 'pantry' | 'recipes' | 'shopping' | 'household'
 
@@ -9,7 +10,10 @@ const TABS: { tab: Tab; label: string; icon: IconName }[] = [
   { tab: 'household', label: 'Household', icon: 'home' },
 ]
 
-/** The bottom bar: Pantry and Recipes, the Add button in the middle, then Shopping and Household. */
+/**
+ * The bottom bar: Pantry and Recipes, the Add button in the middle, then Shopping and Household.
+ * It is hidden while the on-screen keyboard is open.
+ */
 export function TabBar({
   current,
   tabs,
@@ -22,6 +26,7 @@ export function TabBar({
   onSelect: (tab: Tab) => void
   onAdd: () => void
 }) {
+  const keyboardOpen = useHeightAboveKeyboard() > 0
   const shown = TABS.filter((t) => tabs.includes(t.tab))
   // The Add button sits in the middle however many tabs there are.
   const half = Math.ceil(shown.length / 2)
@@ -38,7 +43,7 @@ export function TabBar({
     </button>
   )
   return (
-    <nav className="tab-bar" aria-label="Sections">
+    <nav className={keyboardOpen ? 'tab-bar keyboard-open' : 'tab-bar'} aria-label="Sections">
       {shown.slice(0, half).map(button)}
       <button type="button" className="tab-add" aria-label="Add" onClick={onAdd}>
         <Icon name="plus" />
