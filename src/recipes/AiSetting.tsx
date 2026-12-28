@@ -13,10 +13,11 @@ export function AiSetting({ ideas }: { ideas: RecipeIdeas }) {
       <p className="hint">
         Claude can write new recipes that use what’s in your pantry, expiring food first, and read a
         recipe or a grocery receipt from a photo. Turning this on, for everyone in your household,
-        sends Anthropic your pantry items (names, amounts and expiry dates) and any recipe tags when
-        someone asks for ideas, and the photo when someone imports a recipe or scans a receipt. A
-        receipt can show the store, the date and part of a card number. Shelf To Table doesn’t keep
-        receipt photos, or send anyone’s name or email.
+        sends Anthropic your pantry items (names, amounts and expiry dates), any recipe tags and the
+        names of earlier ideas marked more or less like this, with the reason, when someone asks for
+        ideas, and the photo when someone imports a recipe or scans a receipt. A receipt can show
+        the store, the date and part of a card number. Shelf To Table doesn’t keep receipt photos,
+        or send anyone’s name or email.
       </p>
       <label className="ai-toggle">
         <input

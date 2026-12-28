@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { unwrap } from '../lib/supabaseError'
+import type { Feedback, FeedbackInput } from './feedback'
 import { photoBase64 } from './photoClient'
 import {
   cleanCook,
@@ -56,6 +57,15 @@ interface CookRow {
   created_at: string
 }
 
+interface FeedbackRow {
+  id: string
+  recipe_id: string | null
+  title: string
+  kind: Feedback['kind']
+  reason: Feedback['reason']
+  created_at: string
+}
+
 interface ShoppingRow {
   id: string
   name: string
@@ -71,6 +81,7 @@ interface ShoppingRow {
 // the newest column yet.
 const RECIPE_COLUMNS = '*, recipe_ingredients (position, name, amount, unit, note, section)'
 const COOK_COLUMNS = 'id, recipe_id, cooked_on, rating, notes, cooked_by, created_at'
+const FEEDBACK_COLUMNS = 'id, recipe_id, title, kind, reason, created_at'
 const PHOTOS = 'recipe-photos'
 const SHOPPING_COLUMNS = 'id, name, amount, unit, recipe_id, checked_at, added_by, created_at'
 
@@ -213,6 +224,60 @@ export class SupabaseRecipeStore implements RecipeStore {
     unwrap(await this.client.from('cook_log').delete().eq('id', id))
   }
 
+  async listFeedback() {
+    // "Not tonight" only counts today, so old ones don't crowd marks out of the limit. Two days
+    // back covers today in any time zone.
+    const since = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
+    const result = await this.client
+      .from('suggestion_feedback')
+      .select(FEEDBACK_COLUMNS)
+      .or(`kind.neq.not_tonight,created_at.gte.${since}`)
+      .order('created_at', { ascending: false })
+      .limit(500)
+    // A database without the table yet still loads the recipes.
+    if (result.error?.code === 'PGRST205' || result.error?.code === '42P01') return []
+    return unwrap<FeedbackRow[]>(result).map(({ recipe_id, created_at, ...row }): Feedback => ({
+      ...row,
+      recipeId: recipe_id,
+      createdAt: created_at,
+    }))
+  }
+
+  async addFeedback(input: FeedbackInput) {
+    const { recipeId, title, kind, reason, suggestionLogId = null, context = null } = input
+    const added = unwrap<{ id: string }>(
+      await this.client
+        .from('suggestion_feedback')
+        .insert({
+          recipe_id: recipeId,
+          title,
+          kind,
+          reason,
+          suggestion_log_id: suggestionLogId,
+          context,
+        })
+        .select('id')
+        .single(),
+    )
+    if (kind === 'not_tonight') return
+    // The one it replaces goes, context and all: an idea since liked is no case of a bad one.
+    // The new one first, so a failure here leaves a mark rather than none; the newest one counts.
+    const earlier = this.client
+      .from('suggestion_feedback')
+      .delete()
+      .neq('id', added.id)
+      .in('kind', ['up', 'down'])
+    unwrap(
+      await (recipeId
+        ? earlier.eq('recipe_id', recipeId)
+        : earlier.is('recipe_id', null).eq('title', title)),
+    )
+  }
+
+  async removeFeedback(ids: string[]) {
+    unwrap(await this.client.from('suggestion_feedback').delete().in('id', ids))
+  }
+
   async listMatches() {
     const result = await this.client
       .from('ingredient_matches')
@@ -330,7 +395,13 @@ export class SupabaseRecipeStore implements RecipeStore {
 
   subscribe(onChange: () => void) {
     const tables = ['recipes', 'recipe_ingredients', 'cook_log', 'ingredient_matches', 'staples']
-    return this.listen('recipe-changes', tables, onChange)
+    const stop = this.listen('recipe-changes', tables, onChange)
+    // Its own channel, so a database without the table yet doesn't stop the others.
+    const stopFeedback = this.listen('feedback-changes', ['suggestion_feedback'], onChange)
+    return () => {
+      stop()
+      stopFeedback()
+    }
   }
 
   subscribeShoppingList(onChange: () => void) {

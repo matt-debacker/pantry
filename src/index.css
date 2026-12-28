@@ -834,13 +834,26 @@ div.household-bar {
   border-radius: 0;
 }
 
+.card-actions {
+  display: flex;
+  border-top: 1px solid var(--line);
+}
+
+.card-actions > button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 0;
+}
+
 /* Shrinking or an outer focus ring would break away from the card or be cut off by it. */
-.cook-card > button:active:enabled {
+.cook-card > button:active:enabled,
+.card-actions > button:active:enabled {
   background: var(--surface-sunk);
   transform: none;
 }
 
-.cook-card > button:focus-visible {
+.cook-card > button:focus-visible,
+.card-actions > button:focus-visible {
   outline-offset: -2px;
 }
 
@@ -850,21 +863,112 @@ div.household-bar {
   border-top-right-radius: calc(var(--radius-md) - 1px);
 }
 
-.cook-card > button:last-child {
-  border-bottom-right-radius: calc(var(--radius-md) - 1px);
+.card-actions > button:first-child {
   border-bottom-left-radius: calc(var(--radius-md) - 1px);
 }
 
-.cook-card > .add-missing {
-  min-height: 48px;
-  border-top: 1px solid var(--line);
+.card-actions > button:last-child {
+  border-bottom-right-radius: calc(var(--radius-md) - 1px);
+}
+
+.card-actions > .add-missing {
+  flex: 1;
   color: var(--herb);
 }
 
 /* Muted text, not faded, so the line above it keeps its color. */
-.cook-card > .add-missing:disabled {
+.card-actions > .add-missing:disabled {
   color: var(--ink-muted);
   opacity: 1;
+}
+
+.card-actions > .give-feedback {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-width: 120px;
+  margin-left: auto;
+  color: var(--ink-muted);
+}
+
+.card-actions > .add-missing + .give-feedback {
+  border-left: 1px solid var(--line);
+}
+
+/* Feedback on one suggestion */
+.sheet.feedback-sheet {
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.feedback-sheet h2 {
+  margin-bottom: var(--space-3);
+}
+
+.feedback-option,
+.feedback-option[aria-pressed],
+.feedback-option[aria-pressed='true'] {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-2) var(--space-1);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+}
+
+.feedback-option svg {
+  color: var(--herb);
+}
+
+.feedback-hint {
+  display: block;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.feedback-why {
+  padding-bottom: var(--space-3);
+}
+
+.feedback-why .hint {
+  margin: 0 0 var(--space-2);
+}
+
+/* The reasons on one line, as one switch. */
+.reasons {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: 999px;
+  background: var(--surface-sunk);
+}
+
+.reasons button[aria-pressed] {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.reasons button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgb(31 42 34 / 14%);
+  color: var(--herb);
 }
 
 /* New recipe ideas from Claude */

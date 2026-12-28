@@ -13,4 +13,5 @@ export const handleSuggest = (request: Request, deps: Deps): Promise<Response> =
       system: SYSTEM_PROMPT,
       input: suggestInput(body),
     }),
+    answerWith: (data, callId) => ({ ...data, callId }),
   })

@@ -167,6 +167,12 @@ The `suggest-recipes` function (`supabase/functions/suggest-recipes/`) asks Clau
    npx supabase@latest functions deploy suggest-recipes --use-api --remote=<project-ref>
    ```
 
+#### Feedback on suggestions
+
+More like this, less like this and Not tonight on each suggestion need `supabase/migrations/20270107000000_suggestion_feedback.sql`. Run it, then deploy `suggest-recipes` again, both before installing the app build that has the feedback buttons: the older function refuses a request that carries feedback.
+
+The only feedback Claude sees is the titles of its own ideas marked more or less like this, with the reason. Feedback on saved recipes and the cook log stay in the household's database.
+
 #### Recipe import from a photo
 
 The `import-recipe-photo` function (`supabase/functions/import-recipe-photo/`) has Claude read the recipe in a photo. It uses the same key, setting, daily cap, log and optional secrets as the suggestions, so set those up first, and [photo storage](#recipe-photos) for keeping the photo. Then deploy it the same way: `npx supabase@latest functions deploy import-recipe-photo --use-api --remote=<project-ref>`. Redeploy every function that asks Claude after a change to `_shared/ai.ts`, `_shared/aiHandler.ts` or `_shared/aiDeps.ts`.

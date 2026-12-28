@@ -44,7 +44,7 @@ describe('What can I cook?', () => {
     expect(cards[0]).toHaveTextContent('Uses up Spinach, need to buy feta')
     expect(cards[1]).toHaveTextContent('Everything is in stock')
 
-    await user.click(within(cards[1]).getByRole('button', { name: /Plain rice/ }))
+    await user.click(within(cards[1]).getByRole('button', { name: /^Plain rice/ }))
     await user.click(screen.getByRole('button', { name: 'Back to recipes' }))
     expect(screen.getByRole('tab', { name: 'What can I cook?' })).toHaveAttribute(
       'aria-selected',

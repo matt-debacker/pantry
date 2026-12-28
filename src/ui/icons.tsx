@@ -89,6 +89,13 @@ const PATHS = {
       <path d="M13.5 6.5l4 4" />
     </>
   ),
+  more: (
+    <g fill="currentColor" stroke="none">
+      <circle cx="5" cy="12" r="1.8" />
+      <circle cx="12" cy="12" r="1.8" />
+      <circle cx="19" cy="12" r="1.8" />
+    </g>
+  ),
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   warning: (
     <>

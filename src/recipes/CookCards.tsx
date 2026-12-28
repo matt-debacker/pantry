@@ -1,11 +1,16 @@
 import { useState } from 'react'
 import { monogram, tintFor } from '@shelftotable/core/recipes/look'
 import { rankReason, type StockPlan } from '@shelftotable/core/recipes/rank'
+import type { Feedback } from '@shelftotable/core/recipes/feedback'
 import type { Tier } from '@shelftotable/core/recipes/tiers'
 import type { ShoppingItem, ShoppingItemInput } from '@shelftotable/core/recipes/types'
 import { addedText, notYetListed } from '@shelftotable/core/shopping/lines'
+import { FeedbackSheet, type SheetActions } from './FeedbackSheet'
+import { Icon } from '../ui/icons'
 import { TierLabel } from './TierLabel'
 import { useOneAtATime } from '../ui/useOneAtATime'
+
+export type CardFeedback = SheetActions & { mark?: Feedback }
 
 export interface CookCard {
   id: string
@@ -14,6 +19,7 @@ export interface CookCard {
   description?: string
   plan: StockPlan
   meta?: string
+  feedback: CardFeedback
 }
 
 interface Props {
@@ -28,6 +34,9 @@ interface Props {
 export function CookCards({ cards, shoppingList, onOpen, onAddToList }: Props) {
   const [status, setStatus] = useState<string | null>(null)
   const { busy, run } = useOneAtATime()
+  // The card whose feedback sheet is open.
+  const [open, setOpen] = useState<string | null>(null)
+  const sheetFor = cards.find((card) => card.id === open)
 
   const addMissing = ({ title, plan }: CookCard) =>
     run(async () => {
@@ -62,21 +71,40 @@ export function CookCards({ cards, shoppingList, onOpen, onAddToList }: Props) {
                   {meta && <span className="meta">{meta}</span>}
                 </span>
               </button>
-              {plan.toBuy.length > 0 && (
+              <div className="card-actions">
+                {plan.toBuy.length > 0 && (
+                  <button
+                    type="button"
+                    className="add-missing"
+                    aria-label={`${listed ? 'On the shopping list' : 'Add missing to list'}: ${title}`}
+                    disabled={busy || listed}
+                    onClick={() => void addMissing(card)}
+                  >
+                    {listed ? 'On the shopping list' : 'Add missing to list'}
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="add-missing"
-                  aria-label={`${listed ? 'On the shopping list' : 'Add missing to list'}: ${title}`}
-                  disabled={busy || listed}
-                  onClick={() => void addMissing(card)}
+                  className="give-feedback"
+                  aria-label={`Feedback: ${title}`}
+                  aria-haspopup="dialog"
+                  onClick={() => setOpen(id)}
                 >
-                  {listed ? 'On the shopping list' : 'Add missing to list'}
+                  <Icon name="more" size={18} />
+                  Feedback
                 </button>
-              )}
+              </div>
             </li>
           )
         })}
       </ol>
+      {sheetFor && (
+        <FeedbackSheet
+          title={sheetFor.title}
+          {...sheetFor.feedback}
+          onClose={() => setOpen(null)}
+        />
+      )}
     </>
   )
 }

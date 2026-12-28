@@ -34,6 +34,8 @@ export interface AiTask<Body, Reply> {
     StructuredRequest<z.ZodType<Reply>>,
     'schema' | 'system' | 'input' | 'photos' | 'maxTokens'
   >
+  /** What to answer with, when it is more than Claude's reply. */
+  answerWith?: (data: Reply, callId: string) => Reply
   /** How long Claude gets, when the usual time is too short. */
   timeoutMs?: number
 }
@@ -107,5 +109,6 @@ async function answer<Body, Reply extends object>(
     .finishCall(call.callId, { ...result.stats, outcome })
     .catch((error: unknown) => console.error('could not log the AI call', error))
 
-  return 'failure' in result ? { error: 'unavailable' } : result.data
+  if ('failure' in result) return { error: 'unavailable' }
+  return task.answerWith?.(result.data, call.callId) ?? result.data
 }

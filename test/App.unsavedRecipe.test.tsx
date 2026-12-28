@@ -136,7 +136,7 @@ describe('An unsaved recipe', () => {
     const { user, visitPantry } = await open()
     await user.click(screen.getByRole('tab', { name: 'What can I cook?' }))
     await user.click(await screen.findByRole('button', { name: 'Suggest something new' }))
-    await user.click(await screen.findByRole('button', { name: /Spinach pie/ }))
+    await user.click(await screen.findByRole('button', { name: /^Spinach pie/ }))
     await user.type(await title(), ' for two')
     await visitPantry()
     expect(await title()).toHaveValue('Spinach pie for two')
