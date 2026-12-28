@@ -50,6 +50,19 @@ describe('Sheet', () => {
     expect(screen.getByRole('dialog', { name: 'Busy' })).toHaveFocus()
   })
 
+  it('does not focus a date field on opening, as iOS would open its calendar', async () => {
+    const user = userEvent.setup()
+    render(
+      <Sheet label="Log a cook" onClose={vi.fn()}>
+        <input type="date" aria-label="Date cooked" />
+        <button type="button">Next</button>
+      </Sheet>,
+    )
+    expect(screen.getByRole('dialog', { name: 'Log a cook' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByLabelText('Date cooked')).toHaveFocus()
+  })
+
   it('closes on a tap outside only when allowed', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()

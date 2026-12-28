@@ -273,9 +273,8 @@ export function BatchForm({
             .join(', ')}
         </p>
       )}
-      {known && (
-        <p className="hint">{shared ? 'Shared product' : 'Adds a batch to an existing product'}</p>
-      )}
+      {shared && <p className="hint">Shared product</p>}
+      {known && !shared && !initial && <p className="hint">Adds a batch to an existing product</p>}
 
       <div className="row">
         <label>
