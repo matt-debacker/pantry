@@ -155,6 +155,20 @@ describe('Scrolling in Recipes', () => {
     expect(document.documentElement.scrollTop).toBe(200)
   })
 
+  it('keeps the list’s place through a look at another tab', async () => {
+    const { user, goTo } = await open()
+    await goTo('Recipes')
+    await screen.findByRole('button', { name: /Toast/ })
+    scrollTo(500)
+    await goTo('Pantry')
+    // Same place as the list, so a browser sends no scroll event on return.
+    scrollTo(500)
+    await goTo('Recipes')
+    await user.click(await screen.findByRole('button', { name: /Toast/ }))
+    await user.click(screen.getByRole('button', { name: 'Back to recipes' }))
+    expect(document.documentElement.scrollTop).toBe(500)
+  })
+
   it('leaves another tab where it is when a save finishes behind it', async () => {
     const { user, recipeStore, goTo, openToast } = await open()
     await openToast()

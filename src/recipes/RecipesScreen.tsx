@@ -110,14 +110,19 @@ export function RecipesScreen({
       scrolledView.current = view
       onScrollTo?.(view.name === 'list' ? listTop.current : 0)
     }
+  }, [view, onScrollTo])
+  // Not a layout effect: the app has put a list that just mounted back in its place by now. Only
+  // the tab on show has a list open, so this never follows another tab.
+  useEffect(() => {
     if (view.name !== 'list') return
     // Followed as it scrolls: once another view is up, the page may be too short to tell.
     const follow = () => {
       listTop.current = document.documentElement.scrollTop
     }
+    follow()
     window.addEventListener('scroll', follow, { passive: true })
     return () => window.removeEventListener('scroll', follow)
-  }, [view, onScrollTo])
+  }, [view])
 
   // Each recipe's cooks, newest first (listCooks is already in that order).
   const cooksByRecipe = useMemo(() => {
