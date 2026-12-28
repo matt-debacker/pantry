@@ -19,6 +19,34 @@ export interface StructuredRequest<Schema extends z.ZodType> {
   timeoutMs: number
   /** Room for the model's thinking as well as the reply; both count. */
   maxTokens?: number
+  /** Things Claude may look up before it replies. Each look-up round is another API call. */
+  tools?: Tool[]
+}
+
+/** A read-only look-up Claude can ask for. Make one with defineTool. */
+export interface Tool {
+  name: string
+  description: string
+  /** What Claude's arguments must look like; they are checked before `run`. */
+  input: z.ZodType
+  run: (input: unknown) => unknown
+}
+
+/** A Tool whose `run` is typed by its input schema. */
+export const defineTool = <Input extends z.ZodType>(
+  tool: Omit<Tool, 'input' | 'run'> & { input: Input; run: (input: z.infer<Input>) => unknown },
+): Tool => tool as Tool
+
+/** Limits on the tool loop; going over either is a 'tool_limit' failure. */
+export const MAX_TOOL_CALLS = 8
+export const MAX_TOOL_RESULT_CHARS = 12_000
+
+/** One look-up, for the log: sizes and time, never what was in it. */
+export interface ToolCallStats {
+  name: string
+  inputChars: number
+  outputChars: number
+  latencyMs: number
 }
 
 /**
@@ -26,10 +54,12 @@ export interface StructuredRequest<Schema extends z.ZodType> {
  * - truncated: the reply was cut off
  * - invalid: the reply doesn't fit the schema
  * - timeout: no reply in time
+ * - tool_limit: Claude asked for too many look-ups, or one answered with too much
  * - unreachable: the API couldn't be reached, or was busy after the SDK's retries
  * - rejected: the API turned the request down, such as a bad key or no credit
  */
-export type AiFailure = 'refusal' | 'truncated' | 'invalid' | 'timeout' | 'unreachable' | 'rejected'
+export type AiFailure =
+  'refusal' | 'truncated' | 'invalid' | 'timeout' | 'tool_limit' | 'unreachable' | 'rejected'
 
 /** What a call cost and how it ended. Tokens and stop reason are null when no reply came back. */
 export interface CallStats {
@@ -39,6 +69,8 @@ export interface CallStats {
   outputTokens: number | null
   latencyMs: number
   stopReason: string | null
+  /** Set when tools were offered. Tokens and latency above cover every round. */
+  toolCalls?: ToolCallStats[]
 }
 
 export type StructuredResult<T> =
@@ -81,6 +113,39 @@ function userContent(input: string, photos: string[]): Anthropic.MessageParam['c
   ]
 }
 
+/** A tool as the API takes it. Strict makes Claude's arguments follow the schema. */
+function toolParam({ name, description, input }: Tool): Anthropic.Tool {
+  // The SDK's helper drops the limits the API's schemas don't support; Zod still checks them.
+  const { schema } = zodOutputFormat(input)
+  return { name, description, strict: true, input_schema: schema as Anthropic.Tool.InputSchema }
+}
+
+/** Runs one tool Claude asked for. A mistake in the request goes back to Claude to fix. */
+async function runTool(
+  tools: Tool[],
+  call: Anthropic.ToolUseBlock,
+): Promise<{ result: Anthropic.ToolResultBlockParam; stats: ToolCallStats }> {
+  const startedAt = Date.now()
+  const tool = tools.find(({ name }) => name === call.name)
+  // Claude's arguments are untrusted input, so they are checked even though the tool is strict.
+  const args = tool?.input.safeParse(call.input)
+  const content = args?.success
+    ? JSON.stringify(await tool!.run(args.data))
+    : tool
+      ? 'Invalid arguments.'
+      : 'No such tool.'
+  return {
+    result: { type: 'tool_result', tool_use_id: call.id, content, is_error: !args?.success },
+    stats: {
+      // A name that isn't a tool is Claude's own text, so it stays out of the log.
+      name: tool?.name ?? 'unknown',
+      inputChars: JSON.stringify(call.input).length,
+      outputChars: content.length,
+      latencyMs: Date.now() - startedAt,
+    },
+  }
+}
+
 /** Sets up calls to Claude with this API key. `fetch` is passed in by tests. */
 export function createGenerateStructured(
   apiKey: string,
@@ -97,37 +162,70 @@ export function createGenerateStructured(
     effort,
     timeoutMs,
     maxTokens = DEFAULT_MAX_TOKENS,
+    tools,
   }) => {
     const startedAt = Date.now()
+    // One time limit for all the rounds together.
+    const signal = AbortSignal.timeout(timeoutMs)
+    const messages: Anthropic.MessageParam[] = [
+      { role: 'user', content: userContent(input, photos) },
+    ]
+    const toolCalls: ToolCallStats[] = []
     let message: Anthropic.Message | null = null
+    let inputTokens: number | null = null
+    let outputTokens: number | null = null
     const stats = (): CallStats => ({
       model,
       effort,
-      inputTokens: message?.usage.input_tokens ?? null,
-      outputTokens: message?.usage.output_tokens ?? null,
+      inputTokens,
+      outputTokens,
       latencyMs: Date.now() - startedAt,
       stopReason: message?.stop_reason ?? null,
+      ...(tools && { toolCalls }),
     })
 
-    try {
-      // create, not parse: parse throws on a cut-off reply, which would hide the
-      // stop reason and the tokens it cost.
-      message = await client.messages.create(
-        {
-          model,
-          max_tokens: maxTokens,
-          system,
-          messages: [{ role: 'user', content: userContent(input, photos) }],
-          output_config: { effort, format: zodOutputFormat(schema) },
-        },
-        { signal: AbortSignal.timeout(timeoutMs) },
+    // Without tools this goes round once. With them: Claude asks, we look up and send
+    // the results back, until it replies.
+    for (;;) {
+      try {
+        // create, not parse: parse throws on a cut-off reply, which would hide the
+        // stop reason and the tokens it cost.
+        message = await client.messages.create(
+          {
+            model,
+            max_tokens: maxTokens,
+            system,
+            messages,
+            ...(tools && { tools: tools.map(toolParam) }),
+            output_config: { effort, format: zodOutputFormat(schema) },
+          },
+          { signal },
+        )
+      } catch (error) {
+        const failure = failureOf(error)
+        // The type and status say what to fix (401 is the key, 400 can be no credit).
+        const { name, status, type } = error as { name?: string; status?: number; type?: string }
+        console.error('AI call failed', { failure, name, status, type })
+        return { failure, stats: stats() }
+      }
+      inputTokens = (inputTokens ?? 0) + message.usage.input_tokens
+      outputTokens = (outputTokens ?? 0) + message.usage.output_tokens
+      // Only this stop reason means the tool requests are complete and safe to run.
+      if (!tools || message.stop_reason !== 'tool_use') break
+
+      const calls = message.content.filter((block) => block.type === 'tool_use')
+      if (calls.length === 0) break
+      if (toolCalls.length + calls.length > MAX_TOOL_CALLS)
+        return { failure: 'tool_limit', stats: stats() }
+      const done = await Promise.all(calls.map((call) => runTool(tools, call)))
+      toolCalls.push(...done.map((one) => one.stats))
+      if (done.some((one) => one.stats.outputChars > MAX_TOOL_RESULT_CHARS))
+        return { failure: 'tool_limit', stats: stats() }
+      // Claude's turn goes back unchanged (thinking included), then all the results at once.
+      messages.push(
+        { role: 'assistant', content: message.content },
+        { role: 'user', content: done.map((one) => one.result) },
       )
-    } catch (error) {
-      const failure = failureOf(error)
-      // The type and status say what to fix (401 is the key, 400 can be no credit).
-      const { name, status, type } = error as { name?: string; status?: number; type?: string }
-      console.error('AI call failed', { failure, name, status, type })
-      return { failure, stats: stats() }
     }
 
     if (message.stop_reason === 'refusal') return { failure: 'refusal', stats: stats() }

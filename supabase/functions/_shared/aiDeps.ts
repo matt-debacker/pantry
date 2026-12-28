@@ -38,6 +38,8 @@ const supabase = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KE
 export const deps: Deps = {
   model: env('AI_MODEL') || 'claude-haiku-5-5',
   effort: effortFromEnv(),
+  // The AI_SUGGEST_MODE secret: 'tools' tries tool use (#95). Anything else is the single prompt.
+  suggestMode: env('AI_SUGGEST_MODE') === 'tools' ? 'tools' : 'prompt',
   generate: createGenerateStructured(env('ANTHROPIC_API_KEY') || 'not-set'),
   userIdFor: async (authorization) => {
     const { data, error } = await supabase.auth.getUser(authorization.replace(/^Bearer\s+/i, ''))
@@ -55,7 +57,7 @@ export const deps: Deps = {
     if (error) throw error
     return data.refused ? { refused: data.refused } : { callId: data.call_id }
   },
-  finishCall: async (callId, record) => {
+  finishCall: async (callId, { toolCalls, ...record }) => {
     const { error } = await supabase
       .from('ai_calls')
       .update({
@@ -66,6 +68,8 @@ export const deps: Deps = {
         latency_ms: record.latencyMs,
         stop_reason: record.stopReason,
         outcome: record.outcome,
+        // Left out in prompt mode, so the column is only needed once tool mode is on.
+        ...(toolCalls && { tool_calls: toolCalls }),
       })
       .eq('id', callId)
     if (error) throw error

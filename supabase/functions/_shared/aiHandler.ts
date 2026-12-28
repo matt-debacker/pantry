@@ -19,6 +19,8 @@ export interface Deps {
   generate: GenerateStructured
   model: string
   effort: Effort
+  /** How suggest-recipes asks: the whole pantry up front (the default), or with tools. */
+  suggestMode?: 'prompt' | 'tools'
 }
 
 /** One function's part: what the app sends and what to ask Claude. */
@@ -32,7 +34,7 @@ export interface AiTask<Body, Reply> {
     body: Body,
   ) => Pick<
     StructuredRequest<z.ZodType<Reply>>,
-    'schema' | 'system' | 'input' | 'photos' | 'maxTokens'
+    'schema' | 'system' | 'input' | 'photos' | 'maxTokens' | 'tools'
   >
   /** How long Claude gets, when the usual time is too short. */
   timeoutMs?: number

@@ -2,7 +2,10 @@ import { roundTo3Decimals } from '../lib/round'
 import { expiryStatus } from '../inventory/dates'
 import type { StockedBatch } from '../inventory/types'
 import { takeModifiers } from './modifiers'
+import { nameMatches, words } from './names'
 import type { Ingredient, Recipe, ShoppingItemInput } from './types'
+
+export { nameMatches, words }
 
 /**
  * How an ingredient stands against the inventory:
@@ -35,34 +38,6 @@ export const isExpiredMeat = ({ product, expiryDate }: StockedBatch, today: Date
 /** What saved recipes and new ideas can count on: everything in stock but expired meat and fish. */
 export const cookableStock = (stocked: StockedBatch[], today: Date = new Date()) =>
   stocked.filter((batch) => batch.quantity > 0 && !isExpiredMeat(batch, today))
-
-/** Lower case, single spaces, and a simple plural trimmed ("Eggs" → "egg"). */
-export function words(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
-    .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
-}
-
-/**
- * Whether an inventory item's name covers an ingredient: every word of the
- * ingredient appears in the item's name, and the item's name ends with the
- * ingredient's last word (the thing itself). So "flour" finds "All-purpose
- * flour" and "eggs" finds "Large egg", but "egg" doesn't find "Egg noodles".
- * It's still loose: "butter" finds "Peanut butter". It only decides when the
- * household has no remembered match in stock (see planCook in matching.ts).
- */
-export function nameMatches(ingredientName: string, productName: string): boolean {
-  const wanted = words(ingredientName)
-  const name = words(productName)
-  const have = new Set(name)
-  return (
-    wanted.length > 0 &&
-    wanted.every((w) => have.has(w)) &&
-    name[name.length - 1] === wanted[wanted.length - 1]
-  )
-}
 
 /** Extra words to look past when matching. They stay in an ingredient's name, as they matter when buying. */
 // "Cooked" too: cooked pasta is made from the dry pasta in stock, so that is what gets used up.

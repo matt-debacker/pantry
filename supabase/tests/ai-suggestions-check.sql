@@ -45,7 +45,8 @@ declare
 begin
   select call_id into first_call from start_ai_call('a1a1a1a1-0000-0000-0000-0000000000a1', 2);
   assert first_call is not null, 'the first call starts';
-  update ai_calls set outcome = 'passed' where id = first_call;
+  update ai_calls set outcome = 'passed', tool_calls = '[{"name": "list_pantry"}]'
+    where id = first_call;
   assert (select refused from start_ai_call('a1a1a1a1-0000-0000-0000-0000000000a1', 2)) is null,
     'the second call starts';
   assert (select refused from start_ai_call('a1a1a1a1-0000-0000-0000-0000000000a1', 2)) = 'daily_cap',

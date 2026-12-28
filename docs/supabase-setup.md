@@ -184,6 +184,8 @@ Turn on **Use AI for recipes and receipts** under **AI for recipes and receipts*
 
 Optional secrets, each with a default: `AI_MODEL` (`claude-haiku-5-5`), `AI_EFFORT` (`low`; also `medium` or `high`) and `AI_DAILY_CAP` (`50` calls per household in 24 hours; `0` stops all calls).
 
+To try tool use for suggestions (#95), run the migration `supabase/migrations/20270106000000_ai_tool_calls.sql`, redeploy `suggest-recipes`, then add the secret `AI_SUGGEST_MODE` = `tools`. Claude then looks the pantry up with read-only tools instead of getting it all up front. Each press is still one call towards the daily cap, but makes several API requests. Delete the secret to go back. Each look-up's name, sizes and time are in `ai_calls.tool_calls`.
+
 Every call is logged in `ai_calls`. To see the last ones, run this in **SQL Editor**:
 
 ```sql
