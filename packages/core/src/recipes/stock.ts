@@ -80,12 +80,19 @@ function coreWords(name: string): string[] {
 }
 
 /** nameMatches, looking past how the ingredient is cut, sized or prepared. */
-function looselyMatches(ingredientName: string, productName: string): boolean {
+export function looselyMatches(ingredientName: string, productName: string): boolean {
   const product = words(productName)
   if (words(ingredientName).includes('fresh') && NOT_FRESH.some((w) => product.includes(w)))
     return false
   return nameMatches(coreWords(ingredientName).join(' '), coreWords(productName).join(' '))
 }
+
+/**
+ * Whether two names say the same thing, looking past size and preparation: "Large eggs" and "Egg",
+ * but not "Butter" and "Peanut butter". For when nobody is asked which one was meant.
+ */
+export const sameFood = (a: string, b: string): boolean =>
+  looselyMatches(a, b) && looselyMatches(b, a)
 
 /**
  * The in-stock batches whose product fits an ingredient's name. A product with every word wins

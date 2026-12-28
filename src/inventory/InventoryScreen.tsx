@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { AddRequest } from '../nav/AddSheet'
 import { ScanFlow } from '../barcode/ScanFlow'
 import { Sheet } from '../ui/Sheet'
@@ -6,6 +6,9 @@ import { BatchForm, type ScanPrefill } from './BatchForm'
 import { BatchList } from './BatchList'
 import { matchesQuery } from './pantryView'
 import type { StockedBatch } from '@shelftotable/core/inventory/types'
+import type { AddedReceipt } from '../receipts/ReceiptCheck'
+import { ReceiptScan, type ScanReceipt } from '../receipts/ReceiptScan'
+import type { RecipeIdeas } from '../recipes/useRecipeIdeas'
 import { useHouseholdData } from '../household/useHouseholdData'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
 import { ErrorMessage } from '../ui/ErrorMessage'
@@ -17,32 +20,60 @@ type View =
   | { name: 'add'; scan?: ScanPrefill }
   | { name: 'edit'; batch: StockedBatch }
   | { name: 'scan' }
+  | { name: 'receipt' }
+
+/** Whether a receipt is being scanned, and whether closing it would lose anything. */
+export type OpenReceipt = 'empty' | 'unsaved' | null
 
 export function InventoryScreen({
   request,
   search,
   onSearch,
+  ideas,
+  scanReceipt,
+  onReceipt,
+  onScrollTo,
+  onOpenAiSetting,
 }: {
-  /** A pick from the Add sheet: open the scanner or the add form. */
+  /** A pick from the Add sheet: open the scanner, the receipt scan or the add form. */
   request?: AddRequest | null
   /** What is typed in the search box, held by the app so it outlasts a look at another tab. */
   search: string
   onSearch: (search: string) => void
+  /** Holds the household's AI setting, which scanning a receipt needs on. */
+  ideas: RecipeIdeas
+  /** Reads a receipt; left out where scanning isn't available. */
+  scanReceipt?: ScanReceipt
+  /** Told when a receipt is opened or closed, and when there is something in it to lose. */
+  onReceipt?: (open: OpenReceipt) => void
+  /** Scrolls this screen, now or when it is next shown. */
+  onScrollTo?: (top: number) => void
+  /** Goes to the Household tab, where AI is turned on. */
+  onOpenAiSetting?: () => void
 }) {
   const { store, inventory } = useHouseholdData()
   const { reference, products, batches, lastUnits, loading, error } = inventory
-  const [view, setView] = useState<View>(() => viewFor(request))
+  const [view, setView] = useState<View>(() => viewFor(request) ?? { name: 'list' })
   const toList = () => setView({ name: 'list' })
   const { offer: offerUndo, toast: undoToast } = useUndo()
   const [lastAdded, setLastAdded] = useState<StockedBatch | null>(null)
 
   // A new pick while this screen is already open. Picking Add item again keeps a half-filled
-  // add form; any other pick starts what was asked for.
+  // add form; any other pick starts what was asked for. Picks for other tabs change nothing here.
   const [handled, setHandled] = useState(request?.id)
   if (request && request.id !== handled) {
     setHandled(request.id)
-    if (!(request.action === 'item' && view.name === 'add')) setView(viewFor(request))
+    const next = viewFor(request)
+    if (next && !(next.name === 'add' && view.name === 'add')) setView(next)
   }
+
+  const [receiptUnsaved, setReceiptUnsaved] = useState(false)
+  const openReceipt = view.name !== 'receipt' ? null : receiptUnsaved ? 'unsaved' : 'empty'
+  useEffect(() => {
+    onReceipt?.(openReceipt)
+    return () => onReceipt?.(null)
+  }, [onReceipt, openReceipt])
+  const toTop = useCallback(() => onScrollTo?.(0), [onScrollTo])
 
   const categoryLabels = useMemo(
     () => Object.fromEntries((reference?.categories ?? []).map((c) => [c.code, c.label])),
@@ -65,6 +96,37 @@ export function InventoryScreen({
     if (!matchesQuery(batch, search)) onSearch('')
     setLastAdded(batch)
     offerUndo(`Added ${batch.product.name}.`)
+  }
+
+  function showReceiptAdded({ added, offList }: AddedReceipt) {
+    toList()
+    toTop()
+    onSearch('')
+    const items = added === 1 ? '1 item' : `${added} items`
+    offerUndo(
+      `Added ${items} to the pantry.${offList > 0 ? ` Took ${offList} off your shopping list.` : ''}`,
+    )
+  }
+
+  if (view.name === 'receipt') {
+    return (
+      <ReceiptScan
+        // Scan receipt picked again starts over.
+        key={handled}
+        ideas={ideas}
+        scan={scanReceipt}
+        onUnsaved={setReceiptUnsaved}
+        onStep={toTop}
+        onAdded={showReceiptAdded}
+        onOpenSetting={onOpenAiSetting}
+        onAddByHand={() => setView({ name: 'add' })}
+        onCancel={() => {
+          inventory.clearError()
+          toList()
+          toTop()
+        }}
+      />
+    )
   }
 
   return (
@@ -146,9 +208,10 @@ export function InventoryScreen({
   )
 }
 
-/** The view an Add sheet pick opens; anything else starts on the list. */
-function viewFor(request: AddRequest | null | undefined): View {
+/** The view an Add sheet pick opens, or null when it is for another tab. */
+function viewFor(request: AddRequest | null | undefined): View | null {
   if (request?.action === 'scan') return { name: 'scan' }
+  if (request?.action === 'scanReceipt') return { name: 'receipt' }
   if (request?.action === 'item') return { name: 'add' }
-  return { name: 'list' }
+  return null
 }

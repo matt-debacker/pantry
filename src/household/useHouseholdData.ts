@@ -1,5 +1,6 @@
 import { createContext, use } from 'react'
 import type { InventoryStore } from '@shelftotable/core/inventory/store'
+import type { ReceiptItem } from '@shelftotable/core/inventory/types'
 import type { RecipeStore } from '@shelftotable/core/recipes/store'
 import type { CookInput, CookUse } from '@shelftotable/core/recipes/types'
 import { useInventory } from '../inventory/useInventory'
@@ -10,9 +11,17 @@ export function useLoadedData(store: InventoryStore, recipeStore: RecipeStore) {
   const inventory = useInventory(store)
   const recipes = useRecipes(recipeStore, store)
   return {
-    /** For looking up barcodes. */
+    /** For looking up barcodes and what receipt lines stood for. */
     store,
-    inventory,
+    inventory: {
+      ...inventory,
+      /** Adds a receipt, then loads the shopping list again too, as bought items come off it. */
+      addReceipt: async (items: ReceiptItem[], boughtIds: string[]) => {
+        const added = await inventory.addReceipt(items, boughtIds)
+        if (added && boughtIds.length > 0) await recipes.reloadList()
+        return added
+      },
+    },
     recipes: {
       ...recipes,
       /** Cooks a recipe, then loads the stock again too, as cooking takes food off it. */

@@ -11,12 +11,14 @@ export interface StructuredRequest<Schema extends z.ZodType> {
   schema: Schema
   system: string
   input: string
-  /** A JPEG to look at, as base64. */
-  photo?: string
+  /** JPEGs to look at, as base64, in order. */
+  photos?: string[]
   model: string
   effort: Effort
   /** For the whole call, retries included. */
   timeoutMs: number
+  /** Room for the model's thinking as well as the reply; both count. */
+  maxTokens?: number
 }
 
 /**
@@ -46,8 +48,7 @@ export type GenerateStructured = <Schema extends z.ZodType>(
   request: StructuredRequest<Schema>,
 ) => Promise<StructuredResult<z.infer<Schema>>>
 
-// Room for the model's thinking as well as the reply; both count.
-const MAX_TOKENS = 8000
+const DEFAULT_MAX_TOKENS = 8000
 
 function failureOf(error: unknown): AiFailure {
   // Our own timeout aborts the request. The SDK's connection timeout error is a connection error.
@@ -68,11 +69,14 @@ function parseJson(text: string): unknown {
   }
 }
 
-/** The message to Claude. A photo goes first, which is where it reads one best. */
-function userContent(input: string, photo?: string): Anthropic.MessageParam['content'] {
-  if (!photo) return input
+/** The message to Claude. Photos go first, which is where it reads them best. */
+function userContent(input: string, photos: string[]): Anthropic.MessageParam['content'] {
+  if (photos.length === 0) return input
   return [
-    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: photo } },
+    ...photos.map((data) => ({
+      type: 'image' as const,
+      source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data },
+    })),
     { type: 'text', text: input },
   ]
 }
@@ -84,7 +88,16 @@ export function createGenerateStructured(
 ): GenerateStructured {
   const client = new Anthropic({ apiKey, ...options })
 
-  return async ({ schema, system, input, photo, model, effort, timeoutMs }) => {
+  return async ({
+    schema,
+    system,
+    input,
+    photos = [],
+    model,
+    effort,
+    timeoutMs,
+    maxTokens = DEFAULT_MAX_TOKENS,
+  }) => {
     const startedAt = Date.now()
     let message: Anthropic.Message | null = null
     const stats = (): CallStats => ({
@@ -102,9 +115,9 @@ export function createGenerateStructured(
       message = await client.messages.create(
         {
           model,
-          max_tokens: MAX_TOKENS,
+          max_tokens: maxTokens,
           system,
-          messages: [{ role: 'user', content: userContent(input, photo) }],
+          messages: [{ role: 'user', content: userContent(input, photos) }],
           output_config: { effort, format: zodOutputFormat(schema) },
         },
         { signal: AbortSignal.timeout(timeoutMs) },

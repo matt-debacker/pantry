@@ -1,6 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { InventoryStore } from './store'
-import type { Batch, BatchInput, Location, Product, ProductInput, Reference, Unit } from './types'
+import type {
+  Batch,
+  BatchInput,
+  Location,
+  Product,
+  ProductInput,
+  ReceiptItem,
+  Reference,
+  Unit,
+} from './types'
 import { unwrap } from '../lib/supabaseError'
 
 interface UnitRow {
@@ -214,6 +223,32 @@ export class SupabaseInventoryStore implements InventoryStore {
 
   async useSome(batchId: string, amount: number) {
     unwrap(await this.client.rpc('use_some', { batch_id: batchId, amount }))
+  }
+
+  async listReceiptMatches() {
+    const result = await this.client.from('receipt_matches').select('receipt_key, product_id')
+    return unwrap<{ receipt_key: string; product_id: string }[]>(result).map((row) => ({
+      receiptKey: row.receipt_key,
+      productId: row.product_id,
+    }))
+  }
+
+  async addReceipt(items: ReceiptItem[], boughtIds: string[]) {
+    // One call, so a failure part way can't leave half a receipt in the pantry.
+    unwrap(
+      await this.client.rpc('add_receipt', {
+        items: items.map((item) => ({
+          name: item.name,
+          category: item.category,
+          quantity: item.quantity,
+          unit: item.unit,
+          location: item.location,
+          expiry_date: item.expiryDate,
+          receipt_keys: item.receiptKeys,
+        })),
+        bought: boughtIds,
+      }),
+    )
   }
 
   subscribe(onChange: () => void) {

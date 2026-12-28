@@ -88,7 +88,7 @@ describe('Import from photo', () => {
     expect(await screen.findByText(/Turn on AI in the Household tab/)).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Take photo' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Go to Household' }))
-    await user.click(screen.getByRole('checkbox', { name: 'Use AI for recipes' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Use AI for recipes and receipts' }))
     expect(await screen.findByRole('button', { name: 'Take photo' })).toBeVisible()
   })
 
