@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { describeExpiry, expiryStatus, shortExpiry } from '@shelftotable/core/inventory/dates'
 import { Icon } from '../ui/icons'
 import { SearchBox } from '../ui/SearchBox'
@@ -33,6 +33,8 @@ type Item = StockedBatch
 
 interface Props {
   items: Item[]
+  /** Shown in place of the search, filters and list while there are no items. */
+  empty: ReactNode
   /** The batch just added here, to bring into view even when a filter would hide it. */
   added?: Item | null
   /** The search text. */
@@ -49,6 +51,7 @@ interface Props {
 
 export function BatchList({
   items,
+  empty,
   added = null,
   query,
   onQuery,
@@ -117,6 +120,8 @@ export function BatchList({
       document.getElementById(`row-${added.productId}`)?.scrollIntoView?.({ block: 'center' })
   }, [added])
   const filtered = filters.location !== 'all' || category !== 'all' || query.trim() !== ''
+
+  if (items.length === 0) return <section aria-label="Inventory">{empty}</section>
 
   return (
     <section aria-label="Inventory">
@@ -195,12 +200,8 @@ export function BatchList({
 
       {sections.length === 0 ? (
         <div className="empty">
-          <p>
-            {items.length === 0
-              ? 'Nothing here yet. Tap + to scan a barcode or add your first item.'
-              : 'No items match.'}
-          </p>
-          {items.length > 0 && filtered && (
+          <p>No items match.</p>
+          {filtered && (
             <button
               type="button"
               onClick={() => {

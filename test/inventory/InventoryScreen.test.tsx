@@ -54,7 +54,7 @@ const milk: ItemInput = {
 describe('InventoryScreen', () => {
   it('adds an item with the expiry pre-filled from its category', async () => {
     const { store, user } = await setup()
-    expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/Your pantry is empty/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Open add form' }))
     const form = screen.getByRole('form', { name: 'Add item' })
@@ -511,7 +511,7 @@ describe('InventoryScreen', () => {
     await user.type(within(batch).getByLabelText('Amount used (L)'), '1')
     await user.click(within(batch).getByRole('button', { name: 'Save' }))
 
-    expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/Your pantry is empty/)).toBeInTheDocument()
     expect(await store.listBatches()).toHaveLength(0)
   })
 
@@ -563,7 +563,7 @@ describe('InventoryScreen', () => {
       const batch = await enter(user, 'Yogurt, 32 oz', '50')
       await user.click(within(batch).getByRole('button', { name: 'Yes' }))
 
-      expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument()
+      expect(await screen.findByText(/Your pantry is empty/)).toBeInTheDocument()
       expect(await store.listBatches()).toHaveLength(0)
     })
 
@@ -624,7 +624,7 @@ describe('InventoryScreen', () => {
       render(<ScreenWithAdd store={store} />)
       await enter(user, 'Tea, 0.333 boxes (0.999 bags)', '1')
 
-      expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument()
+      expect(await screen.findByText(/Your pantry is empty/)).toBeInTheDocument()
     })
   })
 
@@ -895,7 +895,7 @@ describe('InventoryScreen', () => {
     await user.click(within(batch).getByRole('button', { name: 'Delete' }))
     await user.click(within(batch).getByRole('button', { name: 'Yes, delete' }))
 
-    expect(await screen.findByText(/Nothing here yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/Your pantry is empty/)).toBeInTheDocument()
     expect(await store.listBatches()).toHaveLength(0)
   })
 

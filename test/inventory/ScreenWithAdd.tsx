@@ -38,7 +38,7 @@ export function ScreenWithAdd({
         Open scanner
       </button>
       <button type="button" onClick={() => pick('scanReceipt')}>
-        Scan receipt
+        Pick receipt scan
       </button>
       <InventoryScreen
         request={request}

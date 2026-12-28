@@ -4,6 +4,7 @@ import { ScanFlow } from '../barcode/ScanFlow'
 import { Sheet } from '../ui/Sheet'
 import { BatchForm, type ScanPrefill } from './BatchForm'
 import { BatchList } from './BatchList'
+import { EmptyPantry } from './EmptyPantry'
 import { matchesQuery } from './pantryView'
 import type { StockedBatch } from '@shelftotable/core/inventory/types'
 import type { AddedReceipt } from '../receipts/ReceiptCheck'
@@ -137,6 +138,14 @@ export function InventoryScreen({
       {!error && undoToast}
       <BatchList
         items={batches}
+        empty={
+          <EmptyPantry
+            ideas={ideas}
+            onScanBarcode={() => setView({ name: 'scan' })}
+            onScanReceipt={scanReceipt && (() => setView({ name: 'receipt' }))}
+            onAddItem={() => setView({ name: 'add' })}
+          />
+        }
         added={lastAdded}
         query={search}
         onQuery={onSearch}

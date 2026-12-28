@@ -61,8 +61,8 @@ async function open({
   }
   render(<ScreenWithAdd store={store} scanReceipt={scan} suggest={suggest} />)
   const user = userEvent.setup()
-  await screen.findByText(/Nothing here yet/)
-  await user.click(screen.getByRole('button', { name: 'Scan receipt' }))
+  await screen.findByText(/Your pantry is empty/)
+  await user.click(screen.getByRole('button', { name: 'Pick receipt scan' }))
   return { store, recipeStore, suggest, scan, user }
 }
 
@@ -159,7 +159,7 @@ describe('Scan receipt', () => {
     await user.click(screen.getByRole('button', { name: 'Add 2 items' }))
     await screen.findByText('Added 2 items to the pantry.')
 
-    await user.click(screen.getByRole('button', { name: 'Scan receipt' }))
+    await user.click(screen.getByRole('button', { name: 'Pick receipt scan' }))
     await readIt(user)
     const next = await check()
     expect(within(next).getByRole('checkbox', { name: 'Add Basmati' })).toBeChecked()

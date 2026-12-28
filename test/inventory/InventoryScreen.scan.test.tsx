@@ -31,7 +31,7 @@ async function setup() {
   window.localStorage.clear()
   const store = new LocalInventoryStore(window.localStorage, 'scan-test')
   render(<ScreenWithAdd store={store} />)
-  await screen.findByText(/Nothing here yet/)
+  await screen.findByText(/Your pantry is empty/)
   return { store, user: userEvent.setup() }
 }
 

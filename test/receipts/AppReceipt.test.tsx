@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReceiptResult } from '@shelftotable/core/receipts/receiptClient'
 import App from '../../src/App'
@@ -88,7 +88,11 @@ describe('A receipt in the app', () => {
     render(<App />)
     const scan = async () => {
       await user.click(await screen.findByRole('button', { name: 'Add' }))
-      await user.click(screen.getByRole('button', { name: 'Scan receipt' }))
+      await user.click(
+        within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', {
+          name: 'Scan receipt',
+        }),
+      )
     }
     await scan()
     await user.upload(
