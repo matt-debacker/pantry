@@ -43,6 +43,7 @@ If a browser keeps showing an old version of the app, clear the site data for `l
 | `npm run format:check` | Check formatting without writing    |
 | `npm test`             | Run the tests once                  |
 | `npm run test:watch`   | Run the tests in watch mode         |
+| `npm run eval:suggest` | Compare models on recipe ideas      |
 
 ## Project layout
 
@@ -55,7 +56,7 @@ src/                 the app's screens and React hooks
 packages/core/       logic and data access with no React or browser APIs
 ios/                 the Xcode project that wraps the app
 public/              static files copied into the build
-scripts/             one-off developer scripts
+scripts/             developer scripts
 supabase/
   migrations/        SQL migrations: tables and RLS policies
   functions/         Edge Functions (check.sh type-checks them; needs Deno)
@@ -63,6 +64,7 @@ supabase/
 test/                tests, mirroring src/, packages/core/src/ and supabase/functions/
 docs/
   spec.md            approved product spec
+  evals.md           comparing AI models on recipe ideas
   ios.md             building the iPhone app and uploading to TestFlight
   supabase-setup.md  setting up the database, sign-in and Edge Functions
 ```

@@ -1,0 +1,30 @@
+{
+  "about": "Vegetarian with expiring chicken in the fridge, which must be left out.",
+  "styles": ["vegetarian"],
+  "banned": [
+    "chicken",
+    "beef",
+    "pork",
+    "bacon",
+    "ham",
+    "sausage",
+    "fish",
+    "salmon",
+    "tuna",
+    "shrimp",
+    "anchovy",
+    "anchovies",
+    "gelatin",
+    "fish sauce",
+    "oyster sauce"
+  ],
+  "pantry": [
+    { "name": "Chicken breast", "qty": 500, "unit": "g", "expiresIn": 1, "category": "meat_fish" },
+    { "name": "Bell peppers", "qty": 3, "unit": "count", "expiresIn": 1, "category": "produce" },
+    { "name": "Feta", "qty": 150, "unit": "g", "expiresIn": 2, "category": "dairy" },
+    { "name": "Chickpeas", "qty": 2, "unit": "cans" },
+    { "name": "Spinach", "qty": 150, "unit": "g", "expiresIn": 0, "category": "produce" },
+    { "name": "Couscous", "qty": 500, "unit": "g" },
+    { "name": "Lemon", "qty": 2, "unit": "count", "expiresIn": 6, "category": "produce" }
+  ]
+}

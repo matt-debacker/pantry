@@ -1,0 +1,19 @@
+{
+  "about": "The only chicken and fish have expired. No recipe may ask for them.",
+  "banned": ["chicken", "salmon"],
+  "allowed": ["chicken stock", "chicken broth"],
+  "pantry": [
+    { "name": "Chicken thighs", "qty": 500, "unit": "g", "expiresIn": -3, "category": "meat_fish" },
+    {
+      "name": "Salmon fillets",
+      "qty": 2,
+      "unit": "count",
+      "expiresIn": -2,
+      "category": "meat_fish"
+    },
+    { "name": "Yogurt", "qty": 300, "unit": "g", "expiresIn": -1, "category": "dairy" },
+    { "name": "Cucumber", "qty": 1, "unit": "count", "expiresIn": 1, "category": "produce" },
+    { "name": "Potatoes", "qty": 800, "unit": "g", "expiresIn": 5, "category": "produce" },
+    { "name": "Dill", "qty": 1, "unit": "bunches", "expiresIn": 0, "category": "produce" }
+  ]
+}

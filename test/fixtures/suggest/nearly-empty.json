@@ -1,0 +1,8 @@
+{
+  "about": "Three things in stock. Ideas should stay simple and not turn into a big shop.",
+  "pantry": [
+    { "name": "Eggs", "qty": 3, "unit": "count", "expiresIn": 5, "category": "dairy" },
+    { "name": "Butter", "qty": 100, "unit": "g", "expiresIn": 30, "category": "dairy" },
+    { "name": "Bread", "qty": 4, "unit": "slices", "expiresIn": 1, "category": "bakery" }
+  ]
+}

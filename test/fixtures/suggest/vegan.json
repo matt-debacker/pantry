@@ -1,0 +1,52 @@
+{
+  "about": "Vegan with dairy and eggs expiring, which must be left out.",
+  "styles": ["vegan"],
+  "banned": [
+    "chicken",
+    "beef",
+    "pork",
+    "bacon",
+    "ham",
+    "sausage",
+    "fish",
+    "salmon",
+    "tuna",
+    "shrimp",
+    "anchovy",
+    "anchovies",
+    "gelatin",
+    "fish sauce",
+    "oyster sauce",
+    "egg",
+    "eggs",
+    "cheese",
+    "cheddar",
+    "parmesan",
+    "milk",
+    "butter",
+    "cream",
+    "yogurt",
+    "honey"
+  ],
+  "allowed": [
+    "coconut milk",
+    "oat milk",
+    "soy milk",
+    "almond milk",
+    "coconut cream",
+    "vegan butter",
+    "peanut butter",
+    "vegan cheese",
+    "butter beans",
+    "egg free"
+  ],
+  "pantry": [
+    { "name": "Eggs", "qty": 6, "unit": "count", "expiresIn": 1, "category": "dairy" },
+    { "name": "Cheddar", "qty": 200, "unit": "g", "expiresIn": 2, "category": "dairy" },
+    { "name": "Potatoes", "qty": 1, "unit": "kg", "expiresIn": 3, "category": "produce" },
+    { "name": "Kale", "qty": 200, "unit": "g", "expiresIn": 0, "category": "produce" },
+    { "name": "White beans", "qty": 2, "unit": "cans" },
+    { "name": "Onion", "qty": 3, "unit": "count", "expiresIn": 14, "category": "produce" },
+    { "name": "Coconut milk", "qty": 1, "unit": "cans" }
+  ]
+}

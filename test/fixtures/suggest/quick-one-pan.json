@@ -1,0 +1,12 @@
+{
+  "about": "Two style rules at once, with a stir-fry's worth of expiring food.",
+  "styles": ["quick", "one_pan"],
+  "pantry": [
+    { "name": "Shrimp", "qty": 300, "unit": "g", "expiresIn": 0, "category": "meat_fish" },
+    { "name": "Snap peas", "qty": 200, "unit": "g", "expiresIn": 1, "category": "produce" },
+    { "name": "Scallions", "qty": 1, "unit": "bunches", "expiresIn": 1, "category": "produce" },
+    { "name": "Soy sauce", "qty": 1, "unit": "bottles" },
+    { "name": "Jasmine rice", "qty": 1, "unit": "kg" },
+    { "name": "Ginger", "qty": 1, "unit": "count", "expiresIn": 4, "category": "produce" }
+  ]
+}
