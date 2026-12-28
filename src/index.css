@@ -2301,7 +2301,11 @@ button.quiet.danger-text {
     0 3rem 0 var(--surface),
     0 6rem 0 var(--surface),
     0 9rem 0 var(--surface),
-    0 12rem 0 var(--surface);
+    0 12rem 0 var(--surface),
+    0 15rem 0 var(--surface),
+    0 18rem 0 var(--surface),
+    0 21rem 0 var(--surface),
+    0 24rem 0 var(--surface);
   transition:
     bottom var(--keyboard-slide),
     padding-bottom var(--keyboard-slide);
