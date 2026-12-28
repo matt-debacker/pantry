@@ -13,16 +13,23 @@ export interface SectionedLine {
 export function headingLines(lines: string[]): SectionedLine[] {
   let section: string | null = null
   const kept: SectionedLine[] = []
-  for (const line of lines) {
-    if (isHeading(line)) section = sectionName(line)
+  // A heading has ingredients under it, so nothing from the last ingredient on is taken for one.
+  const last = lines.findLastIndex((line) => !isHeading(line))
+  lines.forEach((line, i) => {
+    if (i < last && isHeading(line)) section = sectionName(line)
     else kept.push({ text: line, section })
-  }
-  // A list of nothing but "headings" was read wrong, so it stays as the page wrote it.
-  return kept.length > 0 ? kept : lines.map((text) => ({ text, section: null }))
+  })
+  return kept
 }
 
+/**
+ * Deliberately narrow, as a line taken for a heading is no longer bought: a few words ending in a
+ * colon, with no amount or comma, or "For the" something.
+ */
 const isHeading = (line: string) =>
-  line.length <= 60 && (/^[^\d½⅓⅔¼¾⅛].*:$/.test(line) || /^for the [a-z'’ &-]+$/i.test(line))
+  line.length <= 40 &&
+  (/^[^\d½⅓⅔¼¾⅛,]+:$/.test(line) || /^for the [a-z'’ &-]+$/i.test(line)) &&
+  line.split(/\s+/).length <= 6
 
 /** "For the lemon curd:" is the section "Lemon curd". */
 function sectionName(heading: string): string | null {
@@ -46,6 +53,34 @@ interface Element {
 
 const OPEN_TAG = /<([a-z][a-z0-9]*)\b((?:[^<>"']|"[^"]*"|'[^']*')*)>/gi
 
+const tagsNamed = (names: string) =>
+  new RegExp(`<(/?)(${names})\\b(?:[^<>"']|"[^"]*"|'[^']*')*>`, 'gi')
+
+/**
+ * Where the element opened just before `from` stops (`at`), and where reading carries on after it
+ * (`end`). HTML lets a page leave out </li> and </p>, so those also stop where the next one starts.
+ */
+function closing(html: string, from: number, tag: string): { at: number; end: number } | null {
+  const tags = tagsNamed(tag === 'li' ? 'li|ul|ol' : tag === 'p' ? 'p|ul|ol|li|div|h[1-6]' : tag)
+  tags.lastIndex = from
+  // How many lists (inside an li) or elements of the same name are open inside this one.
+  let depth = 0
+  let match: RegExpExecArray | null
+  while ((match = tags.exec(html))) {
+    const [whole, slash, found] = match
+    const name = found.toLowerCase()
+    const before = { at: match.index, end: match.index }
+    const after = { at: match.index, end: match.index + whole.length }
+    if (tag === 'p') return name === 'p' && slash ? after : before
+    if (tag === 'li' && name === 'li') {
+      if (depth === 0) return slash ? after : before
+    } else if (!slash) depth++
+    else if (depth > 0) depth--
+    else return tag === 'li' ? before : after
+  }
+  return null
+}
+
 /** The elements that match, in page order. Those inside a match aren't listed again. */
 function elements(html: string, wanted: (tag: string, classes: string[]) => boolean): Element[] {
   const found: Element[] = []
@@ -56,22 +91,15 @@ function elements(html: string, wanted: (tag: string, classes: string[]) => bool
     const classes = /\sclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(match[2])
     const names = (classes?.[1] ?? classes?.[2] ?? '').split(/\s+/)
     if (!wanted(tag, names)) continue
-    const tags = new RegExp(`<(/?)${tag}\\b(?:[^<>"']|"[^"]*"|'[^']*')*>`, 'gi')
-    tags.lastIndex = open.lastIndex
-    let depth = 1
-    let inner: RegExpExecArray | null
-    while ((inner = tags.exec(html))) {
-      depth += inner[1] ? -1 : 1
-      if (depth === 0) break
-    }
-    if (!inner) continue
+    const close = closing(html, open.lastIndex, tag)
+    if (!close) continue
     found.push({
       tag,
       classes: names,
-      inner: html.slice(open.lastIndex, inner.index),
-      end: tags.lastIndex,
+      inner: html.slice(open.lastIndex, close.at),
+      end: close.end,
     })
-    open.lastIndex = tags.lastIndex
+    open.lastIndex = close.end
   }
   return found
 }

@@ -92,7 +92,20 @@ describe('ingredient sections from a page', () => {
     expect(extractRecipe(html)).toMatchObject({ ingredients: lines, sections })
   })
 
-  it('keeps a list that is nothing but headings', () => {
-    expect(extractRecipe(page(['To serve:']))?.ingredients).toEqual(['To serve:'])
+  it.each([
+    [['Juice of a lemon, plus extra for serving:', '2 eggs']],
+    [['A good handful of whatever herbs you like:', '2 eggs']],
+    [['1 lemon, for the:', '2 eggs']],
+    [['2 eggs', 'For the table']],
+    [['To serve:']],
+  ])('keeps an ingredient that only looks a bit like a heading: %j', (list) => {
+    const recipe = extractRecipe(page(list))
+    expect(recipe?.ingredients).toEqual(list)
+    expect(recipe).not.toHaveProperty('sections')
+  })
+
+  it('reads list items and paragraphs that are never closed', () => {
+    const body = `<div class="tasty-recipes-ingredients-body"><p><strong>Curd</strong><ul><li>${lines[0]}<li>${lines[1]}</ul><p><strong>Batter</strong><ul><li>${lines[2]}<li>${lines[3]}</ul></div>`
+    expect(extractRecipe(page(lines, body))?.sections).toEqual(sections)
   })
 })
