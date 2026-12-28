@@ -129,13 +129,20 @@ async function runTool(
   const tool = tools.find(({ name }) => name === call.name)
   // Claude's arguments are untrusted input, so they are checked even though the tool is strict.
   const args = tool?.input.safeParse(call.input)
-  const content = args?.success
-    ? JSON.stringify(await tool!.run(args.data))
-    : tool
-      ? 'Invalid arguments.'
-      : 'No such tool.'
+  let content = tool ? 'Invalid arguments.' : 'No such tool.'
+  let failed = !args?.success
+  if (args?.success) {
+    try {
+      content = JSON.stringify(await tool!.run(args.data))
+    } catch (error) {
+      // Claude hears that it failed; the details stay in our own log.
+      console.error('AI tool failed', call.name, error)
+      content = 'The tool failed.'
+      failed = true
+    }
+  }
   return {
-    result: { type: 'tool_result', tool_use_id: call.id, content, is_error: !args?.success },
+    result: { type: 'tool_result', tool_use_id: call.id, content, is_error: failed },
     stats: {
       // A name that isn't a tool is Claude's own text, so it stays out of the log.
       name: tool?.name ?? 'unknown',

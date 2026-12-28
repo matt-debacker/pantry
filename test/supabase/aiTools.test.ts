@@ -116,6 +116,23 @@ describe('createGenerateStructured with tools', () => {
     expect(result.stats.toolCalls?.map((call) => call.name)).toEqual(['look_up', 'unknown'])
   })
 
+  it('tells Claude when a tool throws, and carries on', async () => {
+    const broken = {
+      ...lookUp,
+      run: () => {
+        throw new Error('secret detail')
+      },
+    }
+    const { result, sent } = await generate(
+      [reply('tool_use', [ask('look_up', { food: 'rice' })]), answer()],
+      [broken],
+    )
+    expect(sent[1].messages[2].content).toMatchObject([
+      { content: 'The tool failed.', is_error: true },
+    ])
+    expect(result).toMatchObject({ data: { dish: 'Dal' } })
+  })
+
   it('gives up when Claude asks for too many look-ups', async () => {
     const calls = Array.from({ length: MAX_TOOL_CALLS + 1 }, (_, i) =>
       ask('look_up', { food: 'rice' }, `call_${i}`),
