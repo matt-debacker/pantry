@@ -1732,6 +1732,15 @@ div.household-bar {
   box-shadow: var(--shadow-bar);
 }
 
+/*
+ * An iPhone keeps the page's height when the keyboard opens, so the bar could be scrolled to above
+ * it. A sheet covers the bar anyway, and gives focus back to the Add button as it closes, which
+ * needs the bar to be there.
+ */
+.app:not(:has(.sheet-backdrop)) > .tab-bar.keyboard-open:not(:focus-within) {
+  visibility: hidden;
+}
+
 .tab {
   position: relative;
   flex: 1;
