@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ScannerScreen } from '../../src/barcode/ScannerScreen'
 import type { Detector } from '../../src/barcode/detector'
+import { Sheet } from '../../src/ui/Sheet'
 
 function fakeStream() {
   const track = { stop: vi.fn() }
@@ -219,5 +220,24 @@ describe('ScannerScreen', () => {
     expect(track.stop).toHaveBeenCalled()
     expect(onDetected).toHaveBeenCalledTimes(1)
     expect(onDetected).toHaveBeenCalledWith('96385074')
+  })
+
+  it('takes focus without focusing the barcode box, which would open the keyboard', async () => {
+    const { stream } = fakeStream()
+    render(
+      <Sheet label="Scan a barcode" onClose={() => {}}>
+        <ScannerScreen
+          onDetected={() => {}}
+          onCancel={() => {}}
+          openCamera={async () => stream}
+          loadDetector={async () => ({ detect: async () => [] })}
+        />
+      </Sheet>,
+    )
+    await act(async () => {})
+    expect(screen.getByRole('region', { name: 'Scan a barcode' })).toHaveFocus()
+    const user = userEvent.setup()
+    await user.tab()
+    expect(screen.getByLabelText('Type the barcode')).toHaveFocus()
   })
 })
