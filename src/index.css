@@ -55,6 +55,9 @@
   --space-6: 24px;
   --space-8: 32px;
 
+  /* About as fast as the iPhone keyboard slides. */
+  --keyboard-slide: 350ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
   --radius-sm: 8px;
   --radius-md: 14px;
   --radius-lg: 22px;
@@ -1924,6 +1927,12 @@ div.household-bar {
   }
 }
 
+@keyframes rise {
+  from {
+    transform: translateY(var(--rise, 0));
+  }
+}
+
 @keyframes slide-up {
   from {
     transform: translateY(100%);
@@ -2236,21 +2245,81 @@ button.quiet.danger-text {
   padding-bottom: var(--covered-height);
 }
 
-.above-keyboard > .sheet {
+.above-keyboard > .sheet:not(.form-sheet) {
   max-height: calc(var(--visible-height) - var(--space-6) - env(safe-area-inset-top));
   overflow-y: auto;
-  /* Keeps a field that is scrolled into view from ending up behind the pinned buttons. */
-  scroll-padding-bottom: 6rem;
-}
-
-/* An error makes the pinned part taller. */
-.above-keyboard > .sheet:has(.sheet-footer .error) {
-  scroll-padding-bottom: 11rem;
 }
 
 /* The keyboard covers the home indicator, so no room is left for it. */
 .above-keyboard .sheet-footer {
   padding-bottom: var(--space-3);
+}
+
+/*
+ * A form isn't lifted. Once the keyboard has been open it stays at its full height, reaching down
+ * behind the keyboard, so its top never moves. Only its buttons slide up and down with the keyboard.
+ */
+.sheet-backdrop.above-keyboard:has(> .form-sheet) {
+  padding-bottom: 0;
+}
+
+.keyboard-used > .form-sheet {
+  height: calc(100dvh - var(--space-6) - env(safe-area-inset-top));
+  max-height: none;
+  scroll-behavior: smooth;
+}
+
+/*
+ * Room to scroll the last fields clear of the keyboard. Not padding, which would push the pinned
+ * buttons up a second time. Closing the keyboard takes it away gradually, so a scrolled form
+ * doesn't jump.
+ */
+.keyboard-used > .form-sheet::after {
+  content: '';
+  display: block;
+  height: 0;
+  transition: height var(--keyboard-slide);
+}
+
+.keyboard-used.above-keyboard > .form-sheet::after {
+  height: var(--covered-height);
+  transition: none;
+}
+
+.rises > .form-sheet {
+  animation: rise var(--keyboard-slide);
+}
+
+.keyboard-used > .form-sheet .sheet-footer {
+  /* Hides the fields that the buttons slide over before the keyboard does. */
+  box-shadow:
+    0 4rem 0 var(--surface),
+    0 8rem 0 var(--surface),
+    0 12rem 0 var(--surface);
+  transition: bottom var(--keyboard-slide);
+}
+
+.keyboard-used.above-keyboard > .form-sheet {
+  scroll-padding-bottom: calc(var(--covered-height) + 6rem);
+}
+
+/* An error makes the pinned part taller. */
+.keyboard-used.above-keyboard > .form-sheet:has(.sheet-footer .error) {
+  scroll-padding-bottom: calc(var(--covered-height) + 11rem);
+}
+
+.keyboard-used.above-keyboard > .form-sheet .sheet-footer {
+  bottom: var(--covered-height);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keyboard-used > .form-sheet,
+  .keyboard-used > .form-sheet::after,
+  .keyboard-used > .form-sheet .sheet-footer {
+    animation: none;
+    scroll-behavior: auto;
+    transition: none;
+  }
 }
 
 /* Segmented control: radio buttons drawn as one pill track. */

@@ -6,10 +6,15 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
+import { platform } from '../platform'
 import { useCoveredHeight, useHeightAboveKeyboard } from './useCoveredHeight'
 
 const FOCUSABLE =
   'button, input:not([type="hidden"]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])'
+
+/** Fields that open the keyboard. */
+const TYPED_IN =
+  'textarea, input:not([type="radio"], [type="checkbox"], [type="date"], [type="file"])'
 
 /** The elements Tab should visit, in order: one radio per group, as the browser does. */
 function tabStops(panel: HTMLElement): HTMLElement[] {
@@ -58,7 +63,9 @@ function currentOpener(): HTMLElement | null {
  * A bottom sheet: a modal dialog over a dimmed screen. It keeps Tab inside and gives focus back
  * to whatever opened it. `closeOn` says what dismisses it besides its own buttons: a menu closes
  * on Escape or a tap outside; a form closes only through its buttons, so nothing typed is lost.
- * While the on-screen keyboard is open, the sheet fits in the space above it.
+ * While the on-screen keyboard is open, the sheet fits in the space above it. A form does so by
+ * growing to its full height and scrolling inside, and keeps that height until it is closed, so
+ * its top stays in one place however often the keyboard opens and closes.
  */
 export function Sheet({
   label,
@@ -115,19 +122,55 @@ export function Sheet({
     }
   }, [opener])
 
+  useLayoutEffect(() => platform.holdPage?.(), [])
+
   const covered = useCoveredHeight()
   const visible = useHeightAboveKeyboard()
-  // Shrinking the sheet can leave the field being typed in scrolled out of it.
-  useEffect(() => {
-    const field = document.activeElement
-    if (visible && field && sheet.current?.contains(field)) {
+  const [arrived, setArrived] = useState(false)
+  const [keyboardUsed, setKeyboardUsed] = useState<false | 'arriving' | 'arrived'>(false)
+  // The keyboard can cover the field being typed in, or the next one its arrows go to.
+  useLayoutEffect(() => {
+    const panel = sheet.current
+    if (!visible || !panel) return
+    const reveal = () => {
+      const field = document.activeElement
+      // The keyboard may still be closing after a field behind the sheet.
+      if (!field?.matches(TYPED_IN) || !panel.contains(field)) return
+      // Measured once the form has its full height, on the render this asks for.
+      if (!keyboardUsed) return setKeyboardUsed(arrived ? 'arrived' : 'arriving')
       field.scrollIntoView?.({ block: 'nearest' })
     }
-  }, [visible])
+    reveal()
+    panel.addEventListener('focusin', reveal)
+    return () => panel.removeEventListener('focusin', reveal)
+  }, [visible, arrived, keyboardUsed])
+
+  // How far a form has to rise to its full height, so that it slides there instead of jumping.
+  useLayoutEffect(() => {
+    const panel = sheet.current
+    if (keyboardUsed !== 'arrived' || !panel) return
+    const full = panel.offsetHeight
+    panel.style.height = 'auto'
+    panel.style.setProperty('--covered-height', '0px')
+    const before = panel.offsetHeight
+    panel.style.height = ''
+    panel.style.removeProperty('--covered-height')
+    panel.style.setProperty('--rise', `${Math.max(0, full - before)}px`)
+  }, [keyboardUsed])
+
+  const backdropClass = [
+    'sheet-backdrop',
+    visible > 0 && 'above-keyboard',
+    keyboardUsed && 'keyboard-used',
+    // A sheet that is still sliding in just carries on.
+    keyboardUsed === 'arrived' && 'rises',
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return (
     <div
-      className={visible ? 'sheet-backdrop above-keyboard' : 'sheet-backdrop'}
+      className={backdropClass}
       style={
         visible
           ? ({
@@ -146,6 +189,7 @@ export function Sheet({
         aria-label={label}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
+        onAnimationEnd={(e) => e.target === e.currentTarget && setArrived(true)}
       >
         {handle && <div className="sheet-handle" aria-hidden="true" />}
         {children}

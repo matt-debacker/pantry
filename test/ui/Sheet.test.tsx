@@ -168,6 +168,44 @@ describe('Sheet with the keyboard open', () => {
     expect(backdrop.style.getPropertyValue('--visible-height')).toBe('')
   })
 
+  it('keeps the height a form had with the keyboard after it closes', () => {
+    const change = fakeViewport()
+    const backdrop = renderSheet()
+
+    change({ height: 460 })
+    expect(backdrop).toHaveClass('above-keyboard', 'keyboard-used')
+    change({ height: 800 })
+    expect(backdrop).not.toHaveClass('above-keyboard')
+    expect(backdrop).toHaveClass('keyboard-used')
+  })
+
+  it('leaves its height alone while a keyboard from the page behind closes', () => {
+    const change = fakeViewport()
+    render(
+      <Sheet label="Filter" onClose={() => {}}>
+        <input type="radio" aria-label="All" />
+      </Sheet>,
+    )
+    change({ height: 460 })
+    expect(screen.getByRole('dialog').parentElement).not.toHaveClass('keyboard-used')
+  })
+
+  it('brings the next field into view when focus moves with the keyboard open', () => {
+    const change = fakeViewport()
+    render(
+      <Sheet label="Add item" onClose={() => {}}>
+        <input aria-label="Name" autoFocus />
+        <input aria-label="Quantity" />
+      </Sheet>,
+    )
+    change({ height: 460 })
+    const scrollIntoView = vi.fn()
+    const quantity = screen.getByLabelText('Quantity')
+    quantity.scrollIntoView = scrollIntoView
+    act(() => quantity.focus())
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+  })
+
   it('stays put for a browser toolbar or a pinch zoom', () => {
     const change = fakeViewport()
     const backdrop = renderSheet()
