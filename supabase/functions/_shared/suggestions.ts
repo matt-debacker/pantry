@@ -19,7 +19,6 @@ const unitCode = z.string().min(1).max(40)
 export const MAX_STYLES = 20
 export const MAX_STYLE_LENGTH = 30
 
-/** What the app sends: only pantry items, unit codes, styles, past titles and feedback on them. Unknown fields are refused. */
 /** The most ideas the household wanted more, or less, of that go along. */
 export const MAX_FEEDBACK = 10
 export const FEEDBACK_REASON_CODES = ['too_long', 'not_our_taste', 'too_much_to_buy'] as const
@@ -31,6 +30,7 @@ const dislikedSchema = z.strictObject({
 })
 export type DislikedIdea = z.infer<typeof dislikedSchema>
 
+/** What the app sends: only pantry items, unit codes, styles, past titles and feedback on them. Unknown fields are refused. */
 export const suggestRequestSchema = z.strictObject({
   /** The person's own date, to judge what expires soon. */
   today: date,
