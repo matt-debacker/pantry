@@ -263,16 +263,11 @@ export function BatchForm({
         <input
           value={name}
           onChange={(e) => changeName(e.target.value)}
-          list="known-products"
+          autoComplete="off"
           autoFocus
           required
         />
       </label>
-      <datalist id="known-products">
-        {products.map((p) => (
-          <option key={p.id} value={p.name} />
-        ))}
-      </datalist>
       {origin && isRename(products, origin, name) && (
         <p className="hint">
           Saving renames “{origin.name}” to “{name.trim()}” everywhere.
