@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { MAX_STYLE_LENGTH } from '@shelftotable/core/recipes/suggestClient'
 import { AddLine } from '../ui/AddLine'
 import { Sheet } from '../ui/Sheet'
-import { Icon } from '../ui/icons'
+import { TagChip } from './TagChip'
 import { MAX_OWN_TAGS } from './ownTags'
 import type { RecipeIdeas } from './useRecipeIdeas'
 
@@ -47,17 +47,7 @@ function TagSheet({ ideas, onClose }: { ideas: RecipeIdeas; onClose: () => void 
       {tags.length > 0 && (
         <ul className="filters" aria-label="Your tags">
           {tags.map((tag) => (
-            <li key={tag} className="own-tag">
-              {tag}
-              <button
-                type="button"
-                className="quiet"
-                aria-label={`Remove tag ${tag}`}
-                onClick={() => ideas.removeTag(tag)}
-              >
-                <Icon name="cross" size={16} />
-              </button>
-            </li>
+            <TagChip key={tag} tag={tag} onRemove={() => ideas.removeTag(tag)} />
           ))}
         </ul>
       )}

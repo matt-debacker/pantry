@@ -42,6 +42,8 @@ interface RecipeRow {
   photo_path: string | null
   /** Left out until the database has the column. */
   source?: 'ai' | null
+  /** Left out until the database has the column. */
+  tags?: string[]
   created_at: string
   updated_at: string
   recipe_ingredients: IngredientRow[]
@@ -104,6 +106,7 @@ const toRecipe = (row: RecipeRow): Recipe => ({
   sourceUrl: row.source_url,
   photoPath: row.photo_path,
   source: row.source,
+  tags: row.tags,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
 })
@@ -156,6 +159,8 @@ export class SupabaseRecipeStore implements RecipeStore {
         title: clean.title,
         steps: clean.steps,
         ingredients: clean.ingredients,
+        // Sent only when they changed, so other saves work on a database without tags.
+        ...(clean.tags && { tags: clean.tags }),
       }),
     )
     const sourceUrl = cleanSourceUrl(input.sourceUrl)

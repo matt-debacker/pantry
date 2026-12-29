@@ -153,6 +153,13 @@ export function RecipeView(props: Props) {
         {recipe.source === 'ai' && <AiMark />}
         <span className="meta">{cookSummary(cooks)}</span>
       </p>
+      {!!recipe.tags?.length && (
+        <ul className="recipe-tags" aria-label="Tags">
+          {recipe.tags.map((tag) => (
+            <li key={tag}>{tag}</li>
+          ))}
+        </ul>
+      )}
       {original && (
         <p className="meta recipe-source">
           <a href={original.href} target="_blank" rel="noopener noreferrer">

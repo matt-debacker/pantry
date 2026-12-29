@@ -996,7 +996,9 @@ div.household-bar {
   white-space: nowrap;
 }
 
-.tag-sheet .filters {
+.tag-sheet .filters,
+.tag-fields .filters,
+.tag-filter-sheet .filters {
   flex-wrap: wrap;
   gap: var(--space-3) var(--space-2);
   overflow: visible;
@@ -1019,7 +1021,7 @@ div.household-bar {
   font-weight: 600;
 }
 
-.tag-sheet .own-tag .quiet {
+.own-tag .quiet {
   display: grid;
   place-items: center;
   width: 34px;
@@ -1031,7 +1033,7 @@ div.household-bar {
 }
 
 /* Drawn small, but 44px to tap. */
-.tag-sheet .own-tag .quiet::after {
+.own-tag .quiet::after {
   inset: -5.5px;
 }
 
@@ -3344,4 +3346,108 @@ button.quiet.remove-line {
 .digest-row select {
   flex: none;
   width: auto;
+}
+
+/* Recipe tags: in the form, on a recipe's page and filtering the list. */
+.recipe-form .tag-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.recipe-form .tag-fields legend {
+  margin-bottom: var(--space-1);
+}
+
+.tag-fields .filters,
+.tag-fields .add-line,
+.tag-fields p {
+  margin: 0;
+}
+
+.tag-fields .add-line input {
+  flex: 1;
+  min-width: 0;
+}
+
+.tag-fields .used-label {
+  margin-bottom: var(--space-2);
+  color: var(--ink-muted);
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+
+.tag-fields .filters button {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.recipe-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recipe-tags li {
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.tag-filter-sheet .filters {
+  margin-bottom: var(--space-4);
+}
+
+.tag-count {
+  margin-left: 0.3em;
+  font-weight: 400;
+}
+
+.picked-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+
+.picked-tags button {
+  position: relative;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px 0 14px;
+  border: 1.5px solid var(--herb);
+  background: var(--herb-soft);
+  color: var(--herb);
+}
+
+/* Drawn 36px high, but 44px to tap. */
+.picked-tags button::after {
+  content: '';
+  position: absolute;
+  inset: -5.5px 0;
+}
+
+.picked-tags span {
+  color: var(--ink-muted);
+  font-size: var(--text-md);
+}
+
+.tag-filter-sheet .hint {
+  margin-bottom: var(--space-4);
 }
