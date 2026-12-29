@@ -30,6 +30,7 @@ export function ScreenWithAdd({
 }) {
   const ideas = useRecipeIdeas(suggest)
   const [search, setSearch] = useState('')
+  const [tagFilter, setTagFilter] = useState<string[]>([])
   const [inHousehold, setInHousehold] = useState(false)
   const [request, setRequest] = useState<AddRequest | null>(null)
   const pick = (action: AddAction) => setRequest((prev) => ({ action, id: (prev?.id ?? 0) + 1 }))
@@ -51,6 +52,8 @@ export function ScreenWithAdd({
         ideas={ideas}
         search={search}
         onSearch={setSearch}
+        tagFilter={tagFilter}
+        onTagFilter={setTagFilter}
         onOpenAiSetting={() => setInHousehold(true)}
       />
       {inHousehold && <AiSetting ideas={ideas} />}

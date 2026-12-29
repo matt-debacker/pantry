@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { Unit } from '@shelftotable/core/inventory/types'
 import { amountToSave } from '@shelftotable/core/recipes/format'
 import { splitCombined } from '@shelftotable/core/recipes/parseIngredient'
+import { addedTags, cleanTags } from '@shelftotable/core/recipes/tags'
 import type { Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
 import { ErrorMessage } from '../ui/ErrorMessage'
 import {
@@ -15,6 +16,7 @@ import {
 import { IngredientFields } from './IngredientFields'
 import { PhotoViewer } from './PhotoViewer'
 import { SectionSheet } from './SectionSheet'
+import { TagFields } from './TagFields'
 import { useOneAtATime } from '../ui/useOneAtATime'
 
 /**
@@ -31,6 +33,8 @@ interface Props {
   imported?: RecipeInput
   /** A recipe Claude wrote, to check and save as a new one. */
   idea?: RecipeInput
+  /** The tags on the household's other recipes, offered again. */
+  knownTags?: string[]
   onSubmit: (input: RecipeInput) => void | Promise<void>
   /** Why the last save or delete failed. */
   saveError: string | null
@@ -47,14 +51,15 @@ const filledRows = (sections: SectionDraft[]) =>
   )
 
 /** The form's contents as text, to tell whether anything was changed. */
-const contents = (title: string, sections: SectionDraft[], steps: string) =>
-  JSON.stringify([title, filledRows(sections).map(({ key: _key, ...row }) => row), steps])
+const contents = (title: string, tags: string[], sections: SectionDraft[], steps: string) =>
+  JSON.stringify([title, tags, filledRows(sections).map(({ key: _key, ...row }) => row), steps])
 
 export function RecipeForm({
   units,
   initial,
   imported,
   idea,
+  knownTags = [],
   onSubmit,
   saveError,
   onCancel,
@@ -63,6 +68,10 @@ export function RecipeForm({
 }: Props) {
   const start = initial ?? imported ?? idea
   const [title, setTitle] = useState(start?.title ?? '')
+  const [startTags] = useState(() => cleanTags(start?.tags ?? []))
+  const [tags, setTags] = useState(startTags)
+  // Typed in the tag box and not added yet.
+  const [tagText, setTagText] = useState('')
   const [sections, setSections] = useState(() => sectionDrafts(start?.ingredients))
   // The section sheet: open to add one, or to edit the one with this key.
   const [sheet, setSheet] = useState<'new' | number | null>(null)
@@ -71,7 +80,7 @@ export function RecipeForm({
   const [viewing, setViewing] = useState(false)
   const { busy: saving, run } = useOneAtATime()
 
-  const now = contents(title, sections, steps)
+  const now = contents(title, [...tags, tagText.trim()], sections, steps)
   const [before] = useState(now)
   const unsaved = now !== before ? (start ? 'changed' : 'new') : imported ? 'imported' : null
   useEffect(() => {
@@ -101,9 +110,13 @@ export function RecipeForm({
         return setError(`Enter an amount for ${row.name.trim()}, or clear its unit.`)
     }
     setError(null)
+    // A tag typed but not added yet still counts.
+    const finalTags = addedTags(tags, tagText, knownTags)
+    const tagsChanged = JSON.stringify(finalTags) !== JSON.stringify(startTags)
     await run(async () =>
       onSubmit({
         title,
+        tags: tagsChanged ? finalTags : undefined,
         steps: steps.split('\n'),
         // Split now rather than when shown, so an older app that saves it again keeps the section.
         ingredients: splitCombined(
@@ -164,6 +177,14 @@ export function RecipeForm({
           Title
           <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus required />
         </label>
+
+        <TagFields
+          tags={tags}
+          known={knownTags}
+          text={tagText}
+          onText={setTagText}
+          onChange={setTags}
+        />
 
         <IngredientFields
           sections={sections}

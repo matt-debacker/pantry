@@ -12,10 +12,12 @@ import { monogram, stockSummary, tintFor } from '@shelftotable/core/recipes/look
 import { NewIdeas } from './NewIdeas'
 import { RecipeForm, type UnsavedRecipe } from './RecipeForm'
 import { RecipeView } from './RecipeView'
+import { TagFilterButton, TagFilterChips } from './TagFilter'
 import { TierLabel } from './TierLabel'
 import { WhatToCook } from './WhatToCook'
 import { recipeTier } from '@shelftotable/core/recipes/tiers'
 import { searchRecipes } from '@shelftotable/core/recipes/search'
+import { tagCounts, tagKey, withTags } from '@shelftotable/core/recipes/tags'
 import { sameTarget } from '@shelftotable/core/recipes/feedback'
 import { rankRecipes } from '@shelftotable/core/recipes/rank'
 import { checkRecipe } from '@shelftotable/core/recipes/matching'
@@ -51,6 +53,8 @@ export function RecipesScreen({
   onScrollTo,
   search,
   onSearch,
+  tagFilter,
+  onTagFilter,
 }: {
   /** A pick from the Add sheet: open the new recipe form or the link import. */
   request?: AddRequest | null
@@ -73,6 +77,9 @@ export function RecipesScreen({
   /** What is typed in the search box, held by the app so it outlasts a look at another tab. */
   search: string
   onSearch: (search: string) => void
+  /** The tags the list is narrowed to, held by the app like the search. */
+  tagFilter: string[]
+  onTagFilter: (tags: string[]) => void
 }) {
   const { recipes, inventory: stocked } = useHouseholdData()
   const [view, setView] = useState<View>(() => viewFor(request) ?? { name: 'list' })
@@ -216,13 +223,19 @@ export function RecipesScreen({
         initial={editing}
         imported={imported}
         idea={idea?.recipe}
+        knownTags={tagCounts(recipes.recipes.filter((r) => r.id !== editing?.id)).map(
+          ({ tag }) => tag,
+        )}
         onUnsaved={onUnsaved}
         saveError={recipes.error}
         onSubmit={async (input) => {
           const saved = await recipes.saveRecipe(editing?.id ?? null, input, idea?.toBuy)
           if (saved && idea) ideas.remove(idea.id)
-          // An old search could hide the new recipe from the list.
-          if (saved && !editing) onSearch('')
+          // An old search or tag filter could hide the new recipe from the list.
+          if (saved && !editing) {
+            onSearch('')
+            onTagFilter([])
+          }
           if (saved) setView({ name: 'show', id: saved.id })
         }}
         onCancel={() => {
@@ -326,7 +339,13 @@ export function RecipesScreen({
     )
   }
 
-  const found = searchRecipes(recipes.recipes, search)
+  const tags = tagCounts(recipes.recipes)
+  // A picked tag that no recipe has any more stops narrowing the list.
+  const picked = tags
+    .map(({ tag }) => tag)
+    .filter((tag) => tagFilter.some((wanted) => tagKey(wanted) === tagKey(tag)))
+  const found = withTags(searchRecipes(recipes.recipes, search), picked)
+  const clearing = !picked.length ? 'search' : search.trim() ? 'search and filter' : 'filter'
 
   return (
     <>
@@ -358,13 +377,25 @@ export function RecipesScreen({
                   value={search}
                   onChange={onSearch}
                 />
+                {tags.length > 0 && (
+                  <TagFilterButton tags={tags} picked={picked} onChange={onTagFilter} />
+                )}
               </div>
+            )}
+            {picked.length > 0 && (
+              <TagFilterChips picked={picked} count={found.length} onChange={onTagFilter} />
             )}
             {recipes.recipes.length > 0 && found.length === 0 && (
               <div className="empty">
                 <p role="status">No recipes match.</p>
-                <button type="button" onClick={() => onSearch('')}>
-                  Clear search
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSearch('')
+                    onTagFilter([])
+                  }}
+                >
+                  Clear {clearing}
                 </button>
               </div>
             )}
@@ -395,6 +426,9 @@ export function RecipesScreen({
                           <span className={`stock-line tone-${summary.tone}`}>{summary.text}</span>
                         )}
                         <span className="meta">{cookSummary(cooks)}</span>
+                        {!!recipe.tags?.length && (
+                          <span className="meta">{recipe.tags.join(' · ')}</span>
+                        )}
                         {recipe.source === 'ai' && <AiMark />}
                       </span>
                     </button>

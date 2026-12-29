@@ -23,11 +23,15 @@ export interface Recipe {
   photoPath?: string | null
   /** 'ai' when Claude wrote it (#243). Nothing for every other recipe, and for older ones. */
   source?: 'ai' | null
+  /** Such as "Vegan" or "Thai" (#305), as typed. Nothing for a recipe read without them. */
+  tags?: string[]
   createdAt: string
   updatedAt: string
 }
 
 export type RecipeInput = Pick<Recipe, 'title' | 'steps' | 'ingredients'> & {
+  /** Left out keeps the tags the recipe has. */
+  tags?: string[]
   /** Where an imported recipe came from; only read when the recipe is first saved. */
   sourceUrl?: string | null
   /** The photo it was imported from, as a JPEG data URL; only read when the recipe is first saved. */

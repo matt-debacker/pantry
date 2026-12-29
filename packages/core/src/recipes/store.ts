@@ -4,6 +4,7 @@ import { BUILT_IN_UNITS } from '../inventory/reference'
 import type { Batch, Product, StockedBatch } from '../inventory/types'
 import { sameTarget, type Feedback, type FeedbackInput } from './feedback'
 import { ingredientKey } from './matching'
+import { cleanTags, MAX_RECIPE_TAGS, MAX_TAG_LENGTH } from './tags'
 import type {
   Cook,
   CookInput,
@@ -124,7 +125,13 @@ export function cleanRecipe(input: RecipeInput): RecipeInput {
     ]
   })
   const steps = input.steps.map((step) => step.trim()).filter(Boolean)
-  return { title, steps, ingredients }
+  if (input.tags === undefined) return { title, steps, ingredients }
+  const tags = cleanTags(input.tags)
+  if (tags.length > MAX_RECIPE_TAGS) throw new Error(`Keep to ${MAX_RECIPE_TAGS} tags`)
+  if (tags.some((tag) => tag.length > MAX_TAG_LENGTH)) {
+    throw new Error(`Keep tags to ${MAX_TAG_LENGTH} characters`)
+  }
+  return { title, steps, ingredients, tags }
 }
 
 /** An imported recipe's link when it is an http(s) address, otherwise null. */

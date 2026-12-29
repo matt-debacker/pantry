@@ -107,6 +107,7 @@ function MainScreens({
   const [listTaps, setListTaps] = useState(0)
   const [search, setSearch] = useState('')
   const [recipeSearch, setRecipeSearch] = useState('')
+  const [recipeTags, setRecipeTags] = useState<string[]>([])
   // How far each tab was scrolled when it was left.
   const scrolls = useRef<Partial<Record<Tab, number>>>({})
   const suggest = useMemo(
@@ -239,6 +240,8 @@ function MainScreens({
             onScrollTo={scrollRecipes}
             search={recipeSearch}
             onSearch={setRecipeSearch}
+            tagFilter={recipeTags}
+            onTagFilter={setRecipeTags}
           />
         </div>
       )}
