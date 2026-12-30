@@ -185,16 +185,26 @@ describe('New recipe ideas', () => {
     ).toBeDisabled()
     expect(await store.listShoppingList()).toMatchObject([{ name: 'Feta', recipeId: null }])
 
-    // Cancelling keeps the idea.
+    // It opens to read, not as a form.
     await user.click(screen.getByRole('button', { name: /Crisp and green/ }))
+    expect(screen.getByRole('note')).toHaveTextContent('nobody has tested it')
+    expect(screen.getByText('200 g Spinach, chopped')).toBeInTheDocument()
+    expect(screen.getByText('Have 1 of 2')).toBeInTheDocument()
+    expect(screen.getByText('Bake for 30 minutes.')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mark as cooked' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'On the shopping list' })).toBeDisabled()
+
+    // Cancelling an edit goes back to the idea.
+    await user.click(screen.getByRole('button', { name: 'Edit recipe' }))
     expect(screen.getByText(/nobody has tested it/)).toBeInTheDocument()
     expect(screen.getByLabelText('Steps, one per line')).toHaveValue(
       'Mix it.\nBake for 30 minutes.',
     )
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('article', { name: 'Spinach pie' })).toBeInTheDocument()
     expect(await store.listRecipes()).toHaveLength(0)
 
-    await user.click(await screen.findByRole('button', { name: /Crisp and green/ }))
     await user.click(screen.getByRole('button', { name: 'Save recipe' }))
     expect(await screen.findByText('Drafted by AI')).toBeInTheDocument()
 
@@ -213,6 +223,55 @@ describe('New recipe ideas', () => {
     // It is a saved recipe now, so it is only in the ranking.
     expect(screen.queryByText('Crisp and green.')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Spinach pie.*Not cooked yet/ })).toBeInTheDocument()
+  })
+
+  it('saves an idea from its edit form', async () => {
+    const { store, user } = await open()
+    await user.click(await askButton())
+    await user.click(await screen.findByRole('button', { name: /Crisp and green/ }))
+    await user.click(screen.getByRole('button', { name: 'Edit recipe' }))
+    await user.type(screen.getByLabelText('Title'), ' for two')
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+    expect(await screen.findByRole('article', { name: 'Spinach pie for two' })).toBeInTheDocument()
+    expect(await store.listRecipes()).toMatchObject([{ source: 'ai' }])
+  })
+
+  it('goes back to the list when an idea is not for tonight, with Undo', async () => {
+    const { user } = await open()
+    await user.click(await askButton())
+    await user.click(await screen.findByRole('button', { name: /Crisp and green/ }))
+    await user.click(screen.getByRole('button', { name: 'Feedback' }))
+    await user.click(await screen.findByRole('button', { name: /Not tonight/ }))
+    expect(await screen.findByText('Spinach pie is hidden until tomorrow')).toBeInTheDocument()
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    expect(screen.queryByText('Crisp and green.')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByText('Crisp and green.')).toBeInTheDocument()
+  })
+
+  it('lists a similar ingredient from an idea, and moves it to the recipe on Save', async () => {
+    const { store, user } = await open({
+      answer: {
+        recipes: [
+          {
+            title: 'Greens',
+            description: 'Wilted.',
+            ingredients: [{ name: 'Baby spinach', amount: 100, unit: 'g', note: null }],
+            steps: ['Wilt it.'],
+          },
+        ],
+      },
+    })
+    await user.click(await askButton())
+    await user.click(await screen.findByRole('button', { name: /Wilted/ }))
+    await user.click(screen.getByRole('button', { name: 'Add Baby spinach to shopping list' }))
+    expect(await screen.findByRole('button', { name: /Add Baby spinach/ })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }))
+    await screen.findByRole('button', { name: 'Mark as cooked' })
+    const [saved] = await store.listRecipes()
+    expect(await store.listShoppingList()).toMatchObject([
+      { name: 'Baby spinach', recipeId: saved.id },
+    ])
   })
 
   it.each([

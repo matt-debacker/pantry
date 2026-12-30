@@ -12,6 +12,7 @@ import type { SuggestError } from '@shelftotable/core/recipes/suggestClient'
 import type { ShoppingItem, ShoppingItemInput } from '@shelftotable/core/recipes/types'
 import { CookCards, type CardFeedback } from './CookCards'
 import { TagPicker } from './TagPicker'
+import { ideaTarget } from './ideaTarget'
 import type { RecipeIdeas } from './useRecipeIdeas'
 import { ErrorMessage } from '../ui/ErrorMessage'
 
@@ -26,7 +27,7 @@ interface Props {
   ideas: RecipeIdeas
   stock: StockInput
   shoppingList: ShoppingItem[]
-  /** Opens an idea to read, edit and save. */
+  /** Opens an idea to read and save. */
   onOpen: (idea: RecipeIdea) => void
   onAddToList: (items: ShoppingItemInput[]) => Promise<number | null>
   /** Feedback given so far, newest first. */
@@ -102,13 +103,8 @@ export function NewIdeas({
                 plan: idea,
                 meta: idea.bigShop ? 'A big shop' : undefined,
                 feedback: {
-                  ...feedbackFor({
-                    recipeId: null,
-                    title: idea.recipe.title,
-                    suggestionLogId: idea.callId,
-                    context: { recipe: idea.recipe, request: idea.request },
-                  }),
-                  mark: markFor(feedback, { recipeId: null, title: idea.recipe.title }),
+                  ...feedbackFor(ideaTarget(idea)),
+                  mark: markFor(feedback, ideaTarget(idea)),
                 },
               }))}
               shoppingList={shoppingList}

@@ -383,6 +383,37 @@ textarea:focus {
   padding: 0 var(--space-3);
 }
 
+/* An idea from Claude, read before it is saved. */
+.idea-description {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-lg);
+}
+
+.idea-note {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-size: var(--text-md);
+}
+
+.idea-save {
+  width: 100%;
+  margin-top: var(--space-4);
+}
+
+.recipe-actions.idea-actions {
+  margin-top: var(--space-2);
+}
+
+.idea-actions button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 .inline-form label {
   flex: 1 1 10rem;
 }

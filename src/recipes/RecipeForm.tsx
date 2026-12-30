@@ -18,6 +18,7 @@ import { PhotoViewer } from './PhotoViewer'
 import { SectionSheet } from './SectionSheet'
 import { TagFields } from './TagFields'
 import { useOneAtATime } from '../ui/useOneAtATime'
+import { UNTESTED_NOTE } from './ideaTarget'
 
 /**
  * What would be lost by closing the form: typing in a blank new recipe ('new') or in one that
@@ -167,12 +168,7 @@ export function RecipeForm({
             Check the amounts and units. A line the app couldn't split is kept whole in its name.
           </p>
         )}
-        {idea && (
-          <p className="hint">
-            Claude wrote this recipe and nobody has tested it. Check the ingredients for allergies,
-            and the amounts and cooking times, before you save it.
-          </p>
-        )}
+        {idea && <p className="hint">{UNTESTED_NOTE}</p>}
         <label>
           Title
           <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus required />

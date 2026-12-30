@@ -4,8 +4,9 @@ import { useHouseholdData } from '../household/useHouseholdData'
 import { cookSummary } from '@shelftotable/core/recipes/format'
 import type { ImportResult } from '@shelftotable/core/recipes/importClient'
 import type { PhotoImportResult } from '@shelftotable/core/recipes/photoClient'
-import type { RecipeIdea } from '@shelftotable/core/recipes/ideas'
+import { recipeIdeas, type RecipeIdea } from '@shelftotable/core/recipes/ideas'
 import { AiMark } from './AiMark'
+import { IdeaView } from './IdeaView'
 import { ImportLinkForm } from './ImportLinkForm'
 import { ImportPhotoForm } from './ImportPhotoForm'
 import { monogram, stockSummary, tintFor } from '@shelftotable/core/recipes/look'
@@ -18,12 +19,13 @@ import { WhatToCook } from './WhatToCook'
 import { recipeTier } from '@shelftotable/core/recipes/tiers'
 import { searchRecipes } from '@shelftotable/core/recipes/search'
 import { tagCounts, tagKey, withTags } from '@shelftotable/core/recipes/tags'
-import { sameTarget } from '@shelftotable/core/recipes/feedback'
+import { markFor, sameTarget } from '@shelftotable/core/recipes/feedback'
 import { rankRecipes } from '@shelftotable/core/recipes/rank'
 import { checkRecipe } from '@shelftotable/core/recipes/matching'
 import type { Unit } from '@shelftotable/core/inventory/types'
-import type { Cook, Recipe, RecipeInput } from '@shelftotable/core/recipes/types'
+import type { Cook, Recipe, RecipeInput, ShoppingItemInput } from '@shelftotable/core/recipes/types'
 import type { RecipeIdeas } from './useRecipeIdeas'
+import { ideaTarget } from './ideaTarget'
 import type { FeedbackInput } from '@shelftotable/core/recipes/feedback'
 import { useUndo } from '../ui/useUndo'
 import { LoadingOrRetry } from '../ui/LoadingOrRetry'
@@ -39,6 +41,7 @@ type View =
   | { name: 'import' }
   | { name: 'importPhoto' }
   | { name: 'show'; id: string; cook?: boolean }
+  | { name: 'idea'; id: string }
   | { name: 'edit'; recipe: Recipe }
 
 export function RecipesScreen({
@@ -104,9 +107,12 @@ export function RecipesScreen({
   const [handledTaps, setHandledTaps] = useState(listTaps)
   if (listTaps !== handledTaps) {
     setHandledTaps(listTaps)
-    if (view.name === 'show') toList()
+    if (view.name === 'show' || view.name === 'idea') toList()
   }
-  const recipeOpen = ['show', 'edit', 'importPhoto'].includes(view.name)
+  // An idea stays open too, and so does its form, so that Cancel can still go back to it.
+  const recipeOpen =
+    ['show', 'idea', 'edit', 'importPhoto'].includes(view.name) ||
+    (view.name === 'add' && !!view.idea)
   useEffect(() => {
     onRecipeOpen?.(recipeOpen)
     return () => onRecipeOpen?.(false)
@@ -212,6 +218,26 @@ export function RecipesScreen({
     )
   }
 
+  /** Saves a recipe from the form, or an idea as it is, then opens it. */
+  async function save(
+    input: RecipeInput,
+    {
+      editing,
+      idea,
+      listed,
+    }: { editing?: Recipe; idea?: RecipeIdea; listed?: ShoppingItemInput[] },
+  ) {
+    const saved = await recipes.saveRecipe(editing?.id ?? null, input, listed)
+    if (!saved) return
+    if (idea) ideas.remove(idea.id)
+    // An old search or tag filter could hide the new recipe from the list.
+    if (!editing) {
+      onSearch('')
+      onTagFilter([])
+    }
+    setView({ name: 'show', id: saved.id })
+  }
+
   if (view.name === 'add' || view.name === 'edit') {
     const editing = view.name === 'edit' ? view.recipe : undefined
     const imported = view.name === 'add' ? view.imported : undefined
@@ -228,19 +254,11 @@ export function RecipesScreen({
         )}
         onUnsaved={onUnsaved}
         saveError={recipes.error}
-        onSubmit={async (input) => {
-          const saved = await recipes.saveRecipe(editing?.id ?? null, input, idea?.toBuy)
-          if (saved && idea) ideas.remove(idea.id)
-          // An old search or tag filter could hide the new recipe from the list.
-          if (saved && !editing) {
-            onSearch('')
-            onTagFilter([])
-          }
-          if (saved) setView({ name: 'show', id: saved.id })
-        }}
+        onSubmit={(input) => save(input, { editing, idea, listed: idea?.toBuy })}
         onCancel={() => {
           recipes.clearError()
-          setView(editing ? { name: 'show', id: editing.id } : { name: 'list' })
+          if (editing) setView({ name: 'show', id: editing.id })
+          else setView(idea ? { name: 'idea', id: idea.id } : { name: 'list' })
         }}
         onDelete={
           editing &&
@@ -288,11 +306,52 @@ export function RecipesScreen({
           reason: null,
           suggestionLogId,
         })
-        if (saved)
+        if (saved) {
           undo.offer(`${title} is hidden until tomorrow`, () => void recipes.unhide(target))
+          // A hidden idea has nothing left to read.
+          if (view.name === 'idea') toList()
+        }
         return saved
       },
     }
+  }
+
+  /** The stock an idea is checked against. */
+  const stock = {
+    stocked: stocked.batches,
+    units,
+    matches: recipes.matches,
+    staples: recipes.staples,
+  }
+
+  // An idea that is gone, such as one just saved, drops back to the list.
+  const idea =
+    view.name === 'idea'
+      ? recipeIdeas(ideas.suggestions ?? [], stock).find((i) => i.id === view.id)
+      : undefined
+  if (idea) {
+    return (
+      <>
+        {errorToast}
+        <IdeaView
+          key={idea.id}
+          idea={idea}
+          {...stock}
+          batches={stocked.batches}
+          shoppingList={recipes.shoppingList}
+          onBack={toList}
+          onEdit={() => openForm({ name: 'add', idea })}
+          onSave={(listed) =>
+            save({ ...idea.recipe, source: 'ai' }, { idea, listed: [...idea.toBuy, ...listed] })
+          }
+          onAddToList={recipes.addToShoppingList}
+          feedback={{
+            ...feedbackActions(ideaTarget(idea)),
+            mark: markFor(recipes.feedback, ideaTarget(idea)),
+          }}
+        />
+      </>
+    )
   }
 
   function suggestions() {
@@ -301,19 +360,13 @@ export function RecipesScreen({
     if (stocked.error) {
       return <ErrorMessage>{stocked.error}</ErrorMessage>
     }
-    const stock = {
-      stocked: stocked.batches,
-      units,
-      matches: recipes.matches,
-      staples: recipes.staples,
-    }
     return (
       <>
         <NewIdeas
           ideas={ideas}
           stock={stock}
           shoppingList={recipes.shoppingList}
-          onOpen={(idea) => openForm({ name: 'add', idea })}
+          onOpen={(idea) => setView({ name: 'idea', id: idea.id })}
           onAddToList={recipes.addToShoppingList}
           onOpenSetting={onOpenAiSetting}
           feedback={recipes.feedback}

@@ -1,8 +1,6 @@
-import { Fragment, useId, useMemo, useState } from 'react'
-import { describeExpiry } from '@shelftotable/core/inventory/dates'
-import { formatAmount } from '@shelftotable/core/inventory/reference'
+import { useMemo, useState } from 'react'
 import type { StockedBatch, Unit } from '@shelftotable/core/inventory/types'
-import { Icon, type IconName } from '../ui/icons'
+import { Icon } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
 import { addedText, notYetListed } from '@shelftotable/core/shopping/lines'
 import { AiMark } from './AiMark'
@@ -10,24 +8,19 @@ import { CookConfirm } from './CookConfirm'
 import { CookForm } from './CookForm'
 import { cookSummary, formatDate } from '@shelftotable/core/recipes/format'
 import { stockSummary, tintFor } from '@shelftotable/core/recipes/look'
-import { allOfIngredient, checkRecipe } from '@shelftotable/core/recipes/matching'
-import { bySection } from '@shelftotable/core/recipes/sections'
-import {
-  missingItems,
-  type IngredientStock,
-  type StockStatus,
-} from '@shelftotable/core/recipes/stock'
+import { checkRecipe } from '@shelftotable/core/recipes/matching'
+import { missingItems } from '@shelftotable/core/recipes/stock'
 import type {
   Cook,
   CookInput,
   CookUse,
-  Ingredient,
   IngredientMatch,
   Recipe,
   ShoppingItem,
   ShoppingItemInput,
 } from '@shelftotable/core/recipes/types'
 import { recipeTier, tierOf } from '@shelftotable/core/recipes/tiers'
+import { IngredientStockList } from './IngredientStockList'
 import { RecipePhoto } from './RecipePhoto'
 import { TierLabel } from './TierLabel'
 import { useOneAtATime } from '../ui/useOneAtATime'
@@ -58,35 +51,6 @@ interface Props {
   loadPhoto?: (path: string) => Promise<Blob>
 }
 
-const STATUS_ICONS: Record<StockStatus, IconName> = {
-  enough: 'check',
-  some: 'half',
-  unknown: 'half',
-  similar: 'half',
-  expired: 'cross',
-  missing: 'cross',
-}
-
-const STATUS_TEXT: Record<Exclude<StockStatus, 'similar' | 'expired'>, string> = {
-  enough: 'In stock',
-  some: 'Not enough',
-  unknown: 'In stock, check amount',
-  missing: 'Missing',
-}
-
-function statusText({ status, matches, expiredOn, staple }: IngredientStock) {
-  if (staple) return 'Always have'
-  if (status === 'similar') return `${matches[0]} may work`
-  if (status === 'expired') return describeExpiry(expiredOn)
-  return STATUS_TEXT[status]
-}
-
-function ingredientText(i: Ingredient, units: Unit[]) {
-  const amount =
-    i.amount === null ? '' : i.unit ? `${formatAmount(i.amount, i.unit, units)} ` : `${i.amount} `
-  return `${amount}${i.name}${i.note ? `, ${i.note}` : ''}`
-}
-
 export function RecipeView(props: Props) {
   const { recipe, cooks, units, matches, staples, shoppingList, batches } = props
   const loading = props.stockLoading
@@ -107,7 +71,6 @@ export function RecipeView(props: Props) {
   const summary = loading ? null : stockSummary(stock)
 
   const { busy, run } = useOneAtATime()
-  const sectionId = useId()
 
   // Read from the list itself, so it still holds after leaving the recipe and coming back.
   const isListed = (items: ShoppingItemInput[]) =>
@@ -173,48 +136,15 @@ export function RecipeView(props: Props) {
       )}
 
       <h3>Ingredients</h3>
-      {recipe.ingredients.length === 0 ? (
-        <p className="empty">No ingredients listed.</p>
-      ) : (
-        bySection(stock, (s) => s.ingredient.section).map(({ section, items }, group) => (
-          <Fragment key={group}>
-            {section && (
-              <h4 className="ingredient-section" id={`${sectionId}-${group}`}>
-                {section}
-              </h4>
-            )}
-            <ul
-              className={
-                !section && group > 0 ? 'ingredient-stock after-section' : 'ingredient-stock'
-              }
-              aria-labelledby={section ? `${sectionId}-${group}` : undefined}
-              aria-label={!section && group > 0 ? 'Not in a section' : undefined}
-            >
-              {items.map((s, index) => (
-                <li key={index} className={loading ? 'stock-loading' : `stock-${s.status}`}>
-                  {!loading && (
-                    <span className="stock-icon">
-                      <Icon name={STATUS_ICONS[s.status]} size={16} />
-                    </span>
-                  )}
-                  <span className="ingredient-text">{ingredientText(s.ingredient, units)}</span>
-                  <span className="stock-status" title={s.matches.join(', ')}>
-                    {loading ? '…' : statusText(s)}
-                  </span>
-                  {!loading && s.status === 'similar' && (
-                    <AddAnyway
-                      name={s.ingredient.name}
-                      listed={isListed(allOfIngredient(recipe, s.ingredient.name))}
-                      busy={busy}
-                      onAdd={() => void addItems(allOfIngredient(recipe, s.ingredient.name))}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Fragment>
-        ))
-      )}
+      <IngredientStockList
+        recipe={recipe}
+        stock={stock}
+        units={units}
+        loading={loading}
+        isListed={isListed}
+        busy={busy}
+        onAdd={(items) => void addItems(items)}
+      />
       <div className="actions recipe-actions">
         <button
           type="button"
@@ -325,21 +255,6 @@ export function RecipeView(props: Props) {
         </ul>
       )}
     </article>
-  )
-}
-
-/** Lists an ingredient although something similar is in stock. */
-function AddAnyway(props: { name: string; listed: boolean; busy: boolean; onAdd: () => void }) {
-  return (
-    <button
-      type="button"
-      className="quiet"
-      aria-label={`Add ${props.name} to shopping list`}
-      disabled={props.busy || props.listed}
-      onClick={props.onAdd}
-    >
-      {props.listed ? 'On the list' : 'Add to list'}
-    </button>
   )
 }
 

@@ -137,9 +137,22 @@ describe('An unsaved recipe', () => {
     await user.click(screen.getByRole('tab', { name: 'What can I cook?' }))
     await user.click(await screen.findByRole('button', { name: 'Suggest something new' }))
     await user.click(await screen.findByRole('button', { name: /^Spinach pie/ }))
+    await user.click(screen.getByRole('button', { name: 'Edit recipe' }))
     await user.type(await title(), ' for two')
     await visitPantry()
     expect(await title()).toHaveValue('Spinach pie for two')
+  })
+
+  it('keeps an open idea, and its form, across a look at another tab', async () => {
+    const { user, visitPantry } = await open()
+    await user.click(screen.getByRole('tab', { name: 'What can I cook?' }))
+    await user.click(await screen.findByRole('button', { name: 'Suggest something new' }))
+    await user.click(await screen.findByRole('button', { name: /^Spinach pie/ }))
+    await visitPantry()
+    await user.click(screen.getByRole('button', { name: 'Edit recipe' }))
+    await visitPantry()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('article', { name: 'Spinach pie' })).toBeInTheDocument()
   })
 
   it('closes without asking when nothing was changed', async () => {
